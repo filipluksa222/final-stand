@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 36" fill="#ffad47">
+  <title>Final Stand</title>
+  <path d="M24 0 16 14h4l-7 9h4l-7 9h12v4h4v-4h12l-7-9h4l-7-9h4Z" />
+  <path id="pine" d="M11 8 5 19h3l-6 7h3l-5 6h7l6-8h-4l6-8Z" />
+  <use href="#pine" transform="translate(48) scale(-1 1)" />
+</svg>

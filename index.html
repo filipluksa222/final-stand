@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>FINAL STAND</title>
+    <link rel="icon" href="/src/client/ui/forest.svg">
+    <script type="module" src="/src/client/main.ts"></script>
+  </head>
+  <body>
+    <div id="scene" aria-hidden="true"></div>
+    <header>
+      <div>
+        <img width="40" height="32" src="/src/client/ui/forest.svg" alt=""><span id="build"></span>
+      </div>
+      <div id="languages"></div>
+    </header>
+    <main>
+      <h1>FINAL <span>STAND</span></h1>
+      <div id="menu"></div>
+      <p id="notice"></p>
+      <p id="fallback" role="alert" hidden></p>
+    </main>
+    <footer>
+      <div><span role="status" id="status"></span><span id="version"></span></div>
+      <div id="location">
+        <svg
+          width="16"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          aria-hidden="true"
+        >
+          <path d="M12 22S4 14 4 9a8 8 0 1 1 16 0c0 5-8 13-8 13Z" />
+          <circle cx="12" cy="9" r="3" />
+        </svg><span id="map"></span>
+      </div>
+    </footer>
+  </body>
+</html>
