@@ -1,0 +1,112 @@
+# FINAL STAND · V1 game design
+
+## Vision and current status
+
+A lightweight, visually appealing browser-based 3D third-person horde survival shooter for two friends on desktop. Survival play draws inspiration from Killing Floor and the shoulder camera from Fortnite. Aim for quick launch, enjoyable repeat runs and easy maintenance. Use original or properly licensed content.
+
+This document defines the **approved V1 destination**. Version 0.1.0 implements only the menu, a procedural scene study and the network foundation. No survival gameplay exists yet.
+
+Eventually self-host on an existing Linux VPS with CloudPanel and NGINX. Keep infrastructure small. No paid services or assets, AI APIs, external databases, generative AI, LLM integrations, machine learning or external inference. Use ordinary programmed behaviors, state machines and navigation. Later asset and sound work will use GLB/glTF and the Web Audio API.
+
+## Approved V1 scope
+
+### Modes and access
+
+- One active game session at a time, at most two participating users total. Solo survival has one active player without NPC teammates. A second user may only spectate a solo run. Co-op always starts a new session with two active players.
+- Endless waves without a final wave. Easy, Normal, Hard and Nightmare with separate singleplayer and co-op balancing.
+- Main menu offers Singleplayer, Co-op Survival, Spectate, Statistics and Settings. Editable display names are remembered locally. No public matchmaking, registration or login UI. URL access provides no authentication or privacy guarantee, even with a two-user limit.
+- Both cooperative players click Ready. Wait for both clients to load required assets before starting a synchronized 3, 2, 1 countdown.
+
+### The Forest Cabin
+
+One stylized low-poly forest clearing with trees, vegetation, rocks, simple static obstacles and multiple forest spawn locations. A single-story wooden cabin has two usable entrances and a physical upgrade shop inside. The cabin offers cover. Enemies can enter through open entrances and players remain vulnerable. Dynamic day/night cycle with atmospheric fog, moonlight and cabin lighting. No jumping, climbing, building or destructible structures.
+
+### Camera and controls
+
+Third-person over-the-shoulder view with free 360-degree mouse rotation, aim-down-sights camera adjustment and camera collision near trees and walls. Adjustable sensitivity and field of view.
+
+| Input              | Planned action                      |
+| ------------------ | ----------------------------------- |
+| WASD               | Move                                |
+| Mouse              | Camera and aim                      |
+| Left / right mouse | Fire / aim                          |
+| Shift / Space      | Sprint / dodge roll                 |
+| R                  | Reload                              |
+| E                  | Interact, revive or shop            |
+| F                  | Flashlight                          |
+| G / H              | Throw grenade / select grenade type |
+| V                  | Melee                               |
+| 1 / 2              | Primary weapon / pistol             |
+| B                  | Shop inside shop zone               |
+| Tab                | Statistics                          |
+| Escape             | Pause menu                          |
+
+### Player, equipment and economy
+
+All players start equally with health, armor, stamina and currency. No permanent classes. Sprinting and dodging consume stamina. Firing while sprinting reduces accuracy. Arcade-style low recoil, extra headshot damage, automatic reload on empty and limited reserves. Friendly fire disabled.
+
+Carry one primary weapon plus a pistol. The physical shop sells weapons. The roster includes pistol, SMG, shotgun, assault rifle, LMG and sniper. Frag, incendiary and shock grenades plus a simple melee attack round out the equipment.
+
+Global weapon stat upgrades include damage, fire rate, reload speed and magazine capacity. Other upgrades include maximum health, maximum armor, movement speed, maximum stamina, stamina recovery and life steal. Each has levels with increasing prices. Health, armor, ammunition and grenades are also purchasable. Separate player balances support cooperative transfers. Reward kills, assists and completed waves. Occasionally drop health, ammunition or money. Reset all run-specific progression at game over.
+
+### Enemies and wave flow
+
+| Enemy  | Role                                     |
+| ------ | ---------------------------------------- |
+| Walker | Basic slow zombie                        |
+| Runner | Faster zombie                            |
+| Brute  | Slow, high-health mutant                 |
+| Toxic  | Area effect on death                     |
+| Boss   | Scripted attacks on recurring boss waves |
+
+Use conventional finite state machines and A* navigation. Target the nearest reachable active player, reevaluate periodically, avoid obstacles and navigate cabin entrances. Separate enemies to reduce stacking. Raise enemy counts and difficulty over time. Limit simultaneously active enemies and progressively spawn the remainder.
+
+Intermissions can be skipped via Ready. Both players must be ready in co-op. The physical shop stays accessible during play and never pauses combat.
+
+### Death, revival and continuity
+
+Co-op players enter a timed downed state and can be revived through a timed interaction. Dead players spectate surviving teammates and respawn after a successful wave with a current-money penalty. Preserve purchased weapons and upgrades across respawns. End the game when nobody can continue or revive. Solo players may buy self-revive and carry at most one at a time.
+
+Singleplayer supports true pause. Either co-op player may request a global pause and both confirm resume. Pause on disconnection and reserve the disconnected player's slot. Restore authoritative state on successful reconnect or end the cooperative session on timeout. A spectator cannot modify gameplay.
+
+### Persistence and records
+
+Issue a persistent anonymous profile identifier on the server. Keep player identity separate from socket connection identity. Without registered accounts, clearing local identity data or changing devices can make a profile unrecoverable. A display name is insufficient proof of ownership.
+
+Automatically checkpoint solo play after each completed wave. Resume from that boundary with player stats, equipment, upgrades, currency, difficulty, inventory, wave and world time. Never persist partial rewards from unfinished waves. Delete the active checkpoint at game over and keep completed-game statistics. Initially use server-side JSON with versioned schemas and atomic file replacement. No database required.
+
+Track highest wave, kills, headshots, damage dealt, accuracy, active playtime, money earned, revives and deaths where applicable. Keep separate records by mode and difficulty and show a final results screen.
+
+### Presentation
+
+Stylized low-poly 3D action with horror ambience, animated players and enemies, attractive lighting and shadows, abundant stylized blood and hit effects. Bound particle counts, decals and persistent effects. Show damage numbers, enemy health bars when aimed at or damaged, and a teammate marker. No minimap. Environmental audio and action music with configurable volume. Low, Medium and High graphics presets, fullscreen support and English and Croatian localization.
+
+## Provisional tuning
+
+Keep all numerical gameplay values in configuration as their systems are introduced. Final balance follows playtesting. The mode capacities and feature boundaries above define V1 scope.
+
+| Parameter                                 | Initial proposal                      |
+| ----------------------------------------- | ------------------------------------- |
+| Good Normal run                           | About 30–45 minutes                   |
+| Playable area                             | About 60 × 60 meters                  |
+| Day/night cycle                           | 15 minutes                            |
+| Starting health / armor / stamina / money | 100 / 50 / 100 / 500 in-game currency |
+| Headshot multiplier                       | 3×                                    |
+| Levels per upgrade                        | 5                                     |
+| Boss interval                             | Every 10 waves                        |
+| Active enemies solo / co-op               | 40 / 60                               |
+| Intermission                              | 20 seconds                            |
+| Downed duration / revive interaction      | 30 / 4 seconds                        |
+| Respawn penalty                           | 20% of current money                  |
+| Solo self-revive price                    | 1,500 in-game currency                |
+| Disconnected slot reservation             | 60 seconds                            |
+
+## Performance targets, unverified
+
+- At least 60 FPS at 1080p High on a representative Ryzen 5 7600X, RTX 4060 Ti and 32 GB DDR5 desktop. Aim for 60 FPS at 1440p High where practical.
+- Initial authoritative simulation target of 30 Hz. Lightweight shared-VPS operation with application memory below 512 MB.
+- Initial compressed asset/download target below 50 MB. These are goals and require later measurement.
+
+## Beyond V1
+
+Potential later work includes registration, login and logout, persistent registered accounts, account-linked statistics and saves, three- and four-player co-op, simultaneous rooms, more maps, weapons, enemies, upgrades and modes, and migration from JSON to a database. None are part of V1.
