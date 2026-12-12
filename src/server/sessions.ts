@@ -228,6 +228,12 @@ export class SessionManager {
     const p = s.member(socket);
     return !!p && s.simulation.input(p.id, value, this.clock());
   }
+  transact(socket: string, value: unknown) {
+    const s = this.current;
+    const player = s?.member(socket);
+    if (s?.phase !== "running" || !player) return "unavailable";
+    return s.simulation.transact(player.id, value, s.id);
+  }
   combat(socket: string, value: unknown) {
     const s = this.current;
     if (s?.phase !== "running") return false;

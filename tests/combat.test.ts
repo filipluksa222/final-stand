@@ -163,7 +163,14 @@ test("head damage is exactly triple, dead Walkers never reset or award a second 
   send({ pitch: -0.02 });
   const final = step();
   expect(final.enemies).toEqual([]);
-  expect(final.players.a?.score).toEqual({ revives: 0, kills: 1, damage: 100, headshots: 1 });
+  expect(final.players.a?.score).toEqual({
+    assists: 0,
+    earnings: 275,
+    revives: 0,
+    kills: 1,
+    damage: 100,
+    headshots: 1,
+  });
   step(5);
   send();
   expect(step().shots?.[0]?.hit).toBeUndefined();

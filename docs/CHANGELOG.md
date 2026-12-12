@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0-alpha.1 — Weapons & Economy Foundation (unreleased)
+
+- Added five replaceable primaries, independent ammo, held fire, pellet hits, melee and procedural character equipment.
+- Added the bilingual cabin store, purchases, transfers, assist and wave credits, funds HUD and Tab statistics.
+- Replaced automatic refills and free respawns with paid supplies and a post-reward respawn penalty.
+- Protocol 6 includes equipment, earnings, transactions and trigger updates. No dependency changes.
+
 ## 0.4.0 — Complete Horde Survival (unreleased)
 
 - Added Runners, Brutes, Toxics and recurring Bosses, with shared navigation, procedural models, attack warnings and temporary toxic pools.

@@ -95,6 +95,7 @@ export function createApp(serve: RequestListener, clock?: () => number, rules?: 
       if (error) socket.emit("rejected", error);
       flush();
     });
+    socket.on("transact", (request) => socket.emit("receipt", sessions.transact(id, request)));
     socket.on("combat", (intent) => {
       sessions.combat(id, intent);
     });

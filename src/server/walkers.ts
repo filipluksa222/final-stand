@@ -10,6 +10,7 @@ export interface Survivor {
   combat: { state: CombatState };
 }
 export interface Walker extends Enemy {
+  contributions: Map<string, number>;
   target: string;
   rethink: number;
   windup: number;
@@ -28,6 +29,7 @@ export function createWalker(
 ): Walker {
   return {
     id,
+    contributions: new Map(),
     x: p.x,
     z: p.z,
     type,

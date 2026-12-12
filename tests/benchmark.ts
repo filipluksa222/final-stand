@@ -7,9 +7,12 @@ import { createApp } from "../src/server/server.ts";
 import { Simulation } from "../src/server/simulation.ts";
 import { balance } from "../src/server/waves.ts";
 import { config } from "../src/shared/config.ts";
+import { economy, inShop } from "../src/shared/economy.ts";
 import { unpack } from "../src/shared/enemies.ts";
 import type { ClientEvents, Frame, ServerEvents, Ticket } from "../src/shared/protocol.ts";
 
+// Isolated wave-ten fixture. Fund both wallets before admission.
+economy.start = 4000;
 const app = createApp((_, res) => res.writeHead(404).end(), undefined, {
   ...balance,
   firstWave: 10,
@@ -64,7 +67,9 @@ try {
       clients.push(client);
       let seat: Ticket,
         frame: Frame | undefined,
-        seq = 0;
+        seq = 0,
+        ordered = false,
+        firing = false;
       client.on("welcome", () => client.emit("join", "cooperative", String(sign)));
       client.on("admitted", (t) => {
         seat = t;
@@ -73,9 +78,25 @@ try {
       });
       client.on("snapshot", (next) => {
         frame = next;
-        if (!started && next.enemies.length === 60) {
+        const player = next.players[seat.playerId];
+        if (!ordered && player && inShop(player.state)) {
+          ordered = true;
+          client.emit("transact", {
+            type: "buy",
+            item: sign === 1 ? "lmg" : "ar",
+            seq: 1,
+            sessionId: seat.sessionId,
+            round: next.round,
+          });
+        }
+        if (
+          !started &&
+          next.enemies.length === 60 &&
+          Object.values(next.players).every((p) => p.combat.weapon !== "pistol")
+        ) {
           console.log(
             "Starting mix",
+            Object.values(next.players).map((p) => p.combat.weapon),
             Object.fromEntries(
               ["walker", "runner", "brute", "toxic", "boss"].map((type) => [
                 type,
@@ -105,27 +126,28 @@ try {
       });
       timers.push(
         setInterval(() => {
-          if (!frame || !started) return;
+          if (!frame) return;
           const p = frame.players[seat.playerId]?.state;
           if (!p) return;
           const command = {
             round: frame.round,
             seq: ++seq,
-            forward: 0,
-            right: sign * (Math.floor(seq / 45) % 2 ? 1 : -1),
+            forward: !started && !ordered ? 1 : 0,
+            right: !started ? (p.x > 0.05 ? -1 : 0) : sign * (Math.floor(seq / 45) % 2 ? 1 : -1),
             yaw: 0,
-            sprint: false,
-            aim: true,
+            sprint: !started,
+            aim: !!started,
             dodge: false,
           };
           client.emit("input", command);
+          if (!started) return;
           inbound += bytes(command);
-          if (seq % 8) return;
+          if (seq % 3) return;
           const dist = (q: { x: number; z: number }) => Math.hypot(q.x - p.x, q.z - p.z);
           const e = frame.enemies.map(unpack).sort((a, b) => dist(a) - dist(b))[0];
           if (!e) return;
           const intent = {
-            type: "fire" as const,
+            type: firing ? ("hold" as const) : ("fire" as const),
             seq,
             round: frame.round,
             sessionId: seat.sessionId,
@@ -135,6 +157,7 @@ try {
           };
           intent.yaw = Math.atan2(Math.sin(intent.yaw), Math.cos(intent.yaw));
           client.emit("combat", intent);
+          firing = true;
           inbound += bytes(intent);
         }, 1000 / config.targetHz),
       );

@@ -1,15 +1,17 @@
 import { castShot, type Point, pitchLimits } from "../shared/aim.ts";
-import { advanceWeapon, equip, fire, reload, weapons } from "../shared/combat.ts";
+import { advanceWeapon, equip, fire, melee, reload, select, weapons } from "../shared/combat.ts";
 import { config } from "../shared/config.ts";
-import type { Enemy } from "../shared/enemies.ts";
 import type { PlayerState } from "../shared/movement.ts";
-import type { Intent, Score, Shot } from "../shared/protocol.ts";
+import type { Intent, Shot } from "../shared/protocol.ts";
+import { Wallet } from "./economy.ts";
+import { distance, visible } from "./navigation.ts";
+import type { Walker } from "./walkers.ts";
 
 function valid(value: unknown): value is Intent {
   if (!value || typeof value !== "object" || Object.keys(value).length !== 7) return false;
   const c = value as Intent;
   return (
-    (c.type === "fire" || c.type === "reload") &&
+    ["fire", "hold", "release", "reload", "primary", "pistol", "melee"].includes(c.type) &&
     Number.isInteger(c.seq) &&
     c.seq > 0 &&
     c.seq <= 0x7fffffff &&
@@ -37,13 +39,20 @@ const maxObservationAge = Math.ceil(
 );
 export class Combat {
   state = equip();
-  score: Score = { revives: 0, kills: 0, headshots: 0, damage: 0 };
+  wallet = new Wallet();
+  score = this.wallet.score;
+  private held?: { intent: Intent; received: number };
   private latest = 0;
   private pending: { intent: Intent; received: number }[] = [];
 
+  stop() {
+    this.held = undefined;
+    this.pending.length = 0;
+  }
   clear() {
     this.latest = 0;
-    this.pending.length = 0;
+    this.stop();
+    this.wallet.resetRound();
   }
   accept(value: unknown, sessionId: string, round: number, tick: number, now: number) {
     if (
@@ -52,7 +61,7 @@ export class Combat {
       value.round !== round ||
       value.seq <= this.latest ||
       value.tick > tick ||
-      tick - value.tick > maxObservationAge
+      (value.type !== "release" && tick - value.tick > maxObservationAge)
     )
       return false;
     this.latest = value.seq;
@@ -64,48 +73,121 @@ export class Combat {
   step(
     shooter: string,
     p: PlayerState,
-    targets: Enemy[],
+    targets: Walker[],
     now: number,
     random = Math.random,
+    onKill?: (enemy: Walker) => void,
   ): Shot | undefined {
     const state = this.state;
     advanceWeapon(state);
+    if (this.held && now - this.held.received >= config.staleMs) this.held = undefined;
     let shot: Shot | undefined;
-    for (const { intent, received } of this.pending) {
-      if (now - received >= config.staleMs) continue;
-      if (intent.type === "reload") {
-        reload(state);
-        continue;
+    const damage = (target: Walker, amount: number, head: boolean) => {
+      const effective = Math.min(amount, target.health);
+      this.score.damage += effective;
+      target.contributions.set(shooter, (target.contributions.get(shooter) ?? 0) + effective);
+      target.health -= effective;
+      if (!target.health) {
+        this.score.kills++;
+        if (head) this.score.headshots++;
+        onKill?.(target);
       }
-      if (p.mode === "dodge" || !fire(state)) continue;
+      return effective;
+    };
+    const shoot = (intent: Intent) => {
+      if (p.mode === "dodge" || !fire(state)) return;
       const w = weapons[state.weapon];
       const spread = p.mode === "sprint" ? w.spread.sprint : p.aiming ? w.spread.aim : w.spread.hip;
       const deviation = () => spread * (2 * random() - 1);
-      const { origin, point, hit } = castShot(
-        p,
-        intent.yaw,
-        intent.pitch,
-        p.aiming,
-        targets,
-        w.range,
-        deviation(),
-        deviation(),
-      );
-      shot = { shooter, origin: compact(origin), point: compact(point) };
-      const target = hit && targets.find((e) => e.id === hit.id);
-      if (hit && target) {
-        const damage = w.damage * (hit.zone === "head" ? w.headMultiplier : 1);
-        this.score.damage += Math.min(damage, target.health);
-        target.health = Math.max(0, target.health - damage);
-
-        if (!target.health) {
-          this.score.kills++;
-          if (hit.zone === "head") this.score.headshots++;
+      for (let i = 0; i < w.pellets; i++) {
+        const { origin, point, hit } = castShot(
+          p,
+          intent.yaw,
+          intent.pitch,
+          p.aiming,
+          targets,
+          w.range,
+          deviation(),
+          deviation(),
+        );
+        shot ??= { shooter, origin: compact(origin), point: compact(point) };
+        if (!hit) continue;
+        const target = targets.find((e) => e.id === hit.id);
+        if (!target?.health) continue;
+        const head = hit.zone === "head";
+        const amount = damage(target, w.damage * (head ? w.headMultiplier : 1), head);
+        // One impact and one total per trigger, even across multiple targets.
+        if (!shot.hit) {
+          shot.point = compact(point);
+          shot.hit = { ...hit, damage: amount };
+        } else shot.hit.damage += amount;
+      }
+    };
+    for (const sample of this.pending) {
+      const { intent, received } = sample;
+      if (intent.type === "release") {
+        this.held = undefined;
+        continue;
+      }
+      if (now - received >= config.staleMs) continue;
+      switch (intent.type) {
+        case "hold":
+          if (this.held) this.held = sample;
+          break;
+        case "fire":
+          if (weapons[state.weapon].trigger === "auto") this.held = sample;
+          shoot(intent);
+          break;
+        case "reload":
+          reload(state);
+          break;
+        case "primary":
+        case "pistol":
+          if (state.stowed && (state.stowed.weapon === "pistol") === (intent.type === "pistol")) {
+            this.held = undefined;
+            select(state, state.stowed);
+          }
+          break;
+        case "melee": {
+          if (state.cooldown || p.mode === "dodge") break;
+          state.cooldown = melee.cooldown;
+          state.credit = 0;
+          this.held = undefined;
+          const dx = Math.sin(intent.yaw),
+            dz = -Math.cos(intent.yaw);
+          let nearest: Walker | undefined,
+            reach = melee.reach;
+          for (const e of targets) {
+            const d = distance(p, e);
+            if (
+              e.health &&
+              d <= reach &&
+              (e.x - p.x) * dx + (e.z - p.z) * dz >= melee.minCos * d &&
+              visible(p, e)
+            ) {
+              nearest = e;
+              reach = d;
+            }
+          }
+          const end = nearest ?? { x: p.x + dx * reach, z: p.z + dz * reach };
+          shot = {
+            shooter,
+            melee: true,
+            origin: compact({ x: p.x, y: 1, z: p.z }),
+            point: compact({ x: end.x, y: 1, z: end.z }),
+          };
+          if (nearest)
+            shot.hit = {
+              id: nearest.id,
+              zone: "body",
+              damage: damage(nearest, melee.damage, false),
+            };
+          break;
         }
-        shot.hit = { ...hit, damage };
       }
     }
     this.pending.length = 0;
+    if (this.held && !shot) shoot(this.held.intent);
     return shot;
   }
 }

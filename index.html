@@ -35,7 +35,8 @@
         <div id="crosshair"></div>
         <div id="hitmarker" hidden></div>
         <div id="weapon">
-          <span id="pistol"></span>
+          <div id="funds"></div>
+          <span id="activeWeapon"></span>
           <strong id="magazine"></strong> / <span id="reserve"></span>
           <div id="reloading" hidden></div>
           <div id="empty" hidden></div>
@@ -56,6 +57,33 @@
           </div>
         </div>
         <div id="controls"></div>
+        <div id="shopHint" hidden></div>
+        <section id="shop" hidden aria-labelledby="shopTitle">
+          <div class="storeHead">
+            <strong id="shopTitle"></strong><b id="cash"></b
+            ><button type="button" id="closeStore"></button>
+          </div>
+          <div class="storeGrid">
+            <div>
+              <h3 id="primary">Primary</h3>
+              <div id="guns"></div>
+            </div>
+            <div>
+              <h3 id="supplies">Supplies</h3>
+              <div id="stock"></div>
+              <form id="transfer">
+                <label for="amountSent" id="recipient">Teammate</label>
+                <input type="number" id="amountSent" min="1" step="1" required><button
+                  id="send"
+                  type="submit"
+                ></button>
+              </form>
+              <button id="storeReady" type="button"></button>
+              <div id="receipt" role="status"></div>
+            </div>
+          </div>
+        </section>
+        <section id="statistics" hidden></section>
       </div>
     </div>
     <dialog id="results" aria-labelledby="outcome">

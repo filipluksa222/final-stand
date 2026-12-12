@@ -27,7 +27,17 @@ export function combatView(scene: T.Scene, container: HTMLElement, settings: Pre
     text.hidden = true;
     container.append(text);
     group.visible = false;
-    return { group, flash, line, chips, text, age: 1, impact: new T.Vector3(), hit: false };
+    return {
+      group,
+      flash,
+      line,
+      chips,
+      text,
+      melee: false,
+      age: 1,
+      impact: new T.Vector3(),
+      hit: false,
+    };
   });
   let cursor = 0,
     markerTime = 0;
@@ -37,6 +47,7 @@ export function combatView(scene: T.Scene, container: HTMLElement, settings: Pre
     if (!fx) return;
     const { origin, point: end, hit } = shot;
     fx.age = 0;
+    fx.melee = !!shot.melee;
     fx.group.visible = true;
     fx.hit = !!hit;
     fx.impact.copy(end);
@@ -73,6 +84,9 @@ export function combatView(scene: T.Scene, container: HTMLElement, settings: Pre
       if (meter.value !== value) meter.value = value;
       setText(element(`${key}Value`), `${value} / ${max}`);
     }
+    const t = translate(settings.language);
+    setText(element("activeWeapon"), t[state.weapon]);
+    setText(element("funds"), `${t.funds} · ${frame.players[local]?.balance}`);
     setText(element("magazine"), String(state.magazine));
     setText(element("reserve"), String(state.reserve));
     element("reloading").hidden = !state.reload;
@@ -92,8 +106,8 @@ export function combatView(scene: T.Scene, container: HTMLElement, settings: Pre
       if (!fx.group.visible) continue;
       const t = fx.age;
       fx.age += dt;
-      fx.flash.visible = t < 0.08;
-      fx.line.visible = t < 0.12;
+      fx.flash.visible = !fx.melee && t < 0.08;
+      fx.line.visible = !fx.melee && t < 0.12;
       fx.group.visible = t < 0.72;
       fx.text.hidden = true;
       fx.chips.forEach((chip, i) => {

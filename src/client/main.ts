@@ -83,7 +83,6 @@ function render() {
     "prototype",
     "drag",
     "hp",
-    "pistol",
     "empty",
     "reloading",
     "armor",
@@ -300,6 +299,9 @@ function scene(mode: Mode) {
     send: (command) => {
       if (socket.connected) socket.volatile.emit("input", command);
     },
+    transact: (order) => {
+      if (socket.connected) socket.emit("transact", order);
+    },
     combat: (intent) => {
       if (socket.connected) socket.emit("combat", intent);
     },
@@ -385,6 +387,7 @@ socket.on("session", (next) => {
     }, 800);
   }
 });
+socket.on("receipt", (result) => session?.receipt(result));
 socket.on("snapshot", (frame) => session?.snapshot(frame));
 play.onclick = () => join("singleplayer");
 coop.onclick = () => join("cooperative");

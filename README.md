@@ -2,7 +2,7 @@
 
 Browser-based 3D third-person horde survival shooter with singleplayer and online co-op.
 
-**v0.4.0 · Complete Horde Survival** brings mixed waves, bosses and cooperative revives to the Forest Cabin. Play solo or survive with a teammate in a 60 × 60 m clearing. The server hosts one run at a time. Both cabin entrances work for players and enemies.
+**v0.5.0-alpha.1 · Weapons & Economy Foundation** adds five primary weapons, emergency melee, shared rewards and a live cabin store. Play solo or survive with a teammate in a 60 × 60 m clearing. The server hosts one run at a time. Both cabin entrances work for players and enemies.
 
 ![Walkers closing in during a solo wave in Chromium](docs/horde.png)
 
@@ -10,12 +10,16 @@ Browser-based 3D third-person horde survival shooter with singleplayer and onlin
 | ----------- | ------------------------------------------------------------------ |
 | WASD        | Walk relative to the camera                                        |
 | Mouse       | Look around. If pointer lock fails, hold the left button and drag. |
-| Left mouse  | Fire once per press                                                |
+| Left mouse  | Press to fire or hold with SMG, assault rifle or LMG               |
 | Right mouse | Hold for a closer shoulder view and tighter spread                 |
 | R           | Reload from the limited reserve                                    |
 | Shift       | Hold to sprint while moving and out of aim                         |
 | Space       | Dodge in the movement direction or forward while stationary        |
-| E           | Hold to revive in combat, press to vote Ready during intermission  |
+| E           | Revive first, then store, then intermission Ready                  |
+| B           | Open or close the store inside the cabin zone                      |
+| 1 / 2       | Switch to primary / pistol                                         |
+| V           | Melee                                                              |
+| Tab         | Hold for team statistics                                           |
 | F           | Toggle flashlight                                                  |
 | Escape      | Pause, change settings, resume or return to the menu               |
 
@@ -23,17 +27,19 @@ Browser-based 3D third-person horde survival shooter with singleplayer and onlin
 
 Choose a solo difficulty above Singleplayer or have the co-op host choose in the lobby. Easy, Normal, Hard and Nightmare change counts, health and damage. Solo applies its own count reduction.
 
-Watch the perimeter. Walkers track the closest reachable survivor, wind up and strike for 10 base damage. Break contact or use cover before a strike lands. The server confirms body hits for 20 and headshots for 60. The gold marker distinguishes headshots. Friendly fire is disabled.
+Watch the perimeter. Walkers track the closest reachable survivor, wind up and strike for 10 base damage. Break contact or use cover before a strike lands. The pistol deals 20 body damage. All firearms triple headshot damage. The gold marker distinguishes headshots. Friendly fire is disabled.
 
-The pistol starts with 12 rounds loaded and 96 in reserve. Reloads take 1.5 seconds and start automatically on empty with reserves remaining. Sprinting widens spread. Dodging and reloading block shots. Three seconds completely dry grants a single 12-round emergency reload.
+The pistol starts with 12 rounds loaded and 96 in reserve. Reloads take 1.5 seconds and start automatically on empty with reserves remaining. Sprinting widens spread. Dodging and reloading block shots. When dry, use V for a 35-damage swing within 1.5 m. No emergency ammunition drops.
 
 Fast orange Runners join on wave 3, armored Brutes on wave 5 and green Toxics on wave 7. Step out of the green pools Toxics leave behind. Every tenth wave includes a horned Boss. Watch its health bar for the countdown, back away from the amber melee warning and leave the red circle before the slam lands.
 
-On Normal the first wave has 8 Walkers solo or 12 in co-op. Remaining includes enemies still to spawn. Clear the wave to restore 100 HP, 50 armor and starting ammo. Move during the 20-second break or press **E** to start early once everyone confirms. A wave clear also brings back dead or downed teammates for free.
+On Normal the first wave has 8 Walkers solo or 12 in co-op. Remaining includes enemies still to spawn. Everyone earns 225 for the first clear. Move during the 20-second break or vote Ready to start early. Supplies carry over. Dead and downed teammates return with 75 HP and 15 armor, keeping both weapons and ammo after losing 20% of their post-reward balance, rounded down.
 
 In co-op you have 30 seconds to reach a downed teammate and finish a rescue. Stay within 2.5 m with a clear path and hold **E** for four seconds. Keep holding through a pause or hold again before resuming after reconnect. A revive restores 50 HP and grants two seconds of protection. If you bleed out, the camera follows the survivor. Solo death or losing the last standing teammate ends the run. Then review the run results, return to the menu and choose a new run.
 
-These supplies and respawns are temporary. Spawns are spaced one second apart while the pistol is the only weapon. Shops, paid revives, saves, solo spectators and persistent records remain future work.
+Start with 500. Earn currency from kills, assists and waves. Look for the striped mat and teal lockers inside the cabin. Press **B** when prompted to buy a primary, replenish reserves, restore missing health or armor, or send funds to your living teammate. Buying a different primary discards the old one and its ammo without a refund. The store stays open during waves and enemies can still attack. Use the store’s Ready button during intermission or press **E** outside the store zone. A new run resets equipment and money.
+
+Upgrades, grenades, drops and purchasable self-revive are planned for 005B. Persistence follows in 006.
 
 With the mouse unlocked, click the arena to fire and request capture. Dragging only rotates the view. Losing pointer lock pauses play. Losing focus clears controls and also pauses solo play. Returning to the menu ends an active run for everyone. Settings remember English or Croatian, mouse sensitivity and vertical field of view locally when browser storage is available. Fullscreen requires browser support and a fresh user gesture.
 

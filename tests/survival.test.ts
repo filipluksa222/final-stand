@@ -328,7 +328,7 @@ test("resume requires a fresh hold, grants one revive at four seconds and protec
   expect(state().b?.life).toBe("downed");
 });
 
-test("bleed-out at 30 seconds stops rescue until a free wave-boundary respawn", () => {
+test("bleed-out at 30 seconds stops rescue until a penalized wave-boundary respawn", () => {
   const { sim, step, state, hold } = rescueFixture();
   step(780);
   step(119, hold);
@@ -338,7 +338,11 @@ test("bleed-out at 30 seconds stops rescue until a free wave-boundary respawn", 
   expect(state().a?.score.revives).toBe(0);
   for (const e of sim.waves.active) e.health = 0;
   step();
-  expect(state().b).toMatchObject({ life: "alive", combat: equip() });
+  expect(state().b).toMatchObject({
+    life: "alive",
+    balance: 580,
+    combat: { ...equip(), health: 75, armor: 15 },
+  });
 });
 
 test("incapacitating the last rescuer at completion ends the run without credit", () => {
