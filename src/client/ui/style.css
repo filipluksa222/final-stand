@@ -71,8 +71,22 @@ button {
   padding: 8px 15px;
   cursor: pointer;
 }
+dialog button {
+  width: 100%;
+  padding: 12px 16px;
+  margin-top: 10px;
+
+  cursor: pointer;
+  background: #243744ef;
+  border-left: 3px solid var(--gold);
+}
 :where(#languages) button:hover {
   color: var(--gold);
+}
+dialog button:hover,
+dialog #resume {
+  background: var(--gold);
+  color: #121f29;
 }
 #languages [aria-pressed="true"] {
   background: var(--gold);
@@ -185,5 +199,189 @@ footer {
   }
   #languages button {
     padding: 7px 10px;
+  }
+}
+#menu button:enabled {
+  cursor: pointer;
+  background: #243744ef;
+  border-left: 3px solid var(--gold);
+}
+#menu button:enabled:first-child,
+#menu button:enabled:hover {
+  background: var(--gold);
+  color: #121f29;
+}
+#menu button:enabled:first-child svg,
+#menu button:enabled:hover svg {
+  stroke: currentColor;
+}
+#menu button:enabled:first-child:hover,
+dialog #resume:hover {
+  background: #ffca80;
+}
+.playing header,
+.playing footer,
+.playing main,
+.playing #scene {
+  display: none;
+}
+.playing {
+  overflow: hidden;
+}
+#game,
+#hud {
+  position: fixed;
+  inset: 0;
+}
+#game canvas {
+  display: block;
+}
+#hud {
+  pointer-events: none;
+  user-select: none;
+  letter-spacing: 1px;
+  background: radial-gradient(ellipse at center, transparent 58%, #07152355);
+  text-shadow: 0 2px 3px #000b;
+}
+#badge,
+#bars,
+#controls,
+#drag {
+  position: absolute;
+  background: #0b1722dc;
+  border-left: 3px solid var(--gold);
+  padding: 10px 16px;
+}
+#badge {
+  top: 4vh;
+  left: 3vw;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  letter-spacing: 2px;
+}
+#drag,
+#controls {
+  right: 3vw;
+  white-space: pre-wrap;
+  max-width: 49vw;
+  text-align: right;
+  line-height: 1.55;
+  font-size: 14px;
+}
+#drag {
+  top: 4vh;
+}
+#controls {
+  bottom: 5vh;
+  border: none;
+}
+#bars {
+  left: 3vw;
+  bottom: 5vh;
+  display: grid;
+  gap: 5px;
+  font-size: 16px;
+}
+#bars div {
+  display: grid;
+  align-items: center;
+  white-space: nowrap;
+  grid-template-columns: 88px min(14vw, 200px) 70px;
+  gap: 10px;
+}
+meter {
+  width: 100%;
+  height: 10px;
+  appearance: none;
+  background: #4d5663;
+  border: none;
+}
+meter::-webkit-meter-bar {
+  background: transparent;
+  height: 100%;
+  border: none;
+  border-radius: 0;
+}
+meter::-webkit-meter-optimum-value {
+  background: var(--fill);
+}
+meter::-moz-meter-bar {
+  background: var(--fill);
+}
+#bars div:first-child {
+  --fill: #7be2a9;
+}
+#bars div:nth-child(2) {
+  --fill: #7ad5ff;
+}
+#bars div:last-child {
+  --fill: var(--gold);
+}
+#crosshair {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 4px;
+  height: 4px;
+  background: white;
+  border-radius: 50%;
+  filter: drop-shadow(0 1px 2px #121822);
+}
+#crosshair:before,
+#crosshair:after {
+  content: "";
+  position: absolute;
+  inset: 1px -11px;
+  background: linear-gradient(to right, #fff 27%, transparent 27% 73%, #fff 73%);
+}
+#crosshair:after {
+  transform: rotate(90deg);
+}
+dialog {
+  width: min(390px, 94vw);
+  background: #0b1821;
+  color: inherit;
+  padding: 30px;
+  border: 1px solid #536470;
+  border-top: 4px solid var(--gold);
+  font-size: 19px;
+  letter-spacing: 1px;
+}
+dialog::backdrop {
+  background: #061018aa;
+}
+dialog h2 {
+  margin: 0 0 20px;
+  font-size: 44px;
+  transform: skew(-6deg);
+}
+dialog label {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 22px;
+}
+dialog input {
+  width: 100%;
+  accent-color: var(--gold);
+  margin: 12px 0 0;
+}
+dialog select {
+  padding: 6px;
+  background: #243744;
+  color: inherit;
+  font: inherit;
+}
+dialog output {
+  color: var(--gold);
+}
+@media (max-width: 800px) {
+  #controls {
+    bottom: auto;
+    top: 15vh;
+    max-width: 38vw;
   }
 }

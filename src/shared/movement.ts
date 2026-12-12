@@ -1,0 +1,119 @@
+import { config } from "./config.ts";
+import { arena, move, type Position, type Solid, world } from "./world.ts";
+
+export const step = 1 / config.targetHz;
+export const movement = {
+  walk: 4,
+  sprint: 6.5,
+  maxStamina: 100,
+  sprintCost: 15,
+  resumeSprintAt: 25,
+  dodgeCost: 25,
+  regen: 20,
+  regenDelayTicks: 24,
+  dodgeTicks: 10,
+  dodgeDistance: 3,
+  radius: 0.36,
+  turnRate: 16,
+};
+
+export interface PlayerInput {
+  forward: number;
+  right: number;
+  yaw: number;
+  sprint: boolean;
+  aim: boolean;
+  dodge: boolean;
+}
+
+export interface PlayerState extends Position {
+  tick: number;
+  yaw: number;
+  stamina: number;
+  mode: "idle" | "walk" | "sprint" | "dodge";
+  aiming: boolean;
+  dodgeLeft: number;
+  dodgeX: number;
+  dodgeZ: number;
+  regenDelay: number;
+  exhausted: boolean;
+}
+
+export function spawn(): PlayerState {
+  return {
+    x: arena.spawnX,
+    z: arena.spawnZ,
+    tick: 0,
+    yaw: 0,
+    stamina: movement.maxStamina,
+    mode: "idle",
+    aiming: false,
+    dodgeLeft: 0,
+    dodgeX: 0,
+    dodgeZ: 0,
+    regenDelay: 0,
+    exhausted: false,
+  };
+}
+
+export function angleDelta(from: number, to: number) {
+  return Math.atan2(Math.sin(to - from), Math.cos(to - from));
+}
+
+// Exactly one tick per command. Dodge is an edge, not a held button.
+export function simulate(p: PlayerState, input: PlayerInput, solids: readonly Solid[] = world) {
+  const m = movement;
+  p.tick++;
+  const length = Math.hypot(input.forward, input.right);
+  const sin = Math.sin(input.yaw),
+    cos = Math.cos(input.yaw);
+  let x = (input.forward * sin + input.right * cos) / (length || 1);
+  let z = (-input.forward * cos + input.right * sin) / (length || 1);
+  if (input.dodge && !p.dodgeLeft && p.stamina >= m.dodgeCost) {
+    p.dodgeLeft = m.dodgeTicks;
+    p.dodgeX = length ? x : sin;
+    p.dodgeZ = length ? z : -cos;
+    p.stamina -= m.dodgeCost;
+  }
+  if (!input.sprint || p.stamina >= m.resumeSprintAt) p.exhausted = false;
+  p.aiming = input.aim && !p.dodgeLeft;
+  const oldX = p.x,
+    oldZ = p.z;
+  if (p.dodgeLeft) {
+    p.mode = "dodge";
+    x = p.dodgeX;
+    z = p.dodgeZ;
+    move(
+      p,
+      (x * m.dodgeDistance) / m.dodgeTicks,
+      (z * m.dodgeDistance) / m.dodgeTicks,
+      m.radius,
+      solids,
+    );
+    p.dodgeLeft--;
+  } else {
+    const cost = m.sprintCost * step;
+    const sprint = input.sprint && !p.aiming && !p.exhausted && p.stamina >= cost;
+    const distance = (sprint ? m.sprint : m.walk) * step;
+    move(p, x * distance, z * distance, m.radius, solids);
+    x = p.x - oldX;
+    z = p.z - oldZ;
+    p.mode = Math.abs(x) + Math.abs(z) < 1e-8 ? "idle" : sprint ? "sprint" : "walk";
+    if (p.mode === "sprint") p.stamina -= cost;
+  }
+  if (p.stamina < m.sprintCost * step) p.exhausted = true;
+  if (p.mode === "sprint" || p.mode === "dodge") p.regenDelay = m.regenDelayTicks;
+  else if (p.regenDelay) p.regenDelay--;
+  else p.stamina = Math.min(m.maxStamina, p.stamina + m.regen * step);
+
+  const facing = p.aiming ? input.yaw : p.mode === "idle" ? p.yaw : Math.atan2(x, -z);
+  p.yaw += angleDelta(p.yaw, facing) * (1 - Math.exp(-m.turnRate * step));
+}
+
+// Return the fractional tick to carry into the next frame and use for interpolation.
+export function advance(remainder: number, seconds: number, tick: () => void) {
+  const total = remainder + seconds * config.targetHz;
+  const ticks = Math.floor(total + 1e-9);
+  for (let i = 0; i < ticks; i++) tick();
+  return Math.max(0, total - ticks);
+}

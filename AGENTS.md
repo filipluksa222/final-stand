@@ -7,3 +7,11 @@
 - Update tests alongside behavior. Run npm run typecheck, npm run lint, npm run test and npm run build. Run npm run test:e2e after building for browser, server or integration changes. Never skip or weaken checks to hide defects.
 - Use npm run format and review the diff. Maintain README and docs when architecture, design, commands or status change. Record dependency and asset sources and licenses in THIRD_PARTY_NOTICES.md.
 - Report actual results. Distinguish implemented work, local verification, CI results, untested paths and blockers. Never describe targets as measurements or planned features as shipped.
+
+## Execution and CI efficiency
+
+- Explore only relevant files. Reuse existing architecture and dependencies. Avoid unrelated refactoring, dependency upgrades and repeated installs.
+- During implementation, target the affected tests. Prefer cheap deterministic unit tests for simulation rules and browser tests for real browser behavior and critical end-to-end integration. Wait for observable conditions instead of sleeping.
+- Reproduce failures and investigate their root cause. Rerun affected checks first, then broader checks when changes invalidate their results. Complete the applicable verification suite above before submission. Avoid redundant builds, test runs and formatting passes.
+- Never weaken, disable or remove meaningful checks for speed. Keep CI simple and reuse the production build. Require measurements before adding caches, parallelization or sharding.
+- Keep task reports concise and complete. Include actual test and CI durations where available.

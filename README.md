@@ -2,13 +2,23 @@
 
 Browser-based 3D third-person horde survival shooter with singleplayer and online co-op.
 
-**v0.1.0 · Project Foundation** is a menu and networking prototype. V1 is still in development. There is no playable survival game yet. All five menu entries are locked. Switch between English and Croatian, check the live connection indicator and view an original procedural study of The Forest Cabin.
+**v0.2.0 · Playable Character** adds a local movement prototype. Choose **Singleplayer** to enter a 60 × 60 m clearing. Follow the path through the front door and out the other side of the cabin. Co-op, spectating and statistics are locked. Survival, combat, enemies, saves and networked movement are still in development.
 
-![Development menu in Chromium](docs/menu.png)
+| Control | Prototype action |
+| --- | --- |
+| WASD | Walk relative to the camera |
+| Mouse | Look around. If pointer lock fails, hold the left button and drag. |
+| Right mouse | Hold for a closer shoulder view |
+| Shift | Hold to sprint while moving and out of aim |
+| Space | Dodge in the movement direction or forward while stationary |
+| F | Toggle flashlight |
+| Escape | Pause, change settings, resume or return to the menu |
+
+The HUD tracks stamina. HP and armor are fixed. Losing focus or pointer lock pauses play and clears input. Click **Resume** to recapture the mouse. Returning to the menu discards the run. Settings remember English or Croatian, mouse sensitivity and vertical field of view locally when browser storage is available. Fullscreen requires browser support and a fresh user gesture.
 
 ## Run locally
 
-Use Node.js 24 LTS with its bundled npm and a modern desktop browser. WebGL 2 is required for the background only. From the repository root, run
+Use Node.js 24 LTS with its bundled npm and a modern desktop browser. WebGL 2 is required for the preview and playable scene. The menu and server status remain available without it. From the repository root, run
 
 ```sh
 nvm use  # optional, if using nvm
@@ -50,5 +60,7 @@ npm run test:e2e
 ```
 
 If the browser download is unavailable, an installed compatible Chromium can be selected on Linux with `CHROMIUM_PATH=/usr/bin/chromium npm run test:e2e`. Tests use headless software WebGL. CI uses Playwright's own browser.
+
+CI uses one job and one production build for the Chromium checks. New commits cancel superseded runs on the same PR. Keep checks focused while iterating and run the complete applicable suite before submission. See [AGENTS.md](AGENTS.md) for the efficiency policy.
 
 See [game design](docs/GAME_DESIGN.md), [architecture](docs/ARCHITECTURE.md), [roadmap](docs/ROADMAP.md), [changes](docs/CHANGELOG.md) and [third-party notices](THIRD_PARTY_NOTICES.md).
