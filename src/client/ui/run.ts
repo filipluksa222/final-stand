@@ -31,6 +31,7 @@ export function showRun(frame: Frame, id: string, members: Member[], settings: P
   const boss = frame.enemies.find((e) => e[1] === "boss");
   element("bossBar").hidden = !boss;
   if (boss) {
+    element("bossBar").dataset.warning = String(!!frame.bossWindup);
     const bar = element<HTMLMeterElement>("bossHealth");
     bar.max = Math.round(enemies.boss.health * difficultyFactors[run.difficulty].health);
     bar.value = boss[5];

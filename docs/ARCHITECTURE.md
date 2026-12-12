@@ -1,4 +1,4 @@
-# Architecture · 0.6.0
+# Architecture · 0.9.0-alpha.1
 
 ## Process and transport
 
@@ -107,7 +107,7 @@ Clearing, expiring or losing the cookie loses access. There is no account recove
 
 Admission checks capacity before and after the ordered read. The first loaded action of an admitted fresh player registers the run before play. Replacing a solo checkpoint requires explicit confirmation. A rejected admission leaves the save untouched. The simulation synchronously copies a solo boundary in the wave completion callback after damage, self-revive, kill and wave awards, before another tick or order. The copy enters asynchronous storage. No file operation runs on an ordinary simulation step. A later wave can supersede a failed save. Only a successful durable commit produces Saved.
 
-Continue rebuilds a full intermission at the completed wave. The normal transition advances once. Ticks retain active time for a future world clock. Movement restarts idle with normalized yaw, no pending dodge or aim and no protection. Weapon reload, shared cooldown, throw cooldown, fractional fire-rate credit and life-steal remainder carry over exactly. No supplies, HP or money are granted on import. Uncollected loot, effects, projectiles, hazards, enemy contributions, paths, votes, acknowledgements, held inputs and transaction sequences are absent. Exit, permanent disconnect and restart discard subsequent progress.
+Continue rebuilds a full intermission at the completed wave. The normal transition advances once. The sky resumes at the stored active tick. Movement restarts idle with normalized yaw, no pending dodge or aim and no protection. Weapon reload, shared cooldown, throw cooldown, fractional fire-rate credit and life-steal remainder carry over exactly. No supplies, HP or money are granted on import. Uncollected loot, effects, projectiles, hazards, enemy contributions, paths, votes, acknowledgements, held inputs and transaction sequences are absent. Exit, permanent disconnect and restart discard subsequent progress.
 
 On the first transition to game over, each player's own profile update checks the active RunId, adds one result, updates the appropriate aggregate, clears the run marker and removes the matching solo checkpoint together. This excludes late saves and duplicate results even after history eviction. A failed result retries once immediately. Unresolved results stay in memory for retry on that owner's next admission and on orderly shutdown. New admissions stop at 16 pending results, with at most one already admitted pair finishing. Co-op participants commit independently. Failures produce localized feedback and sanitized server errors. A crash or persistent disk failure can lose an uncommitted result and leave the previous checkpoint on disk. A successful write for one teammate gives no guarantee for the other.
 
@@ -117,11 +117,44 @@ One spectator socket can follow a started solo run while the total fits the conf
 
 ## Rendering and preferences
 
-Three.js loads separately from the native English and Croatian UI. The menu and game batch static geometry and cache shadows. Context failure leaves a localized fallback. The game has a single animation loop, one procedural model per player ID and projected teammate labels. Remote poses use replicated movement, aim, facing and dodge state. Characters share geometry across six procedural weapon silhouettes. Replicated equipment and shot events drive swap, reload, recoil and melee poses. The cabin kiosk uses the static world batch. Vertical camera pitch stays local between combat commands. The flashlight is local. Enemies reuse the remote interpolation buffer, five instanced torso silhouettes and two shared limb batches. Two instanced ground layers display toxic pools, fire and attack warnings. A shared instance buffer draws pickups, grenades, stun markers, 16 flames per fire and up to six 16-spark bursts. Simulation ticks drive the visuals. Recovery clears bursts and primes the previous projectile sample. The scene loop drives walking, attack poses, hit reactions and up to 12 collapsing corpses lasting 1.3 seconds. Eight shot effect slots each have six blood fragments. Only the shooter gets the confirmed hitmarker. The shoulder camera sweeps against padded obstacles, retracts at obstructions and eases back. Pointer capture requires a gesture. A rejected request leaves drag controls available. Session disposal removes markers, event listeners, scene resources and the loop.
+The native English and Croatian UI loads two local Three.js modules and reports completion. Gameplay requires the session module and a successful first render before reporting loaded. Missing menu art leaves admission available. Failed required imports and missing WebGL 2 have separate localized messages. The preset is part of the existing preferences object. Missing or invalid values select Medium.
 
-Local storage holds language, sensitivity, FOV and display name. The private ticket lives in memory and, for active games, tab session storage when available. Clearing it or closing the tab can forfeit recovery. Never share the ticket. Origin checks, protocol negotiation, seat limits and URL access provide no account authentication or privacy guarantee. Anyone with access can take an open seat. Use trusted local access. There is no matchmaking, database or production deployment.
+| Quality | Pixel ratio multiplier and cap | Directional shadow map and half-width | Plant candidates | Fragments per hit |
+| ------- | ------------------------------ | ------------------------------------- | ---------------: | ----------------: |
+| Low     | 0.72, capped at 1              | Off                                   |              550 |                 4 |
+| Medium  | 0.90, capped at 1.25           | 1024², 24 m                           |            1,500 |                 8 |
+| High    | 1.00, capped at 2              | 2048², 36 m                           |            3,000 |                12 |
+
+Changing presets replaces the static landscape, reapplies the current light and resizes the buffer. Particle budgets update on subsequent frames. WebGL context antialiasing is chosen at scene creation, so that specific option changes on re-entry. Low omits game lamp halos and menu motes. High doubles each dimension of the procedural menu sky texture. CPU geometry generation writes transformed vertices into batches. The floor is flat and vertex colored. Obstacles and the two open doors follow the shared world solids. Decorative plants and exterior scenery have no collision. The shop radius comes from the economy configuration.
+
+The sky samples `run.ticks / targetHz` modulo 900. Smooth transitions span seconds 300–420 and 780–900. The same snapshot sets the horizon, fog density, hemisphere fill and directional light for all players and observers. One static shadow pass refreshes every three active seconds. Moving actors use contact shadows. Cabin lights and the local flashlight never render shadow maps. Clock progression, intermission, pause, recovery and solo restore use existing protocol 8 fields. There is no added simulation or network work.
+
+A single animation loop drives the camera and local poses. Each articulated player part batches its rigid pieces. Equipment, transient shots, damage, life and rescue state drive player poses. Camera pitch stays local between combat commands. The shoulder boom sweeps against padded obstacles, retracts at obstructions and eases back. Rejected pointer capture leaves drag controls available.
+
+Remote interpolation feeds five instanced enemy torsos, two limb batches and a contact-shadow batch. The fixed pools include 60 living enemies, 12 falling bodies for up to 1.3 seconds, eight shot slots with up to 96 shared impact fragments and six grenade bursts. Two instanced ground layers retain full radius warnings. A separate bounded buffer covers throwables, pickups, embers, toxic bubbles, stuns and the boss rim. The local hitmarker requires a confirmed hit. Reconnection clears transient history. Disposal cancels the loop, drops listeners, removes DOM markers, releases scene resources and closes the WebGL context.
+
+Local storage holds language, graphics, sensitivity, FOV and display name. The private ticket lives in memory and, for active games, tab session storage when available. Clearing it or closing the tab can forfeit recovery. Never share the ticket. Origin checks, protocol negotiation, seat limits and URL access provide no account authentication or privacy guarantee. Anyone with access can take an open seat. Use trusted local access. There is no matchmaking, database or production deployment.
 
 ## Measurement and extension points
+
+### Task 007A rendering probe
+
+Run `node tests/visual-benchmark.ts` after the production build. It serves the built client on loopback with an isolated TypeScript server, temporary profiles and a controlled simulation clock. It stages the time, spawn and enemy placements and uses ordinary gameplay rendering and input. The mixed wave uses the wave-ten schedule, two players and 60 enemies. The server clock is held after a confirmed shot during the 20 animation-frame intervals. Actor animation and the WebGL loop continue. The sample measures steady rendering, excluding ongoing snapshot processing and periodic shadow refresh. Three.js counters cover the main render pass and allocated geometries and textures. They do not measure browser or driver memory.
+
+On a two-CPU cloud quota, Playwright 1.66.0 with Chromium SwiftShader at 1152 × 648 on High produced the following samples.
+
+| Scene                      | Calls | Triangles | Geometries | Textures |
+| -------------------------- | ----: | --------: | ---------: | -------: |
+| Day and night exterior     |    43 |   108,966 |         32 |        3 |
+| Interior                   |    38 |   108,906 |         32 |        3 |
+| Boss slam                  |    46 |   109,562 |         32 |        3 |
+| Two players and 60 enemies |    60 |   140,478 |         46 |        3 |
+
+The mixed scene measured 503.3 ms mean and 666.6 ms p95 between callbacks. Each of five exits returned both allocation counters to zero. The six JPEGs total 612,820 bytes outside the client build. These software-rendered measurements cannot establish performance on the Ryzen 5 7600X and RTX 4060 Ti desktop. Measure 1080p and 1440p High in 007B.
+
+Local Chromium wall time fell from 173.0 s for 14 scenarios on main to 99.5 s for 16 on this branch. Gameplay fixtures use Low unless capturing or explicitly testing other presets. Solo re-entry went from 25.3 to 6.6 s, two-browser recovery from 25.3 to 11.7 s and rescue from 22.5 to 15.9 s. These comparisons include all renderer and fixture changes. CI retains one production build, one worker and real WebGL checks.
+
+The production directory totals 887,311 bytes including notices, the 306-byte emblem and 161,476 bytes of font variants. Gzipping each file independently at level 9 totals 358,149 bytes. Actual transfer depends on server compression and font selection. No model or texture downloads were added. The existing large Three.js chunk warning remains.
 
 ### Task 006 local measurements
 

@@ -1,7 +1,7 @@
 {
   "name": "final-stand",
   "private": true,
-  "version": "0.6.0",
+  "version": "0.9.0-alpha.1",
   "type": "module",
   "engines": {
     "node": "24.x"

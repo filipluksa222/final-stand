@@ -4,8 +4,21 @@ import { activeCaps, enemies, toxicZone } from "../../shared/enemies.ts";
 import { drops, grenades, type Projectile, throwing } from "../../shared/equipment.ts";
 import type { Frame } from "../../shared/protocol.ts";
 
+import { type Graphics, quality } from "./quality.ts";
+
+const burstLimit = 6;
+const maxParticles = quality.high.particles;
+// Include fixed silhouettes and warnings independently of the cosmetic budget.
+export const pieceLimit =
+  drops.limit * 6 +
+  throwing.projectiles * 5 +
+  (throwing.fires + burstLimit) * maxParticles * 3 +
+  toxicZone.limit * maxParticles +
+  activeCaps.coop +
+  16;
+
 // Two draw calls for every pool and the boss warning. The solid rim is the damage radius.
-export function groundEffects(scene: T.Scene) {
+export function groundEffects(scene: T.Scene, settings: { graphics: Graphics }) {
   function layer(geometry: T.BufferGeometry, opacity: number) {
     const mesh = new T.InstancedMesh(
       geometry,
@@ -14,6 +27,7 @@ export function groundEffects(scene: T.Scene) {
         opacity,
         depthWrite: false,
         side: T.DoubleSide,
+        forceSinglePass: true,
       }),
       toxicZone.limit + throwing.fires + 1,
     );
@@ -40,11 +54,7 @@ export function groundEffects(scene: T.Scene) {
   }
   const scale = new T.Vector3();
   // One extra instanced draw for pickups, projectiles and transient embers.
-  const pieces = new T.InstancedMesh(
-    new T.BoxGeometry(),
-    new T.MeshBasicMaterial(),
-    drops.limit * 4 + throwing.projectiles * 3 + throwing.fires * 16 + 96 + activeCaps.coop,
-  );
+  const pieces = new T.InstancedMesh(new T.BoxGeometry(), new T.MeshBasicMaterial(), pieceLimit);
   pieces.count = 0;
   pieces.frustumCulled = false;
   scene.add(pieces);
@@ -71,10 +81,14 @@ export function groundEffects(scene: T.Scene) {
   let tick = 0;
   function apply(frame: Frame, reset: boolean) {
     pieces.count = 0;
+    const count = quality[settings.graphics].particles;
     const time = frame.tick / config.targetHz;
     for (const item of frame.loot) {
       const { x, z, type } = item;
       const y = 0.32 + 0.05 * Math.sin(time * 3 + item.id);
+      const beacon = type === "health" ? 0xfb5263 : type === "ammo" ? 0x76ceff : 0x63efae;
+      block(x, y + 0.38, z, 0.12, 0.12, 0.12, beacon, time * 3);
+      block(x, y + 0.25, z, 0.045, 0.11, 0.045, 0xffefb5);
       if (type === "health") {
         block(x, y, z, 0.42, 0.32, 0.3, 0xda3442);
         block(x, y, z, 0.07, 0.24, 0.32, 0xffffff);
@@ -91,13 +105,18 @@ export function groundEffects(scene: T.Scene) {
       const y = p.y + 0.12;
       block(p.x, y, p.z, 0.17, 0.23, 0.17, 0x344452, time * 6);
       block(p.x, y, p.z, 0.19, 0.08, 0.19, colors[p.type], time * 6);
+      if (p.type === "incendiary") block(p.x, y + 0.21, p.z, 0.09, 0.19, 0.09, colors.incendiary);
+      else if (p.type === "shock") {
+        for (const sign of [-1, 1])
+          block(p.x + sign * 0.095, y, p.z, 0.04, 0.24, 0.04, colors.shock);
+      } else block(p.x, y - 0.09, p.z, 0.2, 0.04, 0.2, 0x829453);
       block(p.x, y + 0.15, p.z, 0.08, 0.06, 0.08, 0xfffcca);
     }
     if (reset) bursts = [];
     else
       for (const p of previous)
         if (p.remaining <= frame.tick - tick) {
-          if (bursts.length === 6) bursts.shift();
+          if (bursts.length === burstLimit) bursts.shift();
           bursts.push({ ...p, remaining: tick + p.remaining });
         }
     previous = frame.projectiles;
@@ -105,9 +124,23 @@ export function groundEffects(scene: T.Scene) {
     bursts = bursts.filter((p) => tick - p.remaining < config.targetHz * 0.4);
     for (const p of bursts) {
       const t = (tick - p.remaining) / config.targetHz;
-      for (let i = 0; i < 16; i++) {
+      for (let i = 0; i < count * 2; i++) {
         const a = i * 2.4,
           r = t * (4 + (i % 5));
+        if (i < count) {
+          const arc = (i * Math.PI * 2) / count;
+          const radius = grenades[p.type].radius * Math.min(1, t * 3);
+          block(
+            p.x + Math.sin(arc) * radius,
+            0.13 + (p.type === "shock" ? 0.18 * Math.sin(i + time * 35) : 0),
+            p.z + Math.cos(arc) * radius,
+            (radius * 4) / count,
+            p.type === "shock" ? 0.055 : 0.23 * (1 - t * 2),
+            0.065,
+            colors[p.type],
+            arc,
+          );
+        }
         block(
           p.x + r * Math.sin(a),
           0.25 + t * (3 + (i % 4)) - 9 * t * t,
@@ -121,10 +154,21 @@ export function groundEffects(scene: T.Scene) {
       }
     }
     for (const zone of frame.fires) {
-      for (let i = 0; i < 16; i++) {
+      for (let i = 0; i < count * 2; i++) {
         const a = i * 2.4,
-          r = Math.sqrt(i / 16) * grenades.incendiary.radius;
+          r = Math.sqrt(i / (count * 2)) * grenades.incendiary.radius;
         const h = 0.5 + 0.35 * Math.sin(time * 9 + i);
+        if (i % 2 === 0)
+          block(
+            zone.x + r * Math.sin(a),
+            h + 0.34 + 0.21 * Math.sin(time * 7 + i),
+            zone.z + r * Math.cos(a),
+            0.05,
+            0.1,
+            0.05,
+            0xffda49,
+            a,
+          );
         block(
           zone.x + r * Math.sin(a),
           h / 2,
@@ -138,7 +182,24 @@ export function groundEffects(scene: T.Scene) {
       }
     }
     for (const layer of layers) layer.count = 0;
-    for (const h of frame.hazards) mark(h.x, h.z, toxicZone.radius, 0x93f72c);
+    for (const h of frame.hazards) {
+      mark(h.x, h.z, toxicZone.radius, 0x93f72c);
+      for (let i = 0; i < count; i++) {
+        const a = i * 2.4,
+          r = toxicZone.radius * Math.sqrt(i / count);
+        const t = (time * 1.1 + i * 0.27) % 1;
+        block(
+          h.x + r * Math.cos(a),
+          0.06 + t * 0.6,
+          h.z + r * Math.sin(a),
+          0.1 * (1 - t),
+          0.085,
+          0.1 * (1 - t),
+          0xc8ff43,
+          a,
+        );
+      }
+    }
     for (const f of frame.fires) mark(f.x, f.z, grenades.incendiary.radius, 0xff5420);
     for (const e of frame.enemies)
       if (e[6] === "stunned")
@@ -152,18 +213,28 @@ export function groundEffects(scene: T.Scene) {
           colors.shock,
           time * 5,
         );
-    pieces.instanceMatrix.needsUpdate = true;
-    if (pieces.instanceColor) pieces.instanceColor.needsUpdate = true;
+
     const boss = frame.enemies.find((e) => e[1] === "boss");
     if (boss && frame.bossWindup) {
       const area = boss[6] === "area";
-      mark(
-        boss[2] / 100,
-        boss[3] / 100,
-        area ? enemies.boss.area.reach : enemies.boss.attack.reach,
-        area ? 0xff3229 : 0xffad25,
-      );
+      const reach = area ? enemies.boss.area.reach : enemies.boss.attack.reach;
+      for (let i = 0; i < 16; i++) {
+        const a = (i * Math.PI) / 8;
+        block(
+          boss[2] / 100 + Math.sin(a) * reach,
+          0.11,
+          boss[3] / 100 + Math.cos(a) * reach,
+          0.26,
+          0.09 + 0.07 * Math.sin(time * 18),
+          0.07,
+          0xffe6a1,
+          a,
+        );
+      }
+      mark(boss[2] / 100, boss[3] / 100, reach, area ? 0xff3229 : 0xffad25);
     }
+    pieces.instanceMatrix.needsUpdate = true;
+    if (pieces.instanceColor) pieces.instanceColor.needsUpdate = true;
     for (const layer of layers) {
       layer.instanceMatrix.needsUpdate = true;
       if (layer.instanceColor) layer.instanceColor.needsUpdate = true;

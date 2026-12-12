@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { readdir, readFile, rename, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test, vi } from "vitest";
+import { daylight } from "../src/client/rendering/sky.ts";
 import type { Boundary, Checkpoint } from "../src/server/checkpoint.ts";
 import { Wallet } from "../src/server/economy.ts";
 import { Persistence } from "../src/server/persistence.ts";
@@ -154,7 +155,9 @@ test("restore preserves upgraded caps, both slots, all fractional credits, time 
     score: c.score,
     balance: 777,
   });
+  expect(daylight(snapshot.run.ticks)).toEqual(daylight(c.ticks));
   simulation.update(900);
+  expect(simulation.snapshot("session").run.ticks).toBe(c.ticks + 3);
   expect(c.combat.reload).toBe(20);
 });
 test("profile and boundary validation rejects unsupported, foreign and inconsistent data", () => {

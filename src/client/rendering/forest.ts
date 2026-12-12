@@ -1,5 +1,6 @@
 import * as T from "three";
 import { batch } from "./batch.ts";
+import { type Graphics, quality, resolution } from "./quality.ts";
 
 function texture(width: number, height: number, paint: (ctx: CanvasRenderingContext2D) => void) {
   const canvas = document.createElement("canvas");
@@ -13,22 +14,23 @@ function texture(width: number, height: number, paint: (ctx: CanvasRenderingCont
   return map;
 }
 
-export function forest(container: HTMLElement, unavailable: () => void) {
-  const renderer = new T.WebGLRenderer({ antialias: true });
+export function forest(container: HTMLElement, unavailable: () => void, mode: Graphics) {
+  const renderer = new T.WebGLRenderer({ antialias: mode !== "low" });
   const scene = new T.Scene();
   const camera = new T.PerspectiveCamera(48, 1, 0.1, 100);
   camera.position.set(0, 3.3, 15);
   camera.lookAt(0, 2.45, 0);
-  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.enabled = !!quality[mode].shadow;
   renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.needsUpdate = true;
-  scene.fog = new T.FogExp2(0x548598, 0.026);
+  scene.fog = new T.FogExp2(0x487b90, 0.036);
   let seed = 301;
   function random() {
     seed = (seed * 16807) % 2147483647;
     return seed / 2147483647;
   }
-  const sky = texture(2048, 1152, (c) => {
+  const sky = texture(mode === "high" ? 2048 : 1024, mode === "high" ? 1152 : 576, (c) => {
+    if (mode !== "high") c.scale(0.5, 0.5);
     const gradient = c.createLinearGradient(0, 0, 0, 600);
     gradient.addColorStop(0, "#08182e");
     gradient.addColorStop(0.55, "#255170");
@@ -39,7 +41,7 @@ export function forest(container: HTMLElement, unavailable: () => void) {
       c.fillStyle = `rgba(234,252,255,${random()})`;
       c.fillRect(random() * 2048, random() * 470, 2, 2);
     }
-    const halo = c.createRadialGradient(1120, 192, 42, 1120, 192, 310);
+    const halo = c.createRadialGradient(1160, 188, 42, 1160, 188, 310);
     halo.addColorStop(0, "#ccffffac");
     halo.addColorStop(0.24, "#89e9ff47");
     halo.addColorStop(1, "#84dbff00");
@@ -47,7 +49,7 @@ export function forest(container: HTMLElement, unavailable: () => void) {
     c.fillRect(0, 0, 2048, 600);
     c.fillStyle = "#effffb";
     c.beginPath();
-    c.arc(1120, 192, 46, 0, 2 * Math.PI);
+    c.arc(1160, 188, 62, 0, 2 * Math.PI);
     c.fill();
     for (let layer = 0; layer < 3; layer++) {
       c.fillStyle = ["#48667d", "#32546b", "#234659"][layer] ?? "";
@@ -64,7 +66,7 @@ export function forest(container: HTMLElement, unavailable: () => void) {
   const moon = new T.DirectionalLight(0xadcfff, 2.15);
   moon.position.set(-6, 12, -8);
   moon.castShadow = true;
-  moon.shadow.mapSize.set(1024, 1024);
+  moon.shadow.mapSize.set(quality[mode].shadow, quality[mode].shadow);
   Object.assign(moon.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14 });
   moon.shadow.normalBias = 0.035;
   scene.add(ambient, moon);
@@ -135,6 +137,15 @@ export function forest(container: HTMLElement, unavailable: () => void) {
   cabin(0x282731, 0, 2.96, 3, 6.85, 0.2, 1.9);
   cabin(0x311a12, 0, 1.5, 2.34, 1.25, 2.23, 0.12);
   for (let i = -2; i <= 2; i++) cabin(0x673a22, i * 0.21, 1.45, 2.43, 0.2, 2, 0.08);
+  // Stacked stone chimney, standing seams and split porch rails.
+  for (let i = 0; i < 6; i++) cabin(0x302a31, 1.95, 4.52 + i * 0.17, -1, 0.78, 0.025, 0.78);
+  for (const s of [-1, 1]) {
+    for (let i = -3; i <= 3; i++)
+      cabin(0x364b54, s * 1.72, 4.1, i * 0.81, 4.2, 0.065, 0.055, -s * 0.54);
+    for (let i = 0; i < 6; i++) cabin(0x452a20, s * (1.15 + i * 0.35), 0.81, 3.54, 0.08, 0.8, 0.08);
+    cabin(0x805034, s * 2.04, 1.21, 3.54, 1.95, 0.11, 0.16);
+    cabin(0x483027, s * 1.8, 1.08, 2.4, 1.42, 0.1, 0.24);
+  }
   const glow = texture(128, 128, (c) => {
     const g = c.createRadialGradient(64, 64, 0, 64, 64, 64);
     g.addColorStop(0, "#fff");
@@ -175,7 +186,7 @@ export function forest(container: HTMLElement, unavailable: () => void) {
   windowLight(1.8, 1.7, 2.36, 1.15);
   windowLight(0, 3.82, 2.36, 0.74);
   windowLight(0, 2.49, 2.55, 0.32);
-  const lamp = new T.PointLight(0xff822b, 25, 8, 1.7);
+  const lamp = new T.PointLight(0xff822b, 42, 8, 1.7);
   lamp.position.set(3.35, 2.12, 2.35);
   scene.add(lamp);
   for (let i = 0; i < 610; i++) {
@@ -225,7 +236,7 @@ export function forest(container: HTMLElement, unavailable: () => void) {
       blending: T.AdditiveBlending,
     }),
   );
-  scene.add(motes);
+  if (quality[mode].halos) scene.add(motes);
   const canvas = renderer.domElement;
   function resize() {
     const aspect = innerWidth / innerHeight;
@@ -234,7 +245,7 @@ export function forest(container: HTMLElement, unavailable: () => void) {
     camera.updateProjectionMatrix();
     sky.repeat.set(Math.min(1, (aspect * 9) / 16), Math.min(1, 16 / 9 / aspect));
     sky.offset.set((1 - sky.repeat.x) / 2, (1 - sky.repeat.y) / 2);
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+    renderer.setPixelRatio(resolution(mode, devicePixelRatio));
     renderer.setSize(innerWidth, innerHeight);
     renderer.render(scene, camera);
   }
@@ -256,6 +267,7 @@ export function forest(container: HTMLElement, unavailable: () => void) {
       renderer,
     ])
       resource.dispose();
+    renderer.forceContextLoss();
     canvas.remove();
   }
   function lost() {
@@ -267,7 +279,7 @@ export function forest(container: HTMLElement, unavailable: () => void) {
     container.append(canvas);
     canvas.addEventListener("webglcontextlost", lost);
     window.addEventListener("resize", resize);
-    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (quality[mode].halos && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
       renderer.setAnimationLoop((time) => {
         motes.position.y = 0.35 * Math.sin(time * 0.0007);
         motes.position.x = 0.5 * Math.sin(time * 0.0004);

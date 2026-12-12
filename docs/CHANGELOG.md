@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.0-alpha.1 — Visual Overhaul (unreleased)
+
+- Reworked the forest, cabin and station with local procedural geometry. Added a tick-driven day, sunset, night and dawn cycle.
+- Updated character poses, all five horde silhouettes, equipment, pickups, bounded combat effects and warning cues.
+- Added Low, Medium and High graphics preferences, localized loading feedback and a more compact HUD. Find the control list under Pause.
+- Added Chromium captures, an optional rendering probe and tests for quality settings, lighting, geometry and resource limits. Retained protocol 8, existing saves, server rates and dependencies.
+
 ## 0.6.0 — Singleplayer & Persistence (unreleased)
 
 - Added anonymous HttpOnly profile credentials and protocol 8. Reconnecting binds the live ticket to the verified owner.

@@ -6,6 +6,7 @@ import type { Command, Frame, Intent, Member, Run, SessionView } from "../../sha
 import { landscape } from "../rendering/arena.ts";
 import { combatView } from "../rendering/combat.ts";
 import { participants } from "../rendering/participants.ts";
+import { quality, resolution } from "../rendering/quality.ts";
 import { showRun } from "../ui/run.ts";
 import type { Preferences } from "../ui/settings.ts";
 import { store } from "../ui/shop.ts";
@@ -30,15 +31,20 @@ export function startGame(
     lost: () => void;
   },
 ) {
-  const renderer = new T.WebGLRenderer({ antialias: true });
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.autoUpdate = false;
-  renderer.shadowMap.needsUpdate = true;
+  const renderer = new T.WebGLRenderer({ antialias: settings.graphics === "high" });
+  renderer.shadowMap.enabled = !!quality[settings.graphics].shadow;
   const canvas = renderer.domElement;
   const scene = new T.Scene();
   const camera = new T.PerspectiveCamera(settings.fov, 1, 0.04, 100);
   const follow = followCamera(camera);
-  const disposeWorld = landscape(scene);
+  let world = landscape(scene, settings.graphics);
+  function configure() {
+    world.dispose();
+    renderer.shadowMap.enabled = !!quality[settings.graphics].shadow;
+    world = landscape(scene, settings.graphics);
+    world.update(run?.ticks ?? 0);
+    resize();
+  }
   const combat = combatView(scene, container, settings);
   const actors = participants(scene, container);
   let player: ReturnType<typeof actors.sync>;
@@ -54,6 +60,7 @@ export function startGame(
     if (!sample) return;
     latest = frame;
     run = frame.run;
+    world.update(run.ticks);
     if (sample.alive !== alive) {
       alive = sample.alive;
       resetInput();
@@ -115,7 +122,7 @@ export function startGame(
         pitch: keys.pitch,
       });
   }
-  const light = new T.SpotLight(0xffedc4, 0, 20, 0.34, 0.6, 1.3);
+  const light = new T.SpotLight(0xffedce, 0, 26, 0.39, 0.83, 1.38);
   scene.add(light, light.target);
   const keys = controls();
   const { input } = keys;
@@ -131,6 +138,14 @@ export function startGame(
   const options = { signal: events.signal };
 
   // Read-only diagnostics for inspecting a local run without exposing simulation commands.
+  Object.defineProperty(canvas, "metrics", {
+    get: () => ({
+      calls: renderer.info.render.calls,
+      triangles: renderer.info.render.triangles,
+      ...renderer.info.memory,
+      disposed,
+    }),
+  });
   Object.defineProperty(canvas, "snapshot", {
     get: () => ({
       tick: prediction.state.tick,
@@ -185,7 +200,9 @@ export function startGame(
     );
     root.visible = life !== "dead" && distance > 0.63;
     light.position.copy(root.position);
-    light.position.y = 1.48;
+    light.position.y = 1.52;
+    light.position.x += 0.34 * Math.cos(input.yaw);
+    light.position.z += 0.34 * Math.sin(input.yaw);
     camera.getWorldDirection(light.target.position).multiplyScalar(8).add(camera.position);
     const value = Math.ceil(state.stamina);
     const max = staminaLimit(latest?.players[local]?.combat.levels);
@@ -207,7 +224,7 @@ export function startGame(
   }
   function resize() {
     camera.aspect = innerWidth / innerHeight;
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+    renderer.setPixelRatio(resolution(settings.graphics, devicePixelRatio));
     renderer.setSize(innerWidth, innerHeight);
     draw(0);
   }
@@ -324,10 +341,11 @@ export function startGame(
     events.abort();
     release();
     shop.dispose();
-    disposeWorld();
+    world.dispose();
     combat.dispose();
     actors.dispose();
     renderer.dispose();
+    renderer.forceContextLoss();
     canvas.remove();
   }
   document.addEventListener("pointerlockerror", rejected, options);
@@ -398,7 +416,7 @@ export function startGame(
       if (event.code === "KeyG") press("throw");
       if (event.code === "KeyH") press("cycle");
       if (event.code === "KeyR") press("reload");
-      if (event.code === "KeyF") light.intensity = light.intensity ? 0 : 80;
+      if (event.code === "KeyF") light.intensity = light.intensity ? 0 : 115;
       keys.key(event.code, true);
     },
     options,
@@ -464,7 +482,7 @@ export function startGame(
   try {
     container.append(canvas);
     resize();
-    return { lock, sync, snapshot, suspend, dispose, ready, receipt: shop.receipt };
+    return { configure, lock, sync, snapshot, suspend, dispose, ready, receipt: shop.receipt };
   } catch (error) {
     dispose();
     throw error;

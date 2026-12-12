@@ -9,6 +9,7 @@ interface Actor {
   model: ReturnType<typeof character>;
   marker?: HTMLElement;
   downed?: boolean;
+  dead?: boolean;
   buffer: RemoteBuffer;
 }
 
@@ -54,20 +55,23 @@ export function participants(scene: Scene, container: HTMLElement) {
       actor?.model.updateWeapon(
         combat,
         frame.shots?.find((s) => s.shooter === id),
+        !!frame.players[id]?.canRevive && Object.values(frame.players).some((p) => p.revive > 0),
+        life === "dead",
       );
       if (actor?.marker) {
         if (!actor.model.root.visible || actor.downed !== (life === "downed"))
           actor.buffer = new RemoteBuffer();
+        actor.dead = life === "dead";
         actor.downed = life === "downed";
         actor.marker.classList.toggle("downed", actor.downed);
-        actor.model.root.visible = life !== "dead";
+        actor.model.root.visible = true;
         actor.buffer.push(state, now);
       }
     }
   }
   function draw(camera: PerspectiveCamera, dt: number, now: number) {
     camera.updateMatrixWorld();
-    for (const { model, marker, buffer, downed } of actors.values()) {
+    for (const { model, marker, buffer, downed, dead } of actors.values()) {
       if (!marker) continue;
       const p = buffer.sample(now);
       if (!p || !model.root.visible) {
@@ -78,7 +82,8 @@ export function participants(scene: Scene, container: HTMLElement) {
       model.root.rotation.y = -p.yaw;
       model.pose(p, dt, 0, 1, downed);
       point.set(p.x, downed ? 1.4 : 2.1, p.z).project(camera);
-      marker.hidden = Math.abs(point.z) > 1 || Math.abs(point.x) > 1 || Math.abs(point.y) > 1;
+      marker.hidden =
+        !!dead || Math.abs(point.z) > 1 || Math.abs(point.x) > 1 || Math.abs(point.y) > 1;
       marker.style.left = `${(1 + point.x) * 50}%`;
       marker.style.top = `${(1 - point.y) * 50}%`;
     }
