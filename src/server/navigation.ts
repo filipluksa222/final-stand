@@ -1,0 +1,134 @@
+import { enemies } from "../shared/enemies.ts";
+import { arena, type Position, type Solid, world } from "../shared/world.ts";
+
+interface Cell extends Position {
+  edges: Cell[];
+  component: number;
+}
+const spacing = 0.5;
+const half = arena.halfSize / spacing;
+const key = (x: number, z: number) => (z + half) * (2 * half + 1) + x + half;
+export const distance = (a: Position, b: Position) => Math.hypot(a.x - b.x, a.z - b.z);
+const heuristic = (a: Position, b: Position) =>
+  (Math.abs(a.x - b.x) + Math.abs(a.z - b.z)) / spacing;
+
+export class Navigation {
+  private cells = new Map<number, Cell>();
+  private boxes;
+  private limit;
+  searches = 0;
+  expanded = 0;
+  constructor(solids: readonly Solid[], radius: number) {
+    this.limit = arena.halfSize - radius;
+    this.boxes = solids
+      .filter((s) => s.bottom === 0)
+      .map((s) => ({
+        x: s.x,
+        z: s.z,
+        w: s.width / 2 + radius - 1e-8,
+        d: s.depth / 2 + radius - 1e-8,
+      }));
+    for (let z = 1 - half; z < half; z++)
+      for (let x = 1 - half; x < half; x++) {
+        const cell: Cell = { x: x * spacing, z: z * spacing, edges: [], component: 0 };
+        if (!this.clear(cell, cell)) continue;
+        this.cells.set(key(x, z), cell);
+        for (const id of [key(x - 1, z), key(x, z - 1)]) {
+          const prev = this.cells.get(id);
+          if (prev && this.clear(prev, cell)) {
+            cell.edges.push(prev);
+            prev.edges.push(cell);
+          }
+        }
+      }
+    // Static connected components make reachability independent of the search budget.
+    let component = 0;
+    for (const cell of this.cells.values()) {
+      if (cell.component) continue;
+      cell.component = ++component;
+      const queue = [cell];
+      for (const c of queue)
+        for (const edge of c.edges)
+          if (!edge.component) {
+            edge.component = component;
+            queue.push(edge);
+          }
+    }
+  }
+  // Segment against radius-expanded ground slabs. Tangencies are legal, just as in move().
+  clear(a: Position, b: Position) {
+    if (Math.max(Math.abs(a.x), Math.abs(a.z), Math.abs(b.x), Math.abs(b.z)) > this.limit + 1e-8)
+      return false;
+    const dx = b.x - a.x,
+      dz = b.z - a.z;
+    for (const box of this.boxes) {
+      const x = box.x - a.x,
+        z = box.z - a.z;
+      if (Math.abs(x) > box.w + Math.abs(dx) || Math.abs(z) > box.d + Math.abs(dz)) continue;
+      const tx = dx ? x / dx : 0,
+        tz = dz ? z / dz : 0;
+      const wx = dx ? box.w / Math.abs(dx) : Infinity,
+        wz = dz ? box.d / Math.abs(dz) : Infinity;
+      if (Math.max(0, tx - wx, tz - wz) <= Math.min(1, tx + wx, tz + wz)) return false;
+    }
+    return true;
+  }
+  private nearest(p: Position) {
+    const x = Math.round(p.x / spacing),
+      z = Math.round(p.z / spacing);
+    const center = this.cells.get(key(x, z));
+    if (center && this.clear(p, center)) return center;
+    let best: Cell | undefined;
+    for (let i = x - 1; i <= x + 1; i++)
+      for (let j = z - 1; j <= z + 1; j++) {
+        const c = this.cells.get(key(i, j));
+        if (c && (!best || distance(p, c) < distance(p, best)) && this.clear(p, c)) best = c;
+      }
+    return best;
+  }
+  reachable(a: Position, b: Position) {
+    if (this.clear(a, b)) return true;
+    const start = this.nearest(a);
+    return !!start && start.component === this.nearest(b)?.component;
+  }
+  path(a: Position, b: Position): Position[] {
+    if (this.clear(a, b)) return [{ x: b.x, z: b.z }];
+    const start = this.nearest(a),
+      end = this.nearest(b);
+    if (!start || !end || start.component !== end.component) return [];
+    this.searches++;
+    // A* with integer f-score buckets. Consistency means the minimum never decreases.
+    const open: Cell[][] = [];
+    let f = heuristic(start, end);
+    open[f] = [start];
+    const costs = new Map([[start, 0]]);
+    const parent = new Map<Cell, Cell>();
+    for (let work = 0; work < 4096 && f < open.length; ) {
+      const c = open[f]?.pop();
+      if (!c) {
+        f++;
+        continue;
+      }
+      const g = costs.get(c) ?? Infinity;
+      if (g + heuristic(c, end) !== f) continue;
+      this.expanded++;
+      work++;
+      if (c === end) {
+        const result: Position[] = [{ x: b.x, z: b.z }];
+        for (let node: Cell | undefined = c; node; node = parent.get(node))
+          result.push({ x: node.x, z: node.z });
+        return result.reverse();
+      }
+      for (const edge of c.edges) {
+        if (g + 1 >= (costs.get(edge) ?? Infinity)) continue;
+        costs.set(edge, g + 1);
+        parent.set(edge, c);
+        const priority = g + 1 + heuristic(edge, end);
+        open[priority] ??= [];
+        open[priority].push(edge);
+      }
+    }
+    return [];
+  }
+}
+export const navigation = new Navigation(world, enemies.walker.radius);

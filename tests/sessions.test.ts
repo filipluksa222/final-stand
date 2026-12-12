@@ -6,6 +6,7 @@ import { config } from "../src/shared/config.ts";
 import { movement, simulate, spawn } from "../src/shared/movement.ts";
 import type { Command, Ticket } from "../src/shared/protocol.ts";
 import { world } from "../src/shared/world.ts";
+import { encounter } from "./scenario.ts";
 
 const walk: Command = {
   seq: 1,
@@ -18,9 +19,9 @@ const walk: Command = {
   aim: false,
 };
 
-function fixture(solo = false) {
+function fixture(solo = false, rules?: typeof encounter) {
   let now = 0;
-  const manager = new SessionManager(() => now);
+  const manager = new SessionManager(() => now, rules);
   const a = manager.join("a", solo ? "singleplayer" : "cooperative", " Ana ") as Ticket;
   const b = solo ? undefined : (manager.join("b", "cooperative", "Ivan") as Ticket);
   const change = () => {
@@ -326,8 +327,8 @@ test("snapshot cadence stays independent of simulation and incoming command coun
   expect(Math.abs(frames - 10 * config.snapshotHz)).toBeLessThanOrEqual(1);
 });
 
-test("pause freezes reload, cooldown and target health, invalidating pending combat", () => {
-  const { a, manager, start, step, change } = fixture(true);
+test("pause freezes reload, cooldown and Walker health, invalidating pending combat", () => {
+  const { a, manager, start, step, change } = fixture(true, encounter);
   const press = {
     sessionId: a.sessionId,
     seq: 1,
@@ -346,7 +347,7 @@ test("pause freezes reload, cooldown and target health, invalidating pending com
   manager.action("a", { type: "pause" });
   const frozen = change().snapshot;
   expect(frozen.players[a.playerId]?.combat).toMatchObject({ cooldown: 6, reload: 45 });
-  expect(frozen.targets.A?.health).toBe(80);
+  expect(frozen.enemies[0]?.[5]).toBe(80);
   expect(manager.combat("a", { ...press, seq: 3 })).toBe(false);
   step(10000);
   manager.action("a", { type: "resume" });

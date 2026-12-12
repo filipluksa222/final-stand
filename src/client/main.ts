@@ -30,6 +30,8 @@ const options = paths.map((path, i) => {
 
 let status: Status = "connecting";
 const settings = preferences();
+const results = element<HTMLDialogElement>("results");
+results.oncancel = (event) => event.preventDefault();
 const paused = element<HTMLDialogElement>("paused");
 const preferencesDialog = element<HTMLDialogElement>("preferences");
 const locale = element<HTMLSelectElement>("locale");
@@ -195,7 +197,7 @@ function renderSession() {
   element("connection").textContent = [labels[status], element("rtt").textContent]
     .filter(Boolean)
     .join(" · ");
-  if (!view || !ticket || !session) return;
+  if (!view || !ticket || !session || results.open) return;
   const { phase, members, mode } = view;
   const me = members.find((p) => p.id === ticket?.playerId);
   if (!me) return;
@@ -289,6 +291,7 @@ function scene(mode: Mode) {
     combat: (intent) => {
       if (socket.connected) socket.emit("combat", intent);
     },
+    ready: (sessionId, round, wave) => action({ type: "nextWave", sessionId, round, wave }),
     pause: () => action({ type: "pause" }),
     dragHint: (show) => {
       element("drag").hidden = !show;
@@ -337,7 +340,7 @@ socket.on("rejected", (failure) => {
 });
 socket.on("session", (next) => {
   if (!ticket || next.snapshot.sessionId !== ticket.sessionId) return;
-  if (next.phase === "ended") return finish("ended");
+  if (next.phase === "ended") return finish(results.open ? undefined : "ended");
   const started = view?.phase === "countdown" && next.phase === "running";
   // Lobby text changes need no GPU work. Draw once when membership changes.
   const redraw =
@@ -369,6 +372,11 @@ coop.onclick = () => join("cooperative");
 resume.onclick = () => {
   if (view?.mode === "singleplayer") session?.lock();
   action({ type: "resume" });
+};
+element("skip").onclick = () => session?.ready();
+element("dismiss").onclick = () => {
+  results.close();
+  leave();
 };
 element("returnMenu").onclick = element("leave").onclick = leave;
 window.addEventListener("pagehide", (event) => {

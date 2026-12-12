@@ -89,11 +89,11 @@ export class Prediction {
   }
 }
 
-export class RemoteBuffer {
-  private states: PlayerState[] = [];
+export class RemoteBuffer<S extends Pick<PlayerState, "tick" | "x" | "z" | "yaw"> = PlayerState> {
+  private states: S[] = [];
   private offset = 0;
   private cursor = 0;
-  push(state: PlayerState, now: number) {
+  push(state: S, now: number) {
     const last = this.states.at(-1);
     if (last && state.tick <= last.tick) return;
     // Estimate server time from the least delayed samples. Slowly adjust for drift.

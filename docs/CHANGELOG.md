@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0-alpha.2 — Horde Gameplay (unreleased)
+
+- Replaced practice stations with server-owned Walkers, bounded A* navigation, attacks and authoritative kill attribution.
+- Added endless solo and co-op waves, 20-second intermissions, separate Ready votes, prototype supplies, player deaths, wave-clear respawns and run-local results.
+- Added original instanced Walker animation, blood effects and English and Croatian survival UI.
+- Protocol 4 carries living enemies and run state. Phase changes and confirmed hits use reliable delivery. Combat observation age now allows one snapshot interval for sampling.
+- Extended deterministic, Socket.IO and isolated Chromium checks and added an optional 60-Walker loopback benchmark. No new dependencies or CI jobs.
+
 ## 0.4.0-alpha.1 — Combat Foundation (unreleased)
 
 - Added the server-owned starter pistol, hitscan, finite ammunition, manual and automatic reload and independent armor damage rules for both modes.

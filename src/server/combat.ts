@@ -1,16 +1,9 @@
 import { castShot, type Point, pitchLimits } from "../shared/aim.ts";
-import {
-  advanceWeapon,
-  equip,
-  fire,
-  reload,
-  type Targets,
-  training,
-  weapons,
-} from "../shared/combat.ts";
+import { advanceWeapon, equip, fire, reload, weapons } from "../shared/combat.ts";
 import { config } from "../shared/config.ts";
+import type { Enemy } from "../shared/enemies.ts";
 import type { PlayerState } from "../shared/movement.ts";
-import type { Intent, Shot } from "../shared/protocol.ts";
+import type { Intent, Score, Shot } from "../shared/protocol.ts";
 
 function valid(value: unknown): value is Intent {
   if (!value || typeof value !== "object" || Object.keys(value).length !== 7) return false;
@@ -38,8 +31,13 @@ function compact(p: Point) {
   };
 }
 
+// The last observed tick includes up to one snapshot interval of sampling delay.
+const maxObservationAge = Math.ceil(
+  config.targetHz * (config.staleMs / 1000 + 1 / config.snapshotHz),
+);
 export class Combat {
   state = equip();
+  score: Score = { kills: 0, headshots: 0, damage: 0 };
   private latest = 0;
   private pending: { intent: Intent; received: number }[] = [];
 
@@ -54,7 +52,7 @@ export class Combat {
       value.round !== round ||
       value.seq <= this.latest ||
       value.tick > tick ||
-      tick - value.tick > (config.targetHz * config.staleMs) / 1000
+      tick - value.tick > maxObservationAge
     )
       return false;
     this.latest = value.seq;
@@ -63,7 +61,13 @@ export class Combat {
     this.pending.push({ intent: value, received: now });
     return true;
   }
-  step(shooter: string, p: PlayerState, targets: Targets, now: number): Shot | undefined {
+  step(
+    shooter: string,
+    p: PlayerState,
+    targets: Enemy[],
+    now: number,
+    random = Math.random,
+  ): Shot | undefined {
     const state = this.state;
     advanceWeapon(state);
     let shot: Shot | undefined;
@@ -76,7 +80,7 @@ export class Combat {
       if (p.mode === "dodge" || !fire(state)) continue;
       const w = weapons[state.weapon];
       const spread = p.mode === "sprint" ? w.spread.sprint : p.aiming ? w.spread.aim : w.spread.hip;
-      const deviation = () => spread * (2 * Math.random() - 1);
+      const deviation = () => spread * (2 * random() - 1);
       const { origin, point, hit } = castShot(
         p,
         intent.yaw,
@@ -88,11 +92,16 @@ export class Combat {
         deviation(),
       );
       shot = { shooter, origin: compact(origin), point: compact(point) };
-      const target = hit && targets[hit.id];
+      const target = hit && targets.find((e) => e.id === hit.id);
       if (hit && target) {
         const damage = w.damage * (hit.zone === "head" ? w.headMultiplier : 1);
+        this.score.damage += Math.min(damage, target.health);
         target.health = Math.max(0, target.health - damage);
-        if (!target.health) target.reset = training.resetTicks;
+
+        if (!target.health) {
+          this.score.kills++;
+          if (hit.zone === "head") this.score.headshots++;
+        }
         shot.hit = { ...hit, damage };
       }
     }

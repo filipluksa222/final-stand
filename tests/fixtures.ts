@@ -1,15 +1,17 @@
 import { once } from "node:events";
 import { test as base } from "@playwright/test";
 import sirv from "sirv";
+import type { Rules } from "../src/server/waves.ts";
 
 // Typecheck runs before the production build exists.
 const serverPath = "../dist/server/server.js";
 const { createApp }: typeof import("../src/server/server.ts") = await import(serverPath);
 
-export const test = base.extend({
+export const test = base.extend<{ rules: Rules | undefined }>({
+  rules: [undefined, { option: true }],
   // Closing a page reserves its seat for reconnect. Own the server for the whole test instead.
-  baseURL: async ({ baseURL: _baseURL }, use) => {
-    const app = createApp(sirv("dist/client", { etag: true }));
+  baseURL: async ({ baseURL: _baseURL, rules }, use) => {
+    const app = createApp(sirv("dist/client", { etag: true }), undefined, rules);
     try {
       app.http.listen(0, "127.0.0.1");
       await once(app.http, "listening");

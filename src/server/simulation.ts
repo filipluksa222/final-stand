@@ -1,8 +1,10 @@
-import { newTargets, training } from "../shared/combat.ts";
 import { config } from "../shared/config.ts";
+import { pack } from "../shared/enemies.ts";
 import { advance, simulate, spawn } from "../shared/movement.ts";
 import type { Command, Frame, Shot, Snapshot } from "../shared/protocol.ts";
 import { Combat } from "./combat.ts";
+import { Supplies } from "./supplies.ts";
+import { type Rules, Waves } from "./waves.ts";
 
 const neutral = { forward: 0, right: 0, yaw: 0, aim: false, sprint: false, dodge: false };
 
@@ -28,7 +30,9 @@ function valid(value: unknown): value is Command {
 
 class Body {
   state = spawn();
+  alive = true;
   combat = new Combat();
+  supplies = new Supplies();
   ack = 0;
   latest = 0;
   received = -Infinity;
@@ -61,7 +65,21 @@ class Body {
 
 export class Simulation {
   private bodies = new Map<string, Body>();
-  private targets = newTargets();
+  readonly waves: Waves;
+  private random: () => number;
+  constructor(rules?: Rules, random = Math.random) {
+    this.waves = new Waves(rules, random);
+    this.random = random;
+  }
+  get over() {
+    return this.waves.run.phase === "over";
+  }
+  alive(id: string) {
+    return !this.over && !!this.bodies.get(id)?.alive;
+  }
+  ready(id: string, round: number, wave: number) {
+    return this.round === round && this.alive(id) && this.waves.ready(id, wave);
+  }
   private shots = new Map<string, Shot>();
   private last = 0;
   private fraction = 0;
@@ -76,6 +94,7 @@ export class Simulation {
         body.state.x += (index - (ids.length - 1) / 2) * 1.6;
         this.bodies.set(id, body);
       });
+      this.waves.begin(this.bodies);
     }
     this.clearInput();
     this.round++;
@@ -91,12 +110,13 @@ export class Simulation {
     }
   }
   input(id: string, command: unknown, now: number) {
-    if (!valid(command) || command.round !== this.round) return false;
+    if (!this.alive(id) || !valid(command) || command.round !== this.round) return false;
     return this.bodies.get(id)?.accept(command, now) ?? false;
   }
   combat(id: string, value: unknown, sessionId: string, now: number) {
     return (
-      this.bodies.get(id)?.combat.accept(value, sessionId, this.round, this.tick, now) ?? false
+      this.alive(id) &&
+      (this.bodies.get(id)?.combat.accept(value, sessionId, this.round, this.tick, now) ?? false)
     );
   }
   update(now: number) {
@@ -106,16 +126,36 @@ export class Simulation {
     );
     this.last = now;
     this.fraction = advance(this.fraction, elapsed, () => {
+      if (this.over) return;
       this.tick++;
-      for (const target of Object.values(this.targets)) {
-        if (!target.reset) continue;
-        target.reset--;
-        if (!target.reset) target.health = training.health;
-      }
       for (const [id, body] of this.bodies) {
+        if (!this.alive(id)) continue;
         body.tick(now);
-        const shot = body.combat.step(id, body.state, this.targets, now);
+        const shot = body.combat.step(id, body.state, this.waves.active, now, this.random);
         if (shot) this.shots.set(id, shot);
+        body.supplies.step(body.combat.state);
+      }
+      this.waves.step(this.bodies, () => {
+        for (const [id, body] of this.bodies) {
+          if (!this.alive(id)) {
+            body.alive = true;
+            body.state = spawn();
+            // The cabin approach is clear. Choose the side away from the survivor.
+            body.state.x = [...this.bodies.values()].some((p) => p !== body && p.state.x > 0)
+              ? -0.8
+              : 0.8;
+          }
+          body.supplies.refill(body.combat.state);
+        }
+      });
+      for (const body of this.bodies.values()) {
+        if (body.alive && !body.combat.state.health) {
+          body.alive = false;
+          body.clear();
+          body.state.mode = "idle";
+          body.state.aiming = false;
+          body.state.dodgeLeft = 0;
+        }
       }
     });
   }
@@ -130,13 +170,20 @@ export class Simulation {
   snapshot(sessionId: string): Snapshot {
     const players: Snapshot["players"] = {};
     for (const [id, body] of this.bodies)
-      players[id] = { state: { ...body.state }, ack: body.ack, combat: { ...body.combat.state } };
+      players[id] = {
+        state: { ...body.state },
+        ack: body.ack,
+        combat: { ...body.combat.state },
+        score: { ...body.combat.score },
+        alive: this.alive(id),
+      };
     return {
       sessionId,
       round: this.round,
       tick: this.tick,
       players,
-      targets: structuredClone(this.targets),
+      enemies: this.waves.active.map(pack),
+      run: { ...this.waves.run, ready: [...this.waves.run.ready] },
     };
   }
 }
