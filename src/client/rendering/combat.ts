@@ -1,5 +1,6 @@
 import * as T from "three";
-import { vitals } from "../../shared/combat.ts";
+import { maximum } from "../../shared/combat.ts";
+import { types } from "../../shared/equipment.ts";
 import type { Frame, Shot } from "../../shared/protocol.ts";
 import { element } from "../ui/element.ts";
 import { translate } from "../ui/language.ts";
@@ -75,6 +76,7 @@ export function combatView(scene: T.Scene, container: HTMLElement, settings: Pre
   function apply(frame: Frame, local: string, reset = false) {
     const state = frame.players[local]?.combat;
     if (!state) return;
+    const vitals = maximum(state.levels);
     for (const [key, value, max] of [
       ["hp", state.health, vitals.health],
       ["armor", state.armor, vitals.armor],
@@ -85,6 +87,19 @@ export function combatView(scene: T.Scene, container: HTMLElement, settings: Pre
       setText(element(`${key}Value`), `${value} / ${max}`);
     }
     const t = translate(settings.language);
+    setText(
+      element("belt"),
+      "G / H · " +
+        types
+          .map((type) => `${type === state.selected ? "▸" : ""}${t[type]} ${state.grenades[type]}`)
+          .join(" · "),
+    );
+    setText(
+      element("insurance"),
+      Object.keys(frame.players).length === 1
+        ? `${t.selfRevive} · ${Number(state.selfRevive)}/1`
+        : "",
+    );
     setText(element("activeWeapon"), t[state.weapon]);
     setText(element("funds"), `${t.funds} · ${frame.players[local]?.balance}`);
     setText(element("magazine"), String(state.magazine));

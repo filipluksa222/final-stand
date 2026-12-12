@@ -1,4 +1,5 @@
 import { config } from "./config.ts";
+import { bonus, type Grenade, initialLevels, type Levels } from "./equipment.ts";
 
 export interface WeaponDefinition {
   damage: number;
@@ -123,6 +124,12 @@ export interface Slot {
   reserve: number;
 }
 export interface CombatState extends Slot {
+  levels: Levels;
+  grenades: Record<Grenade, number>;
+  selected: Grenade;
+  throwCooldown: number;
+  selfRevive: boolean;
+  healingCredit: number;
   health: number;
   armor: number;
   stowed?: Slot;
@@ -131,12 +138,47 @@ export interface CombatState extends Slot {
   reload: number;
 }
 
-export function loaded(weapon: Weapon): Slot {
-  const { capacity, reserve } = weapons[weapon];
+export function maximum(levels?: Levels) {
+  return {
+    health: vitals.health + bonus(levels, "maxHealth"),
+    armor: vitals.armor + bonus(levels, "maxArmor"),
+  };
+}
+export function heal(state: CombatState, amount: number) {
+  const limit = maximum(state.levels).health;
+  const grant = Math.min(limit - state.health, amount);
+  state.health += grant;
+  if (state.health === limit) state.healingCredit = 0;
+  return grant;
+}
+export function effective(weapon: Weapon, levels?: Levels) {
+  const base = weapons[weapon];
+  return {
+    ...base,
+    capacity: Math.round((base.capacity * (100 + bonus(levels, "capacity"))) / 100),
+    damage: (base.damage * (100 + bonus(levels, "damage"))) / 100,
+    rpm: (base.rpm * (100 + bonus(levels, "fireRate"))) / 100,
+    reloadSeconds: (base.reloadSeconds * 100) / (100 + bonus(levels, "reloadSpeed")),
+  };
+}
+export function loaded(weapon: Weapon, levels?: Levels): Slot {
+  const { capacity, reserve } = effective(weapon, levels);
   return { weapon, magazine: capacity, reserve };
 }
 export function equip(): CombatState {
-  return { ...vitals, ...loaded("pistol"), cooldown: 0, credit: 0, reload: 0 };
+  return {
+    levels: initialLevels(),
+    grenades: { frag: 0, incendiary: 0, shock: 0 },
+    selected: "frag",
+    throwCooldown: 0,
+    selfRevive: false,
+    healingCredit: 0,
+    ...vitals,
+    ...loaded("pistol"),
+    cooldown: 0,
+    credit: 0,
+    reload: 0,
+  };
 }
 
 export function select(state: CombatState, next: Slot) {
@@ -149,13 +191,14 @@ export function select(state: CombatState, next: Slot) {
 }
 
 // Round damage to whole points, then round the absorbed portion down.
-export function resolveDamage(state: typeof vitals, incoming: number) {
+export function resolveDamage(state: typeof vitals & { levels?: Levels }, incoming: number) {
+  const limits = maximum(state.levels);
   const damage = Math.max(0, Math.round(incoming));
-  const armor = Math.max(0, Math.min(vitals.armor, state.armor));
+  const armor = Math.max(0, Math.min(limits.armor, state.armor));
   const absorbed = Math.min(armor, Math.floor(damage * 0.6));
   return {
     armor: armor - absorbed,
-    health: Math.max(0, Math.min(vitals.health, state.health) - (damage - absorbed)),
+    health: Math.max(0, Math.min(limits.health, state.health) - (damage - absorbed)),
   };
 }
 
@@ -165,23 +208,27 @@ export function advanceWeapon(state: CombatState) {
   if (!state.reload) return;
   state.reload--;
   if (state.reload === 0) {
-    const transfer = Math.min(weapons[state.weapon].capacity - state.magazine, state.reserve);
+    const transfer = Math.min(
+      effective(state.weapon, state.levels).capacity - state.magazine,
+      state.reserve,
+    );
     state.magazine += transfer;
     state.reserve -= transfer;
   }
 }
 
 export function reload(state: CombatState) {
-  const weapon = weapons[state.weapon];
+  const weapon = effective(state.weapon, state.levels);
   if (!state.reload && state.reserve && state.magazine < weapon.capacity)
-    state.reload = Math.ceil(weapon.reloadSeconds * config.targetHz);
+    state.reload = Math.ceil(weapon.reloadSeconds * config.targetHz - 1e-9);
 }
 
 export function fire(state: CombatState) {
   if (state.cooldown || state.reload || !state.magazine) return false;
   // Carry only the rounding excess into the very next eligible tick.
-  const rpm = weapons[state.weapon].rpm;
-  const interval = 60 * config.targetHz - state.credit;
+  // Hundredths of RPM keep the credit exact even with fractional rates.
+  const rpm = weapons[state.weapon].rpm * (100 + bonus(state.levels, "fireRate"));
+  const interval = 6000 * config.targetHz - state.credit;
   state.cooldown = Math.ceil(interval / rpm);
   state.credit = state.cooldown * rpm - interval;
   state.magazine--;

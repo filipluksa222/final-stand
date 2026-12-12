@@ -1,6 +1,17 @@
 import { castShot, type Point, pitchLimits } from "../shared/aim.ts";
-import { advanceWeapon, equip, fire, melee, reload, select, weapons } from "../shared/combat.ts";
+import {
+  advanceWeapon,
+  effective,
+  equip,
+  fire,
+  heal,
+  melee,
+  reload,
+  select,
+  weapons,
+} from "../shared/combat.ts";
 import { config } from "../shared/config.ts";
+import { bonus, types } from "../shared/equipment.ts";
 import type { PlayerState } from "../shared/movement.ts";
 import type { Intent, Shot } from "../shared/protocol.ts";
 import { Wallet } from "./economy.ts";
@@ -11,7 +22,9 @@ function valid(value: unknown): value is Intent {
   if (!value || typeof value !== "object" || Object.keys(value).length !== 7) return false;
   const c = value as Intent;
   return (
-    ["fire", "hold", "release", "reload", "primary", "pistol", "melee"].includes(c.type) &&
+    ["fire", "hold", "release", "reload", "primary", "pistol", "melee", "throw", "cycle"].includes(
+      c.type,
+    ) &&
     Number.isInteger(c.seq) &&
     c.seq > 0 &&
     c.seq <= 0x7fffffff &&
@@ -70,6 +83,32 @@ export class Combat {
     this.pending.push({ intent: value, received: now });
     return true;
   }
+  // Hundredths of damage and ten-thousandths of healing. Never bank healing at full HP.
+  damage(
+    shooter: string,
+    target: Walker,
+    amount: number,
+    source: "head" | "body" | "melee" | "area",
+    onKill?: (enemy: Walker) => void,
+  ) {
+    if (target.health <= 0 || amount <= 0) return 0;
+    const points = Math.min(Math.round(amount * 100), Math.round(target.health * 100));
+    this.score.damage = (Math.round(this.score.damage * 100) + points) / 100;
+    const previous = target.contributions.get(shooter) ?? 0;
+    target.contributions.set(shooter, (Math.round(previous * 100) + points) / 100);
+    target.health = (Math.round(target.health * 100) - points) / 100;
+    if (source !== "area" && this.state.health) {
+      const credit = this.state.healingCredit + points * bonus(this.state.levels, "steal");
+      this.state.healingCredit = credit % 10000;
+      heal(this.state, Math.floor(credit / 10000));
+    }
+    if (!target.health) {
+      this.score.kills++;
+      if (source === "head") this.score.headshots++;
+      onKill?.(target);
+    }
+    return points / 100;
+  }
   step(
     shooter: string,
     p: PlayerState,
@@ -77,26 +116,16 @@ export class Combat {
     now: number,
     random = Math.random,
     onKill?: (enemy: Walker) => void,
+    launch?: (intent: Intent) => void,
   ): Shot | undefined {
     const state = this.state;
     advanceWeapon(state);
     if (this.held && now - this.held.received >= config.staleMs) this.held = undefined;
     let shot: Shot | undefined;
-    const damage = (target: Walker, amount: number, head: boolean) => {
-      const effective = Math.min(amount, target.health);
-      this.score.damage += effective;
-      target.contributions.set(shooter, (target.contributions.get(shooter) ?? 0) + effective);
-      target.health -= effective;
-      if (!target.health) {
-        this.score.kills++;
-        if (head) this.score.headshots++;
-        onKill?.(target);
-      }
-      return effective;
-    };
     const shoot = (intent: Intent) => {
       if (p.mode === "dodge" || !fire(state)) return;
-      const w = weapons[state.weapon];
+      const w = effective(state.weapon, state.levels);
+      this.score.shots += w.pellets;
       const spread = p.mode === "sprint" ? w.spread.sprint : p.aiming ? w.spread.aim : w.spread.hip;
       const deviation = () => spread * (2 * random() - 1);
       for (let i = 0; i < w.pellets; i++) {
@@ -115,12 +144,19 @@ export class Combat {
         const target = targets.find((e) => e.id === hit.id);
         if (!target?.health) continue;
         const head = hit.zone === "head";
-        const amount = damage(target, w.damage * (head ? w.headMultiplier : 1), head);
+        this.score.hits++;
+        const amount = this.damage(
+          shooter,
+          target,
+          w.damage * (head ? w.headMultiplier : 1),
+          hit.zone,
+          onKill,
+        );
         // One impact and one total per trigger, even across multiple targets.
         if (!shot.hit) {
           shot.point = compact(point);
           shot.hit = { ...hit, damage: amount };
-        } else shot.hit.damage += amount;
+        } else shot.hit.damage = Math.round((shot.hit.damage + amount) * 100) / 100;
       }
     };
     for (const sample of this.pending) {
@@ -137,6 +173,12 @@ export class Combat {
         case "fire":
           if (weapons[state.weapon].trigger === "auto") this.held = sample;
           shoot(intent);
+          break;
+        case "cycle":
+          state.selected = types[(types.indexOf(state.selected) + 1) % types.length] ?? "frag";
+          break;
+        case "throw":
+          if (p.mode !== "dodge") launch?.(intent);
           break;
         case "reload":
           reload(state);
@@ -180,7 +222,13 @@ export class Combat {
             shot.hit = {
               id: nearest.id,
               zone: "body",
-              damage: damage(nearest, melee.damage, false),
+              damage: this.damage(
+                shooter,
+                nearest,
+                (melee.damage * (100 + bonus(state.levels, "damage"))) / 100,
+                "melee",
+                onKill,
+              ),
             };
           break;
         }

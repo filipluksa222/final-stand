@@ -12,7 +12,11 @@ import { unpack } from "../src/shared/enemies.ts";
 import type { ClientEvents, Frame, ServerEvents, Ticket } from "../src/shared/protocol.ts";
 
 // Isolated wave-ten fixture. Fund both wallets before admission.
-economy.start = 4000;
+economy.start = 10000;
+let peakLoot = 0,
+  peakFlights = 0,
+  peakFires = 0,
+  seeded = false;
 const app = createApp((_, res) => res.writeHead(404).end(), undefined, {
   ...balance,
   firstWave: 10,
@@ -40,6 +44,11 @@ Simulation.prototype.update = function (now) {
   const start = performance.now();
   update.call(this, now);
   const elapsed = performance.now() - start;
+  if (!seeded && this.waves.active.length === 60) {
+    for (const enemy of this.waves.active.slice(0, 6))
+      this.field.drop(enemy, [0, 0.1, 0.14][enemy.id % 3] ?? 0);
+    seeded = true;
+  }
   if (!started || this.tick === tick) return;
   if (this.waves.active.length !== 60)
     throw Error(`Lost full load at tick ${this.tick}: ${JSON.stringify(this.waves.run)}`);
@@ -68,6 +77,8 @@ try {
       let seat: Ticket,
         frame: Frame | undefined,
         seq = 0,
+        combatSeq = 0,
+        throws = 0,
         ordered = false,
         firing = false;
       client.on("welcome", () => client.emit("join", "cooperative", String(sign)));
@@ -81,18 +92,33 @@ try {
         const player = next.players[seat.playerId];
         if (!ordered && player && inShop(player.state)) {
           ordered = true;
-          client.emit("transact", {
-            type: "buy",
-            item: sign === 1 ? "lmg" : "ar",
-            seq: 1,
-            sessionId: seat.sessionId,
-            round: next.round,
-          });
+          const list = [
+            sign === 1 ? "lmg" : "ar",
+            "upgrade-damage",
+            "upgrade-capacity",
+            "upgrade-fireRate",
+            "upgrade-moveSpeed",
+            "frag",
+            "incendiary",
+            "shock",
+          ] as const;
+          for (const [index, item] of list.entries()) {
+            client.emit("transact", {
+              type: "buy",
+              item,
+              seq: index + 1,
+              sessionId: seat.sessionId,
+              round: next.round,
+            });
+          }
         }
         if (
           !started &&
           next.enemies.length === 60 &&
-          Object.values(next.players).every((p) => p.combat.weapon !== "pistol")
+          Object.values(next.players).every(
+            (p) =>
+              p.combat.weapon !== "pistol" && p.combat.levels.damage && p.combat.grenades.shock,
+          )
         ) {
           console.log(
             "Starting mix",
@@ -114,6 +140,9 @@ try {
           reject(Error("Lost an active client"));
           return;
         }
+        peakLoot = Math.max(peakLoot, next.loot.length);
+        peakFlights = Math.max(peakFlights, next.projectiles.length);
+        peakFires = Math.max(peakFires, next.fires.length);
         const size = bytes(next);
         outbound += size;
         largest = Math.max(largest, size);
@@ -148,7 +177,7 @@ try {
           if (!e) return;
           const intent = {
             type: firing ? ("hold" as const) : ("fire" as const),
-            seq,
+            seq: ++combatSeq,
             round: frame.round,
             sessionId: seat.sessionId,
             tick: frame.tick,
@@ -159,17 +188,29 @@ try {
           client.emit("combat", intent);
           firing = true;
           inbound += bytes(intent);
+          if (throws < 3 && performance.now() - started >= throws * 1250 + (sign === 1 ? 300 : 0)) {
+            for (const type of (throws ? ["cycle", "throw"] : ["throw"]) as ("cycle" | "throw")[]) {
+              const action = { ...intent, seq: ++combatSeq, type };
+              client.emit("combat", action);
+              inbound += bytes(action);
+            }
+            throws++;
+          }
         }, 1000 / config.targetHz),
       );
     }
   });
   await done;
+  if (!peakLoot || !peakFlights || !peakFires) throw Error("Missing field load");
   const duration = (performance.now() - started) / 1000;
   costs.sort((a, b) => a - b);
   console.log({
     node: process.version,
     cpu: cpus()[0]?.model,
     duration,
+    peakLoot,
+    peakFlights,
+    peakFires,
     ticks: costs.length,
     meanMs: costs.reduce((a, b) => a + b, 0) / costs.length,
     p95Ms: costs[Math.ceil(costs.length * 0.95) - 1],

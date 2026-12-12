@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0 — Upgrades & Equipment (unreleased)
+
+- Completed Weapons & Economy with ten five-level upgrades, grenades, proximity drops and solo self-revive.
+- Extended the English and Croatian cabin store, HUD and results. Added firearm accuracy, death and self-revive counters.
+- Protocol 7 restores run equipment, active throws, fire and loot. Damage sources share kill and assist processing. Movement prediction replays with confirmed levels.
+- Extended deterministic, Socket.IO and Chromium checks and optional load probes. No dependency or CI topology changes. Persistence remains in Task 006.
+
 ## 0.5.0-alpha.1 — Weapons & Economy Foundation (unreleased)
 
 - Added five replaceable primaries, independent ammo, held fire, pellet hits, melee and procedural character equipment.

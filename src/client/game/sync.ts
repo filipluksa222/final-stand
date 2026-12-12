@@ -1,4 +1,5 @@
 import { config } from "../../shared/config.ts";
+import type { Levels } from "../../shared/equipment.ts";
 import {
   angleDelta,
   movement,
@@ -10,17 +11,19 @@ import {
 import type { Command, Snapshot } from "../../shared/protocol.ts";
 import { move, world } from "../../shared/world.ts";
 
-type Sample = Pick<Snapshot["players"][string], "state" | "ack">;
+type Sample = Pick<Snapshot["players"][string], "state" | "ack"> & { combat?: { levels: Levels } };
 
 export class Prediction {
   state = spawn();
+  private levels?: Levels;
   private previous = spawn();
   private pending: Command[] = [];
   private seq = 0;
   private correction = { x: 0, z: 0, yaw: 0 };
   private overflow = false;
 
-  reset({ state, ack }: Sample) {
+  reset({ state, ack, combat }: Sample) {
+    this.levels = combat?.levels;
     this.state = { ...state };
     this.previous = { ...state };
     this.seq = ack;
@@ -36,7 +39,7 @@ export class Prediction {
     }
     this.pending.push(command);
     Object.assign(this.previous, this.state);
-    simulate(this.state, command);
+    simulate(this.state, command, world, this.levels);
     return command;
   }
   reconcile(sample: Sample) {
@@ -48,8 +51,9 @@ export class Prediction {
     }
     this.pending = this.pending.filter((c) => c.seq > sample.ack);
     const old = this.state;
+    this.levels = sample.combat?.levels;
     this.state = { ...sample.state };
-    for (const command of this.pending) simulate(this.state, command);
+    for (const command of this.pending) simulate(this.state, command, world, this.levels);
     const dx = old.x - this.state.x,
       dz = old.z - this.state.z;
     const dyaw = angleDelta(this.state.yaw, old.yaw);

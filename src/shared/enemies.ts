@@ -59,7 +59,7 @@ export interface Hazard extends Position {
   remaining: number;
 }
 
-export type Behavior = "spawn" | "idle" | "chase" | "attack" | "area" | "recover";
+export type Behavior = "stunned" | "spawn" | "idle" | "chase" | "attack" | "area" | "recover";
 export interface Enemy extends Position {
   id: number;
   type: keyof typeof enemies;

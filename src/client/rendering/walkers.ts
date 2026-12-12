@@ -132,7 +132,7 @@ export function walkers(scene: T.Scene, container: HTMLElement, settings: Prefer
   const fallen: { pose: Pose; age: number }[] = [];
   let targets: Enemy[] = [];
   function apply(frame: Frame, reset: boolean) {
-    ground.apply(frame);
+    ground.apply(frame, reset);
     targets = frame.enemies.map(unpack);
     const live = new Set(targets.map((e) => e.id));
     for (const [id, a] of actors) {

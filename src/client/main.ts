@@ -312,7 +312,8 @@ function scene(mode: Mode) {
     dragHint: (show) => {
       element("drag").hidden = !show;
     },
-    stamina: (value) => {
+    stamina: (value, max) => {
+      energy.max = max;
       energy.value = value;
       element("amount").textContent = `${value} / ${energy.max}`;
     },

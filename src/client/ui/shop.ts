@@ -1,4 +1,5 @@
-import { weapons } from "../../shared/combat.ts";
+import { effective, weapons } from "../../shared/combat.ts";
+import { config } from "../../shared/config.ts";
 import {
   type Item,
   inShop,
@@ -7,7 +8,17 @@ import {
   type Receipt,
   roster,
 } from "../../shared/economy.ts";
-import type { Frame, Member } from "../../shared/protocol.ts";
+import {
+  bonus,
+  categories,
+  grenades,
+  levelLimit,
+  selfRevive,
+  throwing,
+  types,
+  upgrades,
+} from "../../shared/equipment.ts";
+import { accuracy, type Frame, type Member } from "../../shared/protocol.ts";
 import { element } from "./element.ts";
 import { translate } from "./language.ts";
 import type { Preferences } from "./settings.ts";
@@ -65,7 +76,17 @@ export function store(
       heading.textContent = t.stats;
       const table = document.createElement("table");
       const row = table.insertRow();
-      for (const key of ["player", "kills", "damage", "assists", "revives", "earnings"] as const)
+      for (const key of [
+        "player",
+        "kills",
+        "damage",
+        "assists",
+        "revives",
+        "earnings",
+        "accuracy",
+        "deaths",
+        "selfRevive",
+      ] as const)
         row.insertCell().textContent = t[key];
       for (const member of members) {
         const score = frame.players[member.id]?.score;
@@ -78,6 +99,9 @@ export function store(
           score.assists,
           score.revives,
           score.earnings,
+          `${accuracy(score)}%`,
+          score.deaths,
+          score.selfRevives,
         ])
           row.insertCell().textContent = String(value);
       }
@@ -88,6 +112,9 @@ export function store(
     const mate = other && frame.players[other.id];
     const waiting = frame.run.ready.includes(id);
     const next = JSON.stringify([
+      state.levels,
+      state.grenades,
+      state.selfRevive,
       state.weapon,
       state.reserve,
       state.stowed,
@@ -105,20 +132,27 @@ export function store(
     element("closeStore").textContent = `${t.close} [B]`;
     element("primary").textContent = `01 / ${t.primary}`;
     element("supplies").textContent = `02 / ${t.supplies}`;
+    element("upgradeTitle").textContent = `03 / ${t.upgrades}`;
+    element("ordnance").textContent = `04 / ${t.grenades}`;
+    element("soloTitle").hidden = !!other;
+    element("soloTitle").textContent = `05 / ${t.selfRevive}`;
     const guns = element("guns"),
       stock = element("stock");
     guns.replaceChildren();
     stock.replaceChildren();
     const primary = state.weapon === "pistol" ? state.stowed?.weapon : state.weapon;
     function offer(list: HTMLElement, item: Item, name: string, detail = "", owned = "") {
-      const deal = quote(state, item);
+      const deal = quote(state, item, !other);
       const button = document.createElement("button"),
         label = document.createElement("span"),
         price = document.createElement("b");
       button.type = "button";
       button.dataset.item = item;
       label.textContent =
-        name + (deal && deal.kind !== "primary" && deal.quantity ? ` +${deal.quantity}` : "");
+        name +
+        (deal && (deal.kind === "vital" || deal.kind === "ammo") && deal.quantity
+          ? ` +${deal.quantity}`
+          : "");
       if (detail) {
         const note = document.createElement("small");
         note.textContent = detail;
@@ -132,14 +166,14 @@ export function store(
     }
     for (const id of roster) {
       if (id === "pistol") continue;
-      const w = weapons[id];
+      const w = effective(id, state.levels);
       const replace =
         primary && primary !== id ? ` · ${t.replace} ${t[primary]} · ${t.noSale}` : "";
       offer(
         guns,
         id,
         t[id],
-        `${t[w.trigger]} · ${w.pellets > 1 ? `${w.pellets}×` : ""}${w.damage} ${t.damage} · ${w.capacity} ${t.mag} · ${w.rpm} ${t.rpm} · ${w.reloadSeconds}s · ${w.range}m${replace}`,
+        `${t[w.trigger]} · ${w.pellets > 1 ? `${w.pellets}×` : ""}${w.damage} ${t.damage} · ${w.capacity} ${t.mag} · ${w.rpm} ${t.rpm} · ${Number(w.reloadSeconds.toFixed(2))}s · ${w.range}m${replace}`,
         state.weapon === id ? t.equipped : t.owned,
       );
     }
@@ -154,6 +188,48 @@ export function store(
     }
     offer(stock, "health", t.health);
     offer(stock, "armor", t.armor);
+    const levels = element("upgrades"),
+      belt = element("grenades"),
+      solo = element("soloStock");
+    for (const node of [levels, belt, solo]) node.replaceChildren();
+    for (const key of categories) {
+      const def = upgrades[key],
+        level = state.levels[key],
+        current = bonus(state.levels, key),
+        suffix = def.percent ? "%" : "";
+      const next = level < levelLimit ? ` → +${current + def.step}${suffix}` : "";
+      offer(
+        levels,
+        `upgrade-${key}`,
+        `${t[key]} · ${level}/${levelLimit}`,
+        `+${current}${suffix}${next}`,
+        t.max,
+      );
+    }
+    for (const type of types) {
+      const def = grenades[type];
+      const effect =
+        type === "incendiary"
+          ? `/s × ${grenades.incendiary.duration / config.targetHz}s`
+          : type === "shock"
+            ? ` · ${grenades.shock.stun / config.targetHz}s`
+            : "";
+      offer(
+        belt,
+        type,
+        `${t[type]} · ${state.grenades[type]}/${throwing.carry}`,
+        `${t[`${type}Info`]} · ${def.damage}${effect} · ${def.radius}m`,
+        t.max,
+      );
+    }
+    if (!other)
+      offer(
+        solo,
+        "selfRevive",
+        t.selfRevive,
+        `${t.selfInfo} · ${100 * selfRevive.health}% ${t.hp} · ${selfRevive.protection / config.targetHz}s`,
+        t.owned,
+      );
     transfer.hidden = !other;
     element("recipient").textContent = `${t.team} · ${other?.name ?? ""}`;
     amount.placeholder = t.amount;
@@ -171,7 +247,8 @@ export function store(
     element("closeStore").onclick = element("storeReady").onclick = null;
     transfer.onsubmit = null;
     element("guns").replaceChildren();
-    element("stock").replaceChildren();
+    for (const key of ["stock", "upgrades", "grenades", "soloStock"])
+      element(key).replaceChildren();
   }
   return {
     dispose,
@@ -183,6 +260,7 @@ export function store(
     },
     show() {
       panel.hidden = false;
+      panel.scrollTop = 0;
     },
     hide,
     reset,

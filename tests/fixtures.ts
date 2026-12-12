@@ -7,10 +7,21 @@ import type { Rules } from "../src/server/waves.ts";
 const serverPath = "../dist/server/server.js";
 const { createApp }: typeof import("../src/server/server.ts") = await import(serverPath);
 
-export const test = base.extend<{ rules: Rules | undefined }>({
+const economyPath = "../dist/shared/economy.js";
+const equipmentPath = "../dist/shared/equipment.js";
+const { economy }: typeof import("../src/shared/economy.ts") = await import(economyPath);
+const { drops }: typeof import("../src/shared/equipment.ts") = await import(equipmentPath);
+
+export const test = base.extend<{ rules: Rules | undefined; funds: number; moneyDrops: boolean }>({
+  funds: [economy.start, { option: true }],
+  moneyDrops: [false, { option: true }],
   rules: [undefined, { option: true }],
   // Closing a page reserves its seat for reconnect. Own the server for the whole test instead.
-  baseURL: async ({ baseURL: _baseURL, rules }, use) => {
+  baseURL: async ({ baseURL: _baseURL, rules, funds, moneyDrops }, use) => {
+    const original = economy.start,
+      chances = drops.chances;
+    economy.start = funds;
+    if (moneyDrops) drops.chances = { health: 0, ammo: 0, money: 1 };
     const app = createApp(sirv("dist/client", { etag: true }), undefined, rules);
     try {
       app.http.listen(0, "127.0.0.1");
@@ -19,6 +30,8 @@ export const test = base.extend<{ rules: Rules | undefined }>({
       if (!address || typeof address === "string") throw new Error("Missing port");
       await use(`http://127.0.0.1:${address.port}`);
     } finally {
+      economy.start = original;
+      drops.chances = chances;
       await app.close();
     }
   },
