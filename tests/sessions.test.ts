@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { Prediction } from "../src/client/game/sync.ts";
 import { SessionManager } from "../src/server/sessions.ts";
 import { Simulation } from "../src/server/simulation.ts";
 import { config } from "../src/shared/config.ts";
@@ -196,6 +197,34 @@ test("queued dodge survives coalescing once, held or duplicate edges do not repe
   expect(sample.state.mode).toBe("walk");
   expect(sim.input("a", { ...walk, dodge: true }, 700)).toBe(false);
 });
+test("solo pause keeps only sprint movement applied by a server tick", () => {
+  const { manager, start, change, step, a } = fixture(true);
+  const initial = start().players[a.playerId];
+  if (!initial) throw new Error("Missing solo player");
+  const prediction = new Prediction();
+  prediction.reset(initial);
+  const sprint = { ...walk, sprint: true };
+  expect(manager.input("a", prediction.predict(sprint, 1))).toBe(true);
+  expect(prediction.state.mode).toBe("sprint");
+  expect(prediction.state.stamina).toBeLessThan(initial.state.stamina);
+  expect(initial.state.z - prediction.state.z).toBeGreaterThan(0.1);
+
+  manager.action("a", { type: "pause" });
+  const paused = change().snapshot.players[a.playerId];
+  expect(paused).toEqual(initial);
+  if (!paused) throw new Error("Missing paused player");
+  prediction.reset(paused);
+  expect(prediction.state).toEqual(initial.state);
+
+  manager.action("a", { type: "resume" });
+  const { round } = change().snapshot;
+  expect(manager.input("a", prediction.predict(sprint, round))).toBe(true);
+  const moved = step(1000 / config.targetHz)?.players[a.playerId];
+  expect(moved?.state.z).toBeLessThan(initial.state.z - 0.1);
+  manager.action("a", { type: "pause" });
+  expect(change().snapshot.players[a.playerId]).toEqual(moved);
+});
+
 test("global pause freezes timers, rejects inputs and requires every participant to resume", () => {
   const { manager, step, start, change } = fixture();
   start();
