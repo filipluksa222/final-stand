@@ -9,12 +9,16 @@ import {
   difficulties,
   type Failure,
   type Mode,
+  type ProfileView,
+  type SaveStatus,
   type SessionView,
+  type SoloChoice,
 } from "../shared/protocol.ts";
 import { connect, remember, type Status, savedTicket } from "./network/status.ts";
 import { element } from "./ui/element.ts";
 import { translate } from "./ui/language.ts";
 import { lobby } from "./ui/lobby.ts";
+import { date, records } from "./ui/records.ts";
 import { preferences, save } from "./ui/settings.ts";
 
 const paths = [
@@ -27,14 +31,22 @@ const paths = [
 function icon(path: string) {
   return `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
 }
-const options = paths.map((path, i) => {
+const options = paths.map((path) => {
   const button = document.createElement("button");
-  button.disabled = i !== 4;
-  button.innerHTML = `${icon(path)}<span></span>${icon(i < 2 || i === 4 ? "M8 4l8 8-8 8" : "M5 10h14v11H5ZM8 10V7a4 4 0 1 1 8 0v3M12 15v2")}`;
+  button.disabled = true;
+  button.innerHTML = `${icon(path)}<span></span>${icon("M8 4l8 8-8 8")}`;
   element("menu").append(button);
   return button;
 });
 
+const solo = element<HTMLDialogElement>("solo");
+const stats = element<HTMLDialogElement>("records");
+const nextGame = element<HTMLButtonElement>("continueGame");
+const newGame = element<HTMLButtonElement>("newGame");
+let profile: ProfileView = { recent: [], records: [] };
+let saveStatus: SaveStatus | undefined;
+let observer: { sessionId: string; playerId: string } | undefined;
+let localOptions = false;
 let status: Status = "connecting";
 const settings = preferences();
 const results = element<HTMLDialogElement>("results");
@@ -72,6 +84,8 @@ function render() {
   document.documentElement.lang = language;
   const labels = translate(language);
   for (const key of [
+    "continueGame",
+    "newGame",
     "build",
     "notice",
     "difficulty",
@@ -173,8 +187,13 @@ const { socket, close } = connect(
   (state) => {
     status = state;
     if (state !== "online") {
+      if (state === "invalidSave" || state === "saveFailed") {
+        profile = { records: [], recent: [] };
+        saveStatus = state;
+      }
       window.clearTimeout(retry);
       restoring = false;
+      if (observer) finish("ended");
       session?.suspend();
       if (session && !view?.snapshot.round) finish("ended");
     } else restore();
@@ -189,8 +208,24 @@ const { socket, close } = connect(
   },
 );
 
+function renderProfile() {
+  const language = settings.language,
+    t = translate(language),
+    c = profile.save;
+  element("saveInfo").textContent = c
+    ? `${t.completed} ${c.completed} · ${t.next} ${c.next} · ${t[c.difficulty]} · ${date(c.savedAt, language)}`
+    : t.noSave;
+  element("soloHeading").textContent = t.options[0] ?? "";
+  element("soloBack").textContent = t.back;
+  newGame.disabled = play.disabled;
+  nextGame.disabled = play.disabled || !c;
+  for (const key of ["resultStatus", "pauseStatus", "saveStatus"])
+    element(key).textContent = saveStatus && !observer ? t[saveStatus] : "";
+  if (stats.open) records(language, profile);
+}
 function action(value: Action) {
-  if (socket.connected && ticket) socket.emit("action", value);
+  if (socket.connected && (ticket || (observer && value.type === "leave")))
+    socket.emit("action", value);
 }
 function restore() {
   if (!graphics || !ticket || status !== "online" || restoring) return;
@@ -201,14 +236,36 @@ function restore() {
 function renderSession() {
   const labels = translate(settings.language);
   play.disabled = coop.disabled =
-    failed || !graphics || !!ticket || !!session || status !== "online";
+    failed || !graphics || !!ticket || !!observer || !!session || status !== "online";
+  const [, , watch, statistics, settingsButton] = options;
+  if (watch) watch.disabled = play.disabled;
+  if (statistics) statistics.disabled = status !== "online";
+  if (settingsButton) settingsButton.disabled = false;
+  renderProfile();
   const message = element("message");
-  message.hidden = !reason;
-  message.textContent = reason ? labels[reason] : "";
+  const alert =
+    reason ??
+    (saveStatus === "saveFailed" || saveStatus === "invalidSave" ? saveStatus : undefined);
+  message.hidden = !alert;
+  message.textContent = alert ? labels[alert] : "";
   element("connection").textContent = [labels[status], element("rtt").textContent]
     .filter(Boolean)
     .join(" · ");
-  if (!view || !ticket || !session || results.open) return;
+  if (!view || !session || results.open) return;
+  if (observer) {
+    document.body.dataset.phase = view.phase;
+    element("prototype").textContent = `${labels.readOnly} · ${view.members[0]?.name}`;
+    element("drag").textContent = labels.observeHelp;
+    element("resume").textContent = labels.back;
+    element("pause").textContent = labels.readOnly;
+    element("pauseInfo").textContent = view.phase === "running" ? "" : labels.ownerPaused;
+    if (localOptions || view.phase !== "running") {
+      resume.disabled = !localOptions || view.phase !== "running";
+      if (!paused.open) paused.showModal();
+    } else paused.close();
+    return;
+  }
+  if (!ticket) return;
   const { phase, members, mode } = view;
   const me = members.find((p) => p.id === ticket?.playerId);
   if (!me) return;
@@ -261,6 +318,9 @@ function finish(error?: Failure) {
   session?.dispose();
   session = undefined;
   ticket = undefined;
+  observer = undefined;
+  localOptions = false;
+  document.body.classList.remove("observing");
   view = undefined;
   reason = error;
   retryUntil = 0;
@@ -270,7 +330,7 @@ function finish(error?: Failure) {
   delete document.body.dataset.phase;
   document.body.classList.remove("playing");
   menu();
-  renderSession();
+  render();
 }
 function leave() {
   if (ticket && (!socket.connected || restoring)) {
@@ -289,13 +349,14 @@ function leave() {
   action({ type: "leave" });
   finish();
 }
-function scene(mode: Mode) {
+function scene(mode: Mode, watching = false) {
   if (!graphics) return;
   disposeMenu?.();
   disposeMenu = undefined;
   document.body.classList.add("playing");
   game.hidden = false;
-  session = graphics(game, settings, mode === "singleplayer", {
+  session = graphics(game, settings, mode === "singleplayer" && !watching, {
+    watching,
     send: (command) => {
       if (socket.connected) socket.volatile.emit("input", command);
     },
@@ -308,7 +369,12 @@ function scene(mode: Mode) {
     revive: (sessionId, round, wave, held) =>
       action({ type: "revive", sessionId, round, wave, held }),
     ready: (sessionId, round, wave) => action({ type: "nextWave", sessionId, round, wave }),
-    pause: () => action({ type: "pause" }),
+    pause: () => {
+      if (watching) {
+        localOptions = true;
+        renderSession();
+      } else action({ type: "pause" });
+    },
     dragHint: (show) => {
       element("drag").hidden = !show;
     },
@@ -325,7 +391,9 @@ function sceneError() {
   fallback();
   finish();
 }
-function join(mode: Mode) {
+function join(mode: Mode, choice?: SoloChoice) {
+  solo.close();
+  saveStatus = undefined;
   reason = undefined;
   try {
     scene(mode);
@@ -336,11 +404,24 @@ function join(mode: Mode) {
       mode,
       settings.name || translate(settings.language).player,
       mode === "singleplayer" ? (soloLevel.value as Difficulty) : "normal",
+      choice,
     );
   } catch {
     sceneError();
   }
 }
+socket.on("profile", (p) => {
+  profile = p;
+  renderProfile();
+});
+socket.on("persistence", (status) => {
+  saveStatus = status;
+  renderSession();
+});
+socket.on("observing", (sessionId, playerId) => {
+  observer = { sessionId, playerId };
+  document.body.classList.add("observing");
+});
 socket.on("admitted", (seat) => {
   ticket = seat;
   retryUntil = 0;
@@ -349,6 +430,7 @@ socket.on("admitted", (seat) => {
   if (leaving) leave();
 });
 socket.on("rejected", (failure) => {
+  if (failure === "readOnly" && observer) return;
   if (failure === "occupied" && restoring && performance.now() < retryUntil) {
     reason = failure;
     renderSession();
@@ -361,7 +443,8 @@ socket.on("rejected", (failure) => {
   } else finish(leaving ? undefined : failure === "occupied" ? "full" : failure);
 });
 socket.on("session", (next) => {
-  if (!ticket || next.snapshot.sessionId !== ticket.sessionId) return;
+  const seat = ticket ?? observer;
+  if (!seat || next.snapshot.sessionId !== seat.sessionId) return;
   if (next.phase === "ended") return finish(results.open ? undefined : "ended");
   const started = view?.phase === "countdown" && next.phase === "running";
   // Lobby text changes need no GPU work. Draw once when membership changes.
@@ -371,14 +454,15 @@ socket.on("session", (next) => {
     view.members.length !== next.members.length ||
     next.members.some((m, index) => view?.members[index]?.id !== m.id);
   view = next;
-  if (view.snapshot.round) remember(ticket);
+  if (view.snapshot.round && ticket) remember(ticket);
   try {
-    if (!session) scene(view.mode);
-    if (redraw) session?.sync(view, ticket.playerId);
+    if (!session) scene(view.mode, !!observer);
+    if (redraw) session?.sync(view, seat.playerId);
   } catch {
     return sceneError();
   }
-  if (!view.members.find((m) => m.id === ticket?.playerId)?.loaded) action({ type: "loaded" });
+  if (ticket && !view.members.find((m) => m.id === ticket?.playerId)?.loaded)
+    action({ type: "loaded" });
   renderSession();
   if (started) {
     count.textContent = translate(settings.language).go;
@@ -390,9 +474,35 @@ socket.on("session", (next) => {
 });
 socket.on("receipt", (result) => session?.receipt(result));
 socket.on("snapshot", (frame) => session?.snapshot(frame));
-play.onclick = () => join("singleplayer");
+play.onclick = () => solo.showModal();
+element("soloBack").onclick = () => solo.close();
+element("recordsBack").onclick = () => stats.close();
+nextGame.onclick = () => join("singleplayer", "continue");
+newGame.onclick = () => {
+  if (profile.save && !window.confirm(translate(settings.language).confirmNew)) return;
+  join("singleplayer", profile.save ? "replace" : undefined);
+};
+options[2]?.addEventListener("click", () => {
+  reason = undefined;
+  try {
+    scene("singleplayer", true);
+    renderSession();
+    socket.emit("spectate");
+  } catch {
+    sceneError();
+  }
+});
+options[3]?.addEventListener("click", () => {
+  records(settings.language, profile);
+  stats.showModal();
+});
 coop.onclick = () => join("cooperative");
 resume.onclick = () => {
+  if (observer) {
+    localOptions = false;
+    renderSession();
+    return;
+  }
   if (view?.mode === "singleplayer") session?.lock();
   action({ type: "resume" });
 };

@@ -1,0 +1,374 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { readdir, readFile, rename, stat, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { expect, test, vi } from "vitest";
+import type { Boundary, Checkpoint } from "../src/server/checkpoint.ts";
+import { Wallet } from "../src/server/economy.ts";
+import { Persistence } from "../src/server/persistence.ts";
+import {
+  emptyProfile,
+  finalize,
+  historyLimit,
+  InvalidProfile,
+  saveWave,
+  startRun,
+  summary,
+  validate,
+} from "../src/server/profiles.ts";
+import { Simulation } from "../src/server/simulation.ts";
+import { JsonStorage, maxBytes } from "../src/server/storage.ts";
+import { equip } from "../src/shared/combat.ts";
+import { categories } from "../src/shared/equipment.ts";
+import { accuracy, type Result } from "../src/shared/protocol.ts";
+import { temporary } from "./profiles.ts";
+import { encounter } from "./scenario.ts";
+
+vi.mock("node:fs/promises", { spy: true });
+const id = "a".repeat(64),
+  other = "b".repeat(64);
+function checkpoint(): Checkpoint {
+  const combat = equip();
+  for (const key of categories) combat.levels[key] = 5;
+  Object.assign(combat, {
+    health: 154,
+    armor: 104,
+    magazine: 16,
+    reserve: 2,
+    stowed: { weapon: "smg", magazine: 51, reserve: 100 },
+    credit: 12000,
+    cooldown: 3,
+    reload: 20,
+    selected: "shock",
+    grenades: { incendiary: 1, shock: 2, frag: 3 },
+    throwCooldown: 16,
+    selfRevive: true,
+    healingCredit: 1234,
+  });
+  return {
+    version: 1,
+    profileId: id,
+    runId: randomUUID(),
+    difficulty: "hard",
+    completed: 2,
+    next: 3,
+    savedAt: Date.now(),
+    ticks: 120,
+    combat,
+    balance: 777,
+    score: { ...new Wallet().score, kills: 2, damage: 196.58, earnings: 400 },
+    position: { x: 0, z: 11, stamina: 150.01, exhausted: false, yaw: 1.2, regenDelay: 6 },
+  };
+}
+function result(): Result {
+  return {
+    mode: "singleplayer",
+    difficulty: "hard",
+    completed: 2,
+    attempted: 3,
+    ticks: 900,
+    score: {
+      ...new Wallet().score,
+      kills: 2,
+      damage: 150.25,
+      headshots: 1,
+      shots: 4,
+      hits: 3,
+      deaths: 1,
+    },
+    finishedAt: Date.now(),
+  };
+}
+function profile(c = checkpoint()) {
+  const p = emptyProfile(id);
+  startRun(p, "singleplayer", c.runId);
+  saveWave(p, c);
+  return p;
+}
+
+test("capture includes kill and wave awards exactly once before catch-up loot or later changes", () => {
+  const sim = new Simulation(encounter, () => 0.99);
+  let saved: Boundary | undefined;
+  sim.onBoundary = (c) => {
+    saved = c;
+  };
+  sim.start(["a"], 0);
+  const target = sim.waves.active[0];
+  assert(target);
+  target.health = 20;
+  sim.combat(
+    "a",
+    { sessionId: "s", type: "fire", tick: 0, round: 1, seq: 1, yaw: 0, pitch: -0.14 },
+    "s",
+    0,
+  );
+  sim.update(134);
+  expect(saved).toMatchObject({
+    ticks: 1,
+    completed: 1,
+    balance: 775,
+    score: { kills: 1, earnings: 275 },
+    combat: { magazine: 11, cooldown: 6 },
+  });
+  expect(sim.snapshot("s").players.a?.combat.cooldown).toBe(3);
+  const next = new Simulation(encounter);
+  next.start(["b"], 5000, "normal", saved);
+  expect(next.snapshot("n").players.b).toMatchObject({
+    ack: 0,
+    balance: 775,
+    score: { earnings: 275 },
+  });
+  next.ready("b", 1, 1);
+  next.update(5034);
+  expect(next.waves.run).toMatchObject({ wave: 2, completed: 1, phase: "active" });
+  expect(next.snapshot("n").players.b?.balance).toBe(775);
+});
+test("restore preserves upgraded caps, both slots, all fractional credits, time and equipment", () => {
+  const c = checkpoint();
+  const valid = validate(JSON.parse(JSON.stringify(profile(c))), id);
+  const simulation = new Simulation();
+  simulation.start(["fresh"], 800, c.difficulty, valid.checkpoint ?? undefined);
+  const snapshot = simulation.snapshot("session");
+  expect(snapshot).toMatchObject({
+    tick: 120,
+    round: 1,
+    enemies: [],
+    hazards: [],
+    loot: [],
+    fires: [],
+    projectiles: [],
+    run: {
+      phase: "intermission",
+      wave: 2,
+      ticks: 120,
+      completed: 2,
+      difficulty: "hard",
+      intermission: 600,
+      ready: [],
+    },
+  });
+  expect(snapshot.players.fresh).toMatchObject({
+    state: { ...c.position, mode: "idle", dodgeLeft: 0 },
+    protection: 0,
+    combat: c.combat,
+    score: c.score,
+    balance: 777,
+  });
+  simulation.update(900);
+  expect(c.combat.reload).toBe(20);
+});
+test("profile and boundary validation rejects unsupported, foreign and inconsistent data", () => {
+  const changes: ((c: Checkpoint) => void)[] = [
+    (c) => {
+      c.profileId = other;
+    },
+    (c) => {
+      c.runId = randomUUID();
+    },
+    (c) => {
+      c.next++;
+    },
+    (c) => {
+      c.position.x = NaN;
+    },
+    (c) => {
+      c.position.z = 31;
+    },
+    (c) => {
+      assert(c.combat.stowed);
+      c.combat.stowed.reserve = 999;
+    },
+    (c) => {
+      c.combat.magazine = 19;
+    },
+    (c) => {
+      c.combat.levels.maxHealth = 0;
+    },
+    (c) => {
+      c.combat.levels.steal = 6;
+    },
+    (c) => {
+      c.balance = 1.2;
+    },
+    (c) => {
+      c.score.headshots = 3;
+    },
+    (c) => {
+      c.score.hits = 1;
+    },
+    (c) => {
+      c.combat.grenades.shock = 4;
+    },
+    (c) => {
+      Object.assign(c.combat, { weapon: "unknown" });
+    },
+    (c) => {
+      Object.assign(c, { version: 2 });
+    },
+    (c) => {
+      Object.assign(c, { token: "unexpected" });
+    },
+  ];
+  for (const change of changes) {
+    const p = profile();
+    assert(p.checkpoint);
+    change(p.checkpoint);
+    expect(() => validate(p, id)).toThrow(InvalidProfile);
+  }
+  expect(() => validate(profile(), other)).toThrow(InvalidProfile);
+  expect(() => new JsonStorage("relative")).toThrow();
+});
+test("same-profile writes serialize, flush on drain and cannot resurrect finalized runs after restart", async ({
+  onTestFinished,
+}) => {
+  const temp = temporary();
+  onTestFinished(temp.dispose);
+  const store = new JsonStorage(temp.directory);
+  const c = checkpoint();
+  const abandoned = `.profile-${randomUUID()}.tmp`;
+  await writeFile(join(temp.directory, abandoned), "unused");
+  await store.create(id);
+  const operations = [
+    store.update(id, (p) => startRun(p, "singleplayer", c.runId)),
+    store.update(id, (p) => saveWave(p, c)),
+    store.update(id, (p) => finalize(p, c.runId, result())),
+    store.update(id, (p) => saveWave(p, c)),
+  ];
+  await store.drain();
+  await Promise.all(operations);
+  const restarted = new JsonStorage(temp.directory);
+  const p = await restarted.update(id, (p) => finalize(p, c.runId, result()));
+  expect(p.checkpoint).toBeNull();
+  expect(p.records[0]).toMatchObject({ runs: 1, score: result().score });
+  expect(await readdir(temp.directory)).toEqual([`${id}.json`]);
+  expect((await stat(join(temp.directory, `${id}.json`))).mode & 0o777).toBe(0o600);
+  await expect(store.read("../bad")).rejects.toThrow(InvalidProfile);
+});
+test("truncated, unsupported or oversized documents remain untouched", async ({
+  onTestFinished,
+}) => {
+  const temp = temporary();
+  onTestFinished(temp.dispose);
+  const path = join(temp.directory, `${id}.json`);
+  const store = new JsonStorage(temp.directory);
+  for (const value of [
+    "{",
+    JSON.stringify({ ...profile(), version: 2 }),
+    " ".repeat(maxBytes + 1),
+    "[]",
+    "null",
+  ]) {
+    await writeFile(path, value);
+    await expect(
+      store.update(id, (p) => startRun(p, "singleplayer", randomUUID())),
+    ).rejects.toThrow(InvalidProfile);
+    await expect(store.create(id)).rejects.toThrow(InvalidProfile);
+    expect(await readFile(path, "utf8")).toBe(value);
+  }
+});
+test("failed replacement keeps the last durable checkpoint and never signals success", async ({
+  onTestFinished,
+}) => {
+  const temp = temporary();
+  onTestFinished(temp.dispose);
+  const store = new JsonStorage(temp.directory);
+  const c = checkpoint();
+  await store.create(id);
+  await store.update(id, (p) => {
+    startRun(p, "singleplayer", c.runId);
+    return saveWave(p, c);
+  });
+  const statuses: string[] = [];
+  const persistence = new Persistence(store, (_, s) => statuses.push(s));
+  vi.mocked(rename).mockRejectedValueOnce(new Error("disk full"));
+  persistence.checkpoint({ ...c, completed: 3, next: 4 });
+  expect(statuses).toEqual(["saving"]);
+  await persistence.drain();
+  expect(statuses).toEqual(["saving", "saveFailed"]);
+  expect((await store.read(id)).checkpoint).toEqual(c);
+  expect(await readdir(temp.directory)).toEqual([`${id}.json`]);
+});
+test("bounded history preserves long-term records, weighted accuracy and mode separation", () => {
+  const p = profile();
+  const original = p.checkpoint;
+  assert(original);
+  for (let i = 0; i < historyLimit + 7; i++) {
+    const runId = i === 0 ? original.runId : randomUUID();
+    const r = result();
+    if (i > 0) {
+      r.score.hits = 1;
+      r.score.shots = 1;
+    }
+    startRun(p, r.mode, runId);
+    expect(finalize(p, runId, r)).toBe(true);
+    expect(finalize(p, runId, r)).toBe(false);
+  }
+  for (const r of [
+    { ...result(), difficulty: "normal" as const },
+    { ...result(), mode: "cooperative" as const },
+  ]) {
+    const runId = randomUUID();
+    startRun(p, r.mode, runId);
+    finalize(p, runId, r);
+  }
+  expect(finalize(p, original.runId, result())).toBe(false);
+  expect(saveWave(p, original)).toBe(false);
+  expect(p.recent).toHaveLength(historyLimit);
+  expect(p.records).toHaveLength(3);
+  expect(p.records[0]).toMatchObject({
+    runs: 27,
+    bestAccuracy: 100,
+    score: { damage: 4056.75, kills: 54 },
+  });
+  assert(p.records[0]);
+  expect(accuracy(p.records[0].score)).toBe(97);
+  expect(JSON.stringify(summary(validate(p, id)))).not.toContain("runId");
+});
+test("a failed cooperative result retries independently and leaves solo saves untouched", async ({
+  onTestFinished,
+}) => {
+  const temp = temporary();
+  onTestFinished(temp.dispose);
+  const store = new JsonStorage(temp.directory);
+  const runId = randomUUID();
+  const c = checkpoint();
+  for (const owner of [id, other]) {
+    await store.create(owner);
+    await store.update(owner, (p) => {
+      if (owner === id) {
+        startRun(p, "singleplayer", c.runId);
+        saveWave(p, c);
+      }
+      return startRun(p, "cooperative", runId);
+    });
+  }
+  const original = store.update.bind(store);
+  let failures = 0;
+  store.update = async (owner, change) => {
+    if (owner === other && failures++ < 2) throw new Error("unavailable");
+    return original(owner, change);
+  };
+  const notices: string[] = [];
+  const persistence = new Persistence(store, (_, s) => notices.push(s));
+  for (const owner of [id, other])
+    persistence.complete(owner, runId, { ...result(), mode: "cooperative" });
+  await persistence.drain();
+  expect(notices).toContain("saveFailed");
+  expect(notices.filter((s) => s === "saved")).toHaveLength(2);
+  for (const owner of [id, other]) expect((await store.read(owner)).records[0]?.runs).toBe(1);
+  expect((await store.read(id)).checkpoint).toEqual(c);
+});
+
+test("the pending storage limit rejects excess work and recovers after drain", async ({
+  onTestFinished,
+}) => {
+  const temp = temporary();
+  onTestFinished(temp.dispose);
+  const store = new JsonStorage(temp.directory);
+  await store.create(id);
+  const accepted = Array.from({ length: 64 }, () => store.read(id));
+  await expect(store.read(id)).rejects.toThrow("queue full");
+  await store.drain();
+  expect(await Promise.all(accepted)).toHaveLength(64);
+  expect((await store.read(id)).id).toBe(id);
+});

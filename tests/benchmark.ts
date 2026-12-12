@@ -5,11 +5,13 @@ import { io, type Socket } from "socket.io-client";
 import { searchStats } from "../src/server/navigation.ts";
 import { createApp } from "../src/server/server.ts";
 import { Simulation } from "../src/server/simulation.ts";
+import { JsonStorage } from "../src/server/storage.ts";
 import { balance } from "../src/server/waves.ts";
 import { config } from "../src/shared/config.ts";
 import { economy, inShop } from "../src/shared/economy.ts";
 import { unpack } from "../src/shared/enemies.ts";
 import type { ClientEvents, Frame, ServerEvents, Ticket } from "../src/shared/protocol.ts";
+import { cookie, temporary } from "./profiles.ts";
 
 // Isolated wave-ten fixture. Fund both wallets before admission.
 economy.start = 10000;
@@ -17,11 +19,17 @@ let peakLoot = 0,
   peakFlights = 0,
   peakFires = 0,
   seeded = false;
-const app = createApp((_, res) => res.writeHead(404).end(), undefined, {
-  ...balance,
-  firstWave: 10,
-  spawnInterval: 1,
-});
+const temp = temporary();
+const app = createApp(
+  (_, res) => res.writeHead(404).end(),
+  new JsonStorage(temp.directory),
+  undefined,
+  {
+    ...balance,
+    firstWave: 10,
+    spawnInterval: 1,
+  },
+);
 const costs: number[] = [];
 const bytes = (value: unknown) => Buffer.byteLength(JSON.stringify(value));
 let started = 0,
@@ -65,10 +73,12 @@ try {
   const address = app.http.address();
   if (!address || typeof address === "string") throw Error("Missing port");
   const url = `http://127.0.0.1:${address.port}`;
+  const cookies = await Promise.all([cookie(url), cookie(url)]);
   const done = new Promise<void>((resolve, reject) => {
     timers.push(setTimeout(() => reject(Error("Timed out")), 25000));
     for (const sign of [-1, 1]) {
       const client: Client = io(url, {
+        extraHeaders: { Cookie: cookies[sign === 1 ? 1 : 0] },
         auth: { protocol: config.protocol },
         transports: ["websocket"],
         reconnection: false,
@@ -234,5 +244,6 @@ try {
   for (const timer of timers) clearInterval(timer);
   for (const client of clients) client.close();
   await app.close();
+  temp.dispose();
   Simulation.prototype.update = update;
 }

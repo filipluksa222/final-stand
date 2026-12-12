@@ -2,11 +2,22 @@ import { createServer, type RequestListener } from "node:http";
 import { Server } from "socket.io";
 import { config } from "../shared/config.ts";
 import { type ClientEvents, compatible, type ServerEvents } from "../shared/protocol.ts";
+import { bootstrap, identify, sameOrigin } from "./identity.ts";
+import { failure, Persistence } from "./persistence.ts";
+import { type Profile, startRun, summary } from "./profiles.ts";
 import { SessionManager } from "./sessions.ts";
+import type { Storage } from "./storage.ts";
 import type { Rules } from "./waves.ts";
 
-export function createApp(serve: RequestListener, clock?: () => number, rules?: Rules) {
+export function createApp(
+  serve: RequestListener,
+  store: Storage,
+  clock?: () => number,
+  rules?: Rules,
+  secure = false,
+) {
   const http = createServer((req, res) => {
+    if (req.url === "/profile") return void bootstrap(req, res, store, secure);
     if (req.url === "/health") {
       res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
       res.end(JSON.stringify({ status: "ok", version: config.version, protocol: config.protocol }));
@@ -16,23 +27,42 @@ export function createApp(serve: RequestListener, clock?: () => number, rules?: 
   });
   const io = new Server<ClientEvents, ServerEvents>(http, {
     serveClient: false,
+    allowRequest(req, done) {
+      done(null, req.headers.origin === undefined || sameOrigin(req, secure));
+    },
     maxHttpBufferSize: 8192,
     connectTimeout: 5000,
-    allowRequest(req, done) {
-      const origin = req.headers.origin;
-      done(
-        null,
-        origin === undefined ||
-          origin === `http://${req.headers.host}` ||
-          origin === `https://${req.headers.host}`,
-      );
+  });
+  // Apply origin checks to the handshake, polling requests and transport upgrade.
+  io.engine.use(
+    (req: import("node:http").IncomingMessage, _res: unknown, next: (error?: Error) => void) => {
+      if (
+        req.headers.origin === undefined ||
+        sameOrigin(req, secure) ||
+        !new URLSearchParams(req.url?.split("?")[1]).has("sid")
+      )
+        next();
+      else next(new Error("Origin denied"));
     },
-  });
+  );
+  const identities = new WeakMap<object, Profile>();
   io.use((socket, next) => {
-    if (compatible(socket.handshake.auth)) next();
-    else next(new Error("Incompatible protocol"));
+    if (!compatible(socket.handshake.auth)) return next(new Error("Incompatible protocol"));
+    const id = identify(socket.request, secure);
+    if (!id) return next(new Error("invalidSave"));
+    store
+      .read(id)
+      .then((profile) => {
+        identities.set(socket, profile);
+        next();
+      })
+      .catch((error) => next(new Error(failure(error))));
   });
-  const sessions = new SessionManager(clock, rules);
+  const persistence = new Persistence(store, (id, status, p) => {
+    io.to(id).emit("persistence", status);
+    if (p) io.to(id).emit("profile", summary(p));
+  });
+  const sessions = new SessionManager(clock, rules, persistence);
   let timer: ReturnType<typeof setInterval> | undefined;
   function stopPump() {
     clearInterval(timer);
@@ -65,6 +95,17 @@ export function createApp(serve: RequestListener, clock?: () => number, rules?: 
   }
   io.on("connection", (socket) => {
     const id = socket.id;
+    const profile = identities.get(socket);
+    if (!profile) {
+      socket.disconnect(true);
+      return;
+    }
+    identities.delete(socket);
+    const owner = profile.id;
+    socket.join(owner);
+    socket.emit("profile", summary(profile));
+    let joining = false,
+      loading = false;
     let windowStart = performance.now(),
       inputs = 0,
       controls = 0;
@@ -88,9 +129,64 @@ export function createApp(serve: RequestListener, clock?: () => number, rules?: 
     socket.on("latency", (reply) => {
       if (typeof reply === "function") reply();
     });
-    socket.on("join", (mode, name, difficulty) => admit(sessions.join(id, mode, name, difficulty)));
-    socket.on("restore", (ticket) => admit(sessions.restore(id, ticket)));
-    socket.on("action", (action) => {
+    socket.on("join", async (mode, name, difficulty, choice) => {
+      if (joining || loading) return;
+      // Check capacity both before the ordered read and at seat allocation. A
+      // request made during a live run must not carry a stale save past its end.
+      if (!sessions.canJoin(id, mode, owner)) return admit("full");
+      joining = true;
+      try {
+        const p = await persistence.admission(owner);
+        if (!socket.connected) return;
+        const solo = mode === "singleplayer";
+        if (solo && choice === "continue" && !p.checkpoint) return admit("invalidSave");
+        if (solo && p.checkpoint && choice !== "continue" && choice !== "replace") {
+          socket.emit("profile", summary(p));
+          return admit("confirmNew");
+        }
+        admit(
+          sessions.join(
+            id,
+            mode,
+            name,
+            difficulty,
+            owner,
+            solo && choice === "continue" ? (p.checkpoint ?? undefined) : undefined,
+          ),
+        );
+      } catch (error) {
+        admit(failure(error));
+      } finally {
+        joining = false;
+      }
+    });
+    socket.on("spectate", () => {
+      if (joining || loading) return;
+      const view = sessions.spectate(id);
+      if (!view) return socket.emit("rejected", "noSolo");
+      socket.emit("observing", view.snapshot.sessionId, view.host);
+      socket.emit("session", view);
+    });
+    socket.on("restore", (ticket) => {
+      if (!joining && !loading) admit(sessions.restore(id, ticket, owner));
+    });
+    socket.on("action", async (action) => {
+      const initial = action?.type === "loaded" && sessions.initialRun(id);
+      if (initial) {
+        if (loading) return;
+        loading = true;
+        try {
+          const p = await store.update(owner, (p) => startRun(p, initial.mode, initial.runId));
+          io.to(owner).emit("profile", summary(p));
+        } catch (error) {
+          sessions.action(id, { type: "leave" });
+          admit(failure(error));
+          return;
+        } finally {
+          loading = false;
+        }
+        if (!socket.connected || sessions.initialRun(id)?.runId !== initial.runId) return;
+      }
       const error = sessions.action(id, action);
       if (error) socket.emit("rejected", error);
       flush();
@@ -113,6 +209,7 @@ export function createApp(serve: RequestListener, clock?: () => number, rules?: 
       clearInterval(timer);
       sessions.close();
       await io.close();
+      await persistence.drain();
     },
   };
 }

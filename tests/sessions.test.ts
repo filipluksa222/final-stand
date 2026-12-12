@@ -360,3 +360,62 @@ test("pause freezes reload, cooldown and Walker health, invalidating pending com
   change();
   expect(step(70)?.players[a.playerId]?.combat.magazine).toBe(12);
 });
+
+test("watching never reserves a seat and owner expiry ends observation", () => {
+  const { manager, start, step, change } = fixture(true);
+  expect(manager.spectate("watcher")).toBeUndefined();
+  start();
+  expect(manager.spectate("watcher")?.members).toHaveLength(1);
+  manager.disconnect("watcher");
+  expect(manager.connections).toEqual(["a"]);
+  expect(step(67)?.tick).toBe(2);
+  expect(manager.spectate("new")?.phase).toBe("running");
+  manager.disconnect("a");
+  expect(change().phase).toBe("reconnecting");
+  step(config.reconnectMs);
+  expect(manager.takeChange()).toMatchObject({ connections: ["new"], view: { phase: "ended" } });
+  expect(manager.connections).toEqual([]);
+});
+
+test.each(["singleplayer", "cooperative"] as const)(
+  "only players finalize once on %s defeat",
+  (mode) => {
+    let now = 0;
+    const results: string[] = [];
+    const manager = new SessionManager(
+      () => now,
+      {
+        ...encounter,
+        counts: [1],
+        solo: 1,
+        spawnDelay: 0,
+        safeDistance: 0,
+        locations: [{ x: 0, z: 10 }],
+        pattern: ["brute"],
+        introduction: { ...encounter.introduction, brute: 1 },
+      },
+      {
+        checkpoint: () => {
+          throw new Error("Unexpected wave clear");
+        },
+        complete: (id) => results.push(id),
+      },
+    );
+    const ids = mode === "singleplayer" ? ["a"] : ["a", "b"];
+    for (const id of ids) {
+      manager.join(id, mode, "Ana", "normal", id);
+      manager.action(id, { type: "loaded" });
+      manager.action(id, { type: "ready", value: true });
+    }
+    now = 3000;
+    manager.update();
+    manager.takeChange();
+    if (mode === "singleplayer") expect(manager.spectate("watcher")?.phase).toBe("running");
+    for (let i = 0; i < 600; i++) {
+      now += 100;
+      manager.update();
+    }
+    expect(results).toEqual(ids);
+    expect(manager.spectate("late")).toBeUndefined();
+  },
+);

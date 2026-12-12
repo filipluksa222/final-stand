@@ -117,6 +117,22 @@ export class Waves {
     this.rules = rules;
     this.random = random;
   }
+  restore(completed: number, ticks: number, difficulty: Difficulty) {
+    const total = count(completed, true, this.rules, difficulty);
+    this.run = {
+      phase: "intermission",
+      wave: completed,
+      completed,
+      ticks,
+      difficulty,
+      total,
+      killed: total,
+      pending: 0,
+      ready: [],
+      bossWave: completed % this.rules.bossInterval === 0,
+      intermission: this.rules.intermission,
+    };
+  }
   begin(players: ReadonlyMap<string, Survivor>) {
     const r = this.run;
     if (r.phase !== "preparing" && r.phase !== "intermission") return;

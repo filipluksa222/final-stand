@@ -18,6 +18,7 @@ export function startGame(
   settings: Preferences,
   solo: boolean,
   ui: {
+    watching: boolean;
     transact: (order: Transaction) => void;
     combat: (intent: Intent) => void;
     send: (command: Command) => void;
@@ -60,12 +61,18 @@ export function startGame(
     }
     if (!sample.canRevive) reviveHeld = false;
     combat.apply(frame, local, reset);
-    shop.update(frame, local, members);
+    if (!ui.watching) shop.update(frame, local, members);
     if (run.phase === "over") suspend();
     showRun(frame, local, members, settings);
   }
   function ready() {
-    if (!paused && alive && run?.phase === "intermission" && !run.ready.includes(local))
+    if (
+      !ui.watching &&
+      !paused &&
+      alive &&
+      run?.phase === "intermission" &&
+      !run.ready.includes(local)
+    )
       ui.ready(sessionId, round, run.wave);
   }
   let local = "",
@@ -151,7 +158,7 @@ export function startGame(
     }),
   });
   function tick() {
-    if (!alive) return;
+    if (!alive || ui.watching) return;
     ui.send(prediction.predict(input, round));
     input.dodge = false;
   }
@@ -275,6 +282,7 @@ export function startGame(
     local = id;
     sessionId = frame.sessionId;
     serverTick = frame.tick;
+    if (!round && frame.round) input.yaw = frame.players[id]?.state.yaw ?? 0;
     if (round !== frame.round) orderSeq = combatSeq = 0;
     round = frame.round;
     members = view.members;
@@ -306,7 +314,8 @@ export function startGame(
     serverTick = frame.tick;
     apply(frame);
     confirmed = sample.state;
-    if (alive) prediction.reconcile(sample);
+    if (ui.watching) prediction.reset(sample);
+    else if (alive) prediction.reconcile(sample);
     actors.push(frame, performance.now());
   }
   function dispose() {
@@ -350,6 +359,10 @@ export function startGame(
   window.addEventListener(
     "keydown",
     (event) => {
+      if (ui.watching) {
+        if (event.code === "Escape" && !event.repeat && !paused) ui.pause();
+        return;
+      }
       if (paused) {
         if (event.code === "KeyE" && !event.repeat && latest?.players[local]?.canRevive)
           reviveHeld = true;
@@ -403,6 +416,7 @@ export function startGame(
   canvas.addEventListener(
     "click",
     () => {
+      if (ui.watching) return;
       if (!paused && !shop.open && !pendingClick && !locked && latest) {
         const weapon = latest.players[local]?.combat.weapon;
         if (weapon && weapons[weapon].trigger === "auto") lock();
@@ -418,7 +432,7 @@ export function startGame(
   canvas.addEventListener(
     "mousedown",
     (event) => {
-      if (!alive || paused || shop.open) return;
+      if (ui.watching || !alive || paused || shop.open) return;
       if (event.button === 0) {
         const weapon = latest?.players[local]?.combat.weapon;
         pendingClick = !locked && (!weapon || weapons[weapon].trigger === "semi");

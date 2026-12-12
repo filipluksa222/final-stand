@@ -9,9 +9,9 @@
 | Task 004B — Horde Gameplay                              | Merged into main      | Walkers, navigation, endless waves, intermissions and run results         |
 | Task 004C — Complete Horde Survival v0.4.0              | Merged into main      | Special enemies, difficulty tuning, downed states, revives and respawns   |
 | Task 005A — Weapons & Economy Foundation v0.5.0-alpha.1 | Merged into main      | Six firearms, melee, cabin shop, rewards, transfers and paid respawns     |
-| Task 005B — Upgrades & Equipment v0.5.0                 | Implemented on branch | Ten upgrade categories, grenades, loot drops and purchasable self-revive  |
-| v0.6.0 — Singleplayer and Persistence                   | Planned               | Solo survival, checkpoints and records                                    |
+| Task 005B — Upgrades & Equipment v0.5.0                 | Merged into main      | Ten upgrade categories, grenades, loot drops and purchasable self-revive  |
+| v0.6.0 — Singleplayer and Persistence                   | Implemented on branch | Anonymous profiles, solo checkpoints, records and read-only observation   |
 | v0.9.0 — Visual Polish and QA                           | Planned               | Art, audio, performance and playtesting                                   |
 | v1.0.0 — Production Release                             | Planned               | Owner-approved release after validation                                   |
 
-Splitting Task 005 preserves the approved V1 scope. Task 006 owns persistence and solo checkpoints.
+Next, validate the full loop on representative hardware and tune visual presentation, audio and balance in v0.9.0. Production release remains subject to owner approval.

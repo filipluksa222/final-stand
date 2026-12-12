@@ -5,6 +5,7 @@ import { config } from "../src/shared/config.ts";
 import type { EnemySample } from "../src/shared/enemies.ts";
 import type { Run, Snapshot, Ticket } from "../src/shared/protocol.ts";
 import { test } from "./fixtures.ts";
+import { cookie } from "./profiles.ts";
 import { encounter, rescueEncounter } from "./scenario.ts";
 
 test.use({ viewport: { width: 720, height: 480 } });
@@ -43,6 +44,7 @@ async function snapshot(page: Page) {
 test("prototype draws, moves, sprints, aims and freezes on pause", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Singleplayer" }).click();
+  await page.locator("#newGame").click();
   await running(page);
   const canvas = page.locator("#game canvas");
   await expect(canvas).toBeVisible();
@@ -110,6 +112,7 @@ test.describe("Live combat", () => {
     await page.goto("/");
     const play = page.getByRole("button", { name: "Singleplayer" });
     await play.click();
+    await page.locator("#newGame").click();
     await running(page);
     const old = await page.locator("#game canvas").elementHandle();
     await page.evaluate(() => document.exitPointerLock());
@@ -124,6 +127,7 @@ test.describe("Live combat", () => {
     await expect(page.getByRole("status")).toHaveText("Server online");
     const before = await old?.getProperty("snapshot").then((handle) => handle.jsonValue());
     await play.click();
+    await page.locator("#newGame").click();
     await running(page);
     await expect(page.locator("canvas")).toHaveCount(1);
     await expect(page.locator("#drag")).toBeVisible();
@@ -164,8 +168,9 @@ test("Croatian and camera preferences persist across reload", async ({ page }) =
   await expect(page.locator("#factor")).toHaveText("1.8×");
   await expect(page.locator("#degrees")).toHaveText("78°");
   await page.locator("#back").click();
-  await page.getByLabel("Težina za jednog igrača").selectOption("easy");
   await page.getByRole("button", { name: "Jedan igrač" }).click();
+  await page.getByLabel("Težina za jednog igrača").selectOption("easy");
+  await page.getByRole("button", { name: "Nova igra" }).click();
   await running(page);
   await expect(page.locator("#stamina")).toHaveText("Izdržljivost");
   await expect(page.locator("#wave")).toHaveText("Val 1");
@@ -318,6 +323,7 @@ test.describe("Survival", () => {
     const play = page.getByRole("button", { name: "Singleplayer" });
     const canvas = page.locator("#game canvas");
     await play.click();
+    await page.locator("#newGame").click();
     await running(page);
     await expect(page.locator("#wave")).toHaveText("Wave 1");
     await expect(page.locator("#remaining")).toHaveText("Remaining 1");
@@ -358,8 +364,17 @@ test.describe("Survival", () => {
     await expect(page.locator("#summary")).toContainText("Waves cleared1Wave reached2");
     await expect(page.locator("#summary")).toContainText("Total kills1");
     await expect(page.locator("#summary")).toContainText("Revives0");
+    await expect(page.locator("#resultStatus")).toHaveText("Saved");
     await page.locator("#dismiss").click();
+    await page.getByRole("button", { name: "Statistics" }).click();
+    await expect(page.locator("#personal")).toContainText("Completed runs1");
+    await expect(page.locator("#personal")).toContainText("Waves cleared1Wave reached2");
+    await page.locator("#recordMode").selectOption("cooperative");
+    await expect(page.locator("#personal")).toContainText("No completed runs");
+    await page.locator("#recordsBack").click();
     await play.click();
+    await expect(page.locator("#continueGame")).toBeDisabled();
+    await page.locator("#newGame").click();
     await running(page);
     expect((await snapshot(page)).confirmed.run).toMatchObject({
       wave: 1,
@@ -375,13 +390,14 @@ test.describe("Rescue", () => {
   test.use({ rules: rescueEncounter });
   test("holding E near a downed teammate restores half health on both clients", async ({
     page,
-    baseURL,
+    server,
   }) => {
     await page.goto("/");
     await page.getByRole("button", { name: "Co-op Survival" }).click();
     await page.locator("#level").selectOption("nightmare");
     await expect(page.locator("#level")).toHaveValue("nightmare");
-    const peer = io(baseURL, {
+    const peer = io(server.url, {
+      extraHeaders: { Cookie: await cookie(server.url) },
       auth: { protocol: config.protocol },
       transports: ["websocket"],
       reconnection: false,
@@ -425,11 +441,12 @@ test.describe("Cabin store", () => {
   test.use({ rules: { ...encounter, spawnDelay: 1500 }, deviceScaleFactor: 0.75 });
   test("co-op funds, a primary purchase and held fire agree with the peer", async ({
     page,
-    baseURL,
+    server,
   }) => {
     await page.goto("/");
     await page.getByRole("button", { name: "Co-op Survival" }).click();
-    const peer = io(baseURL, {
+    const peer = io(server.url, {
+      extraHeaders: { Cookie: await cookie(server.url) },
       auth: { protocol: config.protocol },
       transports: ["websocket"],
       reconnection: false,
@@ -510,8 +527,9 @@ test.describe("Solo equipment", () => {
     page,
   }) => {
     await page.goto("/");
-    await page.locator("#soloLevel").selectOption("nightmare");
     await page.getByRole("button", { name: "Singleplayer" }).click();
+    await page.locator("#soloLevel").selectOption("nightmare");
+    await page.locator("#newGame").click();
     await running(page);
     await page.keyboard.down("w");
     await expect(page.locator("#shopHint")).toBeVisible();
@@ -547,5 +565,105 @@ test.describe("Solo equipment", () => {
     });
     await expect(page.locator("#insurance")).toContainText("0/1");
     await exit(page);
+  });
+});
+
+test.describe("Profiles", () => {
+  test.use({ rules: { ...encounter, spawnDelay: 900 }, deviceScaleFactor: 0.5 });
+  test("solo checkpoint survives restart and New Game requires confirmation", async ({
+    page,
+    server,
+  }) => {
+    await page.addInitScript(() => {
+      HTMLCanvasElement.prototype.requestPointerLock = async () => {
+        throw new Error("drag controls");
+      };
+    });
+    await page.goto("/");
+    const play = page.getByRole("button", { name: "Singleplayer" });
+    await play.click();
+    await expect(page.locator("#continueGame")).toBeDisabled();
+    await page.locator("#soloLevel").selectOption("easy");
+    await page.locator("#newGame").click();
+    await running(page);
+    const before = await snapshot(page);
+    for (const health of [75, 55, 35, 15]) {
+      await expect
+        .poll(async () => {
+          const { combat, enemies } = (await snapshot(page)).confirmed;
+          return [combat.cooldown, enemies[0]?.[5]];
+        })
+        .toEqual([0, health]);
+      await page.locator("#game canvas").click();
+    }
+    await expect(page.locator("#saveStatus")).toHaveText("Saved");
+    await exit(page);
+    await server.restart();
+    await page.reload();
+    await play.click();
+    await expect(page.locator("#saveInfo")).toContainText("Waves cleared 1 · Next wave 2 · Easy");
+    page.once("dialog", (dialog) => dialog.dismiss());
+    await page.locator("#newGame").click();
+    await page.locator("#continueGame").click();
+    await running(page);
+    const after = await snapshot(page);
+    expect(after.playerId).not.toBe(before.playerId);
+    expect(after.confirmed.run).toMatchObject({
+      phase: "intermission",
+      completed: 1,
+      difficulty: "easy",
+    });
+    expect(after.confirmed.players[after.playerId]).toMatchObject({
+      balance: 775,
+      combat: { magazine: 8 },
+    });
+    await exit(page);
+    await play.click();
+    page.once("dialog", (dialog) => dialog.accept());
+    await page.locator("#newGame").click();
+    await running(page);
+    expect((await snapshot(page)).confirmed.run.completed).toBe(0);
+    await exit(page);
+    await play.click();
+    await expect(page.locator("#continueGame")).toBeDisabled();
+  });
+
+  test("spectator sees live solo play with local camera and settings", async ({ page, server }) => {
+    const host = io(server.url, {
+      auth: { protocol: config.protocol },
+      extraHeaders: { Cookie: await cookie(server.url) },
+      reconnection: false,
+    });
+    try {
+      host.on("welcome", () => host.emit("join", "singleplayer", "Ana"));
+      host.on("admitted", () => host.emit("action", { type: "loaded" }));
+      await new Promise((resolve) => host.once("snapshot", resolve));
+      await page.goto("/");
+      await page.getByRole("button", { name: "Spectate" }).click();
+      await running(page);
+      await expect(page.locator("#prototype")).toContainText("Spectating · Ana");
+      await expect.poll(async () => (await snapshot(page)).renderedEnemies).toBe(1);
+      const first = await snapshot(page);
+      await page.keyboard.down("w");
+      await page.locator("#game canvas").click();
+      await page.evaluate(() =>
+        window.dispatchEvent(new MouseEvent("mousemove", { buttons: 1, movementX: 100 })),
+      );
+      await expect.poll(async () => (await snapshot(page)).yaw).toBeCloseTo(0.2);
+      await page.keyboard.press("Escape");
+      await page.locator("#openSettings").click();
+      await page.locator("#field").fill("74");
+      await page.locator("#back").click();
+      await expect.poll(async () => (await snapshot(page)).tick).toBeGreaterThan(first.tick);
+      const state = await snapshot(page);
+      expect(state.confirmed.z).toBe(first.confirmed.z);
+      expect(state.confirmed.combat.magazine).toBe(12);
+      expect(Object.keys(state.confirmed.players)).toHaveLength(1);
+      await page.locator("#returnMenu").click();
+      await expect(page.locator("#menu")).toBeVisible();
+      await new Promise((resolve) => host.once("snapshot", resolve));
+    } finally {
+      host.close();
+    }
   });
 });

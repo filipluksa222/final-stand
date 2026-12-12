@@ -13,6 +13,7 @@
         <div id="badge">
           <img width="28" src="/src/client/ui/forest.svg" alt=""><span id="prototype"></span>
         </div>
+        <div id="saveStatus" aria-live="polite"></div>
         <div id="progress">
           <b id="wave"></b><span id="remaining"></span><span id="kills"></span>
         </div>
@@ -96,9 +97,33 @@
         <section id="statistics" hidden></section>
       </div>
     </div>
+    <dialog id="solo" aria-labelledby="soloHeading">
+      <h2 id="soloHeading">Singleplayer</h2>
+      <p id="saveInfo"></p>
+      <button id="continueGame" type="button"></button>
+      <label id="soloChoice" for="soloLevel"
+        ><span id="soloDifficulty">Solo difficulty</span><select id="soloLevel"></select></label
+      >
+      <button id="newGame" type="button"></button>
+      <button id="soloBack" type="button"></button>
+    </dialog>
+    <dialog id="records" aria-labelledby="recordsHeading">
+      <h2 id="recordsHeading">Statistics</h2>
+      <div class="filters">
+        <label for="recordMode"
+          ><span id="modeLabel">Mode</span><select id="recordMode"></select></label
+        >
+        <label for="recordLevel"
+          ><span id="levelLabel">Difficulty</span><select id="recordLevel"></select></label
+        >
+      </div>
+      <div id="personal"></div>
+      <button id="recordsBack" type="button"></button>
+    </dialog>
     <dialog id="results" aria-labelledby="outcome">
       <h2 id="outcome">Game over</h2>
       <div id="summary"></div>
+      <div id="resultStatus" aria-live="polite"></div>
       <button id="dismiss" type="button"></button>
     </dialog>
     <dialog id="lobby" aria-labelledby="coop">
@@ -118,6 +143,7 @@
     <dialog id="paused" aria-labelledby="pause">
       <h2 id="pause">Paused</h2>
       <p id="pauseInfo" aria-live="polite"></p>
+      <div id="pauseStatus"></div>
       <button type="button" id="resume"></button>
       <button type="button" id="openSettings"></button>
       <button type="button" id="returnMenu"></button>
@@ -151,9 +177,6 @@
     </header>
     <main>
       <h1>FINAL <span>STAND</span></h1>
-      <label id="soloChoice" for="soloLevel"
-        ><span id="soloDifficulty">Solo difficulty</span><select id="soloLevel"></select></label
-      >
       <div id="menu"></div>
       <p id="notice"></p>
       <p id="message" aria-live="polite" hidden></p>
