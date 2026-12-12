@@ -5,6 +5,7 @@ import { expect, test } from "vitest";
 import { translate } from "../src/client/ui/language.ts";
 import { createApp } from "../src/server/server.ts";
 import { config } from "../src/shared/config.ts";
+import { economy } from "../src/shared/economy.ts";
 import {
   compatible,
   type ServerEvents,
@@ -17,7 +18,7 @@ test("public defaults match the release", () => {
   expect(config.version).toBe(JSON.parse(readFileSync("package.json", "utf8")).version);
   expect(config.targetHz).toBe(30);
   expect(config.languages).toEqual(["en", "hr"]);
-  expect(config.protocol).toBe(6);
+  expect(config.protocol).toBe(7);
 });
 test("V1 limits active and participating users", () => {
   expect(config.capacity).toEqual({ singleplayer: 1, cooperative: 2, participants: 2 });
@@ -30,6 +31,7 @@ test("only the current numeric protocol is compatible", () => {
     1,
     {},
     { protocol: "4" },
+    { protocol: 6 },
     { protocol: 5 },
     { protocol: 4 },
     { protocol: 3 },
@@ -308,6 +310,10 @@ test("two sockets receive one authoritative shot from a flood and restore the sa
   expect(cleared.enemies).toEqual([]);
   expect(cleared.run).toMatchObject({ phase: "intermission", killed: 1, completed: 1, ready: [] });
   expect(cleared.players[b.playerId]?.score).toEqual({
+    hits: 2,
+    shots: 2,
+    deaths: 0,
+    selfRevives: 0,
     assists: 0,
     earnings: 275,
     revives: 0,
@@ -316,6 +322,10 @@ test("two sockets receive one authoritative shot from a flood and restore the sa
     damage: 80,
   });
   expect(cleared.players[a.playerId]?.score).toEqual({
+    hits: 1,
+    shots: 1,
+    deaths: 0,
+    selfRevives: 0,
     assists: 1,
     earnings: 240,
     revives: 0,
@@ -367,6 +377,10 @@ test("two sockets receive one authoritative shot from a flood and restore the sa
   expect(next.enemies[0]?.[5]).toBe(100);
   expect(next.run).toMatchObject({ wave: 1, completed: 0, killed: 0, ticks: 0 });
   expect(Object.values(next.players)[0]?.score).toEqual({
+    hits: 0,
+    shots: 0,
+    deaths: 0,
+    selfRevives: 0,
     assists: 0,
     earnings: 0,
     revives: 0,
@@ -477,6 +491,11 @@ test("two sockets agree on Brute damage and one revive across pause and seat rec
 test("real sockets transfer once, buy in the cabin and restore authoritative inventory", async ({
   onTestFinished,
 }) => {
+  const start = economy.start;
+  economy.start = 1500;
+  onTestFinished(() => {
+    economy.start = start;
+  });
   let now = 0;
   const app = await setup(() => now, encounter);
   const { client, receive, phase } = clients(app.url);
@@ -509,8 +528,8 @@ test("real sockets transfer once, buy in the cabin and restore authoritative inv
   const ready = Promise.all([phase(owner, "running"), phase(guest, "running")]);
   now += 3000;
   const barrier = (s: typeof owner) => new Promise<void>((resolve) => s.emit("latency", resolve));
-  async function advanceBoth(ms: number) {
-    await Promise.all([barrier(guest), barrier(owner)]);
+  async function advanceBoth(ms: number, pending = true) {
+    if (pending) await Promise.all([barrier(guest), barrier(owner)]);
     const pair = Promise.all([receive(guest, "snapshot"), receive(owner, "snapshot")]);
     now += ms;
     const [[left], [right]] = await pair;
@@ -552,14 +571,43 @@ test("real sockets transfer once, buy in the cabin and restore authoritative inv
   expect(await order(owner, buy)).toBe("invalid");
   const purchased = await advanceBoth(67);
   expect(purchased.players[a.playerId]).toMatchObject({
-    balance: 50,
+    balance: 1050,
     combat: { weapon: "smg", magazine: 35, stowed: { weapon: "pistol", reserve: 96 } },
   });
-  expect(purchased.players[b.playerId]?.balance).toBe(200);
+  expect(purchased.players[b.playerId]?.balance).toBe(1200);
+  expect(await order(owner, { ...buy, seq: 2, item: "selfRevive" })).toBe("invalid");
+  const upgrade = { ...buy, seq: 3, item: "upgrade-maxHealth" };
+  expect(await order(owner, upgrade)).toBe("bought");
+  expect(await order(owner, upgrade)).toBe("invalid");
+  expect(await order(owner, { ...buy, seq: 4, item: "incendiary" })).toBe("bought");
+  expect(await order(owner, { ...buy, seq: 5, item: "incendiary" })).toBe("bought");
+  const action = { sessionId: a.sessionId, round: 1, tick: purchased.tick, yaw: 0, pitch: 0 };
+  owner.emit("combat", { ...action, type: "cycle", seq: 1 });
+  for (let i = 0; i < 2; i++) owner.emit("combat", { ...action, type: "throw", seq: 2 });
+  const thrown = await advanceBoth(67);
+  expect(thrown.projectiles).toHaveLength(1);
+  expect(thrown.players[a.playerId]).toMatchObject({
+    balance: 50,
+    combat: {
+      health: 100,
+      levels: { maxHealth: 1 },
+      selected: "incendiary",
+      grenades: { incendiary: 1 },
+    },
+  });
+  let live = thrown;
+  for (let i = 0; i < 16; i++) live = await advanceBoth(134, false);
+  expect(live.fires).toHaveLength(1);
+  owner.emit("combat", { ...action, type: "throw", seq: 3, tick: live.tick });
+  const before = await advanceBoth(67);
+  expect(before.projectiles).toHaveLength(1);
+  expect(before.fires).toHaveLength(1);
 
   const away = phase(guest, "reconnecting");
   owner.close();
   const saved = await away;
+  expect(saved).toEqual(before);
+  now += 20000;
   expect(await order(guest, { ...transfer, seq: 2 })).toBe("unavailable");
   const restored = phase(replacement, "paused");
   replacement.emit("restore", a);
@@ -568,6 +616,8 @@ test("real sockets transfer once, buy in the cabin and restore authoritative inv
   replacement.emit("action", { type: "loaded" });
   for (const s of [replacement, guest]) s.emit("action", { type: "resume" });
   const back = await running;
-  expect(back.players[a.playerId]?.combat).toEqual(purchased.players[a.playerId]?.combat);
+  expect(back.players).toEqual(before.players);
+  expect(back.projectiles).toEqual(before.projectiles);
+  expect(back.fires).toEqual(before.fires);
   expect(await order(guest, transfer)).toBe("invalid");
 });

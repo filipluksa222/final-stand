@@ -1,6 +1,7 @@
 import { type CombatState, resolveDamage } from "../shared/combat.ts";
 import { config } from "../shared/config.ts";
 import { type Enemy, enemies } from "../shared/enemies.ts";
+import { grenades } from "../shared/equipment.ts";
 import { move, type Position, world } from "../shared/world.ts";
 import { distance, grid, visible } from "./navigation.ts";
 
@@ -10,6 +11,9 @@ export interface Survivor {
   combat: { state: CombatState };
 }
 export interface Walker extends Enemy {
+  stun: number;
+  immunity: number;
+  burn: number;
   contributions: Map<string, number>;
   target: string;
   rethink: number;
@@ -29,6 +33,9 @@ export function createWalker(
 ): Walker {
   return {
     id,
+    stun: 0,
+    immunity: 0,
+    burn: 0,
     contributions: new Map(),
     x: p.x,
     z: p.z,
@@ -109,6 +116,12 @@ export function advanceWalkers(
   let budget = 2;
   for (const e of horde) {
     if (!e.health) continue;
+    if (e.stun) {
+      e.behavior = "stunned";
+      if (!--e.stun) e.immunity = grenades.shock.immunity;
+      continue;
+    }
+    if (e.immunity) e.immunity--;
     if (e.delay > 0) {
       e.delay--;
       continue;

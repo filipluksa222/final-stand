@@ -4,7 +4,7 @@
 
 A lightweight, visually appealing browser-based 3D third-person horde survival shooter for two friends on desktop. Survival play draws inspiration from Killing Floor and the shoulder camera from Fortnite. Aim for quick launch, enjoyable repeat runs and easy maintenance. Use original or properly licensed content.
 
-This document defines the **approved V1 destination**. Version 0.5.0-alpha.1 implements endless solo and co-op waves, five enemy types, four difficulties, rescues, intermissions, results, pause and reconnect. Task 005A adds the firearm roster, melee, cabin purchases, cooperative transfers and run earnings. Upgrades, grenades, drops and purchasable self-revive remain in 005B. Persistence belongs to 006.
+This document defines the **approved V1 destination**. Version 0.5.0 implements endless solo and co-op waves, five enemy types, four difficulties, rescues, intermissions, results, pause and reconnect. The Weapons & Economy milestone includes the firearm roster, melee, cabin purchases, transfers, upgrades, grenades, drops and solo self-revive. Persistence belongs to 006.
 
 Eventually self-host on an existing Linux VPS with CloudPanel and NGINX. Keep infrastructure small. No paid services or assets, AI APIs, external databases, generative AI, LLM integrations, machine learning or external inference. Use ordinary programmed behaviors, state machines and navigation. Later asset and sound work will use GLB/glTF and the Web Audio API.
 
@@ -98,9 +98,42 @@ B opens the live store in the marked cabin zone. E prioritizes a reachable reviv
 
 Everyone starts with 500. Walker, Runner, Brute, Toxic and Boss kills pay 50, 65, 180, 100 and 1000 respectively. Effective damage stops at remaining HP. A non-killer who contributed at least 10 HP earns one assist worth 30% of base, rounded down, even if subsequently downed or dead. Kill and assist credits resolve first. Every participant then earns 200 + 25 × completed wave on success. A wipe earns no wave bonus.
 
-After the bonus, each downed or dead player pays floor(balance × 20 / 100) once and returns at 75 HP and 15 armor with weapons and remaining ammo intact. A player with 101 before the first bonus keeps 261. Surviving players retain current vitals and inventory. No wave refills or emergency rounds. Earnings count rewards credited this run, excluding the starting grant and transfers. Spending and penalties leave earnings unchanged. Each counter caps at 999,999,999.
+After the bonus, each downed or dead player pays floor(balance × 20 / 100) once and returns at 75% maximum HP and 30% maximum armor, rounded to the nearest point (75 and 15 initially), with full effective stamina, weapons, upgrades, grenades and remaining ammo intact. A player with 101 before the first bonus keeps 261. Surviving players retain current vitals and inventory. No wave refills or emergency rounds. Earnings count rewards credited this run, excluding the starting grant and transfers. Spending and penalties leave earnings unchanged. Each counter caps at 999,999,999.
 
 Keep one-second spawn spacing configurable. A Normal solo player needs 40 pistol body hits to clear the first eight Walkers, including three reloads. The 500 start cannot buy a primary alone, and supplies now cost money. Revisit later-wave pacing after playtesting.
+
+## Task 005B rules
+
+All values below are provisional. The cabin offers five purchased levels per category. Level N costs round(initial price × 1.5^(N−1)). Bonuses add from the base. Increasing a maximum leaves current amounts unchanged. Weapon bonuses follow both slots and future purchases. Round magazine size to the nearest whole round, with halves up. Reserve limits stay fixed. Divide base reload duration by the speed multiplier and round up to a simulation tick. Current timers finish on their original schedule.
+
+| Category                 | Per level | Initial price |
+| ------------------------ | --------: | ------------: |
+| Firearm and melee damage |      +10% |           750 |
+| Fire rate                |       +5% |           600 |
+| Reload speed             |      +10% |           500 |
+| Maximum HP               |       +20 |           600 |
+| Maximum armor            |       +15 |           500 |
+| Walk and sprint speed    |       +5% |           750 |
+| Maximum stamina          |       +20 |           400 |
+| Stamina recovery         |      +15% |           400 |
+| Magazine capacity        |      +10% |           600 |
+| Life steal               |       +2% |         1,000 |
+
+Dodge distance stays fixed. Life steal counts only firearm and melee damage actually dealt, excludes overkill and carries fractional HP across hits up to the health cap. Area damage has no life steal or weapon scaling.
+
+Start with zero grenades and frag selected. H cycles types in table order. Carry three per type. G spends one on a successful throw during an active wave, with a one-second cooldown. All three use a two-second fuse and a one-second low arc with range 14 × (0.6 + 0.4 × sin(pitch)) meters. Throws stop at the last clear position before ground cover, walls or the arena boundary. Doorways are open. Check horizontal radius and clear ground-level sight to each enemy at every impact or pulse. No player takes grenade damage.
+
+| Type       | Price | Radius | Effect                                                                   |
+| ---------- | ----: | -----: | ------------------------------------------------------------------------ |
+| Frag       |   150 |    5 m | 250 damage at center, linear falloff to zero                             |
+| Incendiary |   200 |  3.5 m | 40 damage each second for six seconds, first pulse after one second      |
+| Shock      |   250 |    4 m | 60 damage, cancel wind-up and disable ordinary enemies for three seconds |
+
+Bosses take shock damage and continue attacking. Stuns cannot refresh, and two seconds of stun immunity follow recovery. Each enemy takes at most one fire pulse per second. Oldest eligible fire wins ties. Attribution survives incapacitation. Reject throws at six live projectiles. Replace the oldest fire at eight zones. Both clear on wave completion or defeat.
+
+One death roll yields ammo (8%), health (5%), money (5%) or nothing (82%). Up to 24 active drops survive through intermission until 45 simulation seconds have elapsed or the next wave starts. A living player within 1.2 m and clear sight collects automatically. The first eligible participant in join order receives one equipped magazine into reserve, up to 25 missing HP or 50 currency. Full recipients leave the item available. Excess drops are skipped at the cap.
+
+Solo players can buy one self-revive at a time for 1,500. A lethal tick consumes it, restores half effective maximum HP and grants three seconds of protection. Co-op rescues restore half effective HP with two seconds of protection. Count deaths once at bleed-out, a wave return while still downed or final defeat. A successful rescue or self-revive avoids a death. Track self-revives separately. Accuracy is the rounded percentage of firearm rays that hit a living enemy, capped at 100%, or zero with no attempts. Each automatic round counts once, each shotgun pellet separately. Melee and grenades affect damage and rewards only.
 
 ## Provisional tuning
 

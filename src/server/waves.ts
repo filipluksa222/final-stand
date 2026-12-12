@@ -160,12 +160,13 @@ export class Waves {
     r.ready.push(id);
     return true;
   }
-  step(players: ReadonlyMap<string, Survivor>, complete: () => void) {
+  step(players: ReadonlyMap<string, Survivor>, complete: () => void, afterDamage?: () => void) {
     const r = this.run;
     if (r.phase === "over" || r.phase === "preparing") return;
     r.ticks++;
     const living = () => [...players].filter(([, p]) => p.combat.state.health);
     if (r.phase === "intermission") {
+      afterDamage?.();
       if (!--r.intermission || living().every(([id]) => r.ready.includes(id))) this.begin(players);
       return;
     }
@@ -196,6 +197,7 @@ export class Waves {
     }
     const speed = Math.min(this.rules.maxSpeedFactor, 1 + (r.wave - 1) * this.rules.speedStep);
     advanceWalkers(this.active, players, r.ticks, speed, factor);
+    afterDamage?.();
     if (!living().length) {
       r.phase = "over";
       this.active = [];

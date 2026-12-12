@@ -23,6 +23,7 @@ async function snapshot(page: Page) {
               run: Run;
               enemies: EnemySample[];
               combat: CombatState;
+              projectiles: Snapshot["projectiles"];
               players: Snapshot["players"];
             };
             renderedEnemies: number;
@@ -188,7 +189,7 @@ async function exit(page: Page) {
 
 test.describe("Cooperative combat", () => {
   // Two simultaneous software renderers. Keep the CSS viewport and native capture resolution.
-  const deviceScaleFactor = process.env.GAME_CAPTURE ? 1 : 0.625;
+  const deviceScaleFactor = process.env.GAME_CAPTURE ? 1 : 0.5;
   test.use({ rules: encounter, deviceScaleFactor });
   test("two browsers start together, move both ways, pause and recover a disconnected seat", async ({
     page,
@@ -303,7 +304,8 @@ test.describe("Cooperative combat", () => {
 
 test.describe("Survival", () => {
   test.use({
-    deviceScaleFactor: 0.75,
+    deviceScaleFactor: 0.5,
+    moneyDrops: true,
     rules: { ...encounter, counts: [1, 8], bossInterval: 2, spawnDelay: 0 },
   });
   test("Walker attacks, wave clearance, Ready, defeat and fresh run", async ({ page }) => {
@@ -342,6 +344,7 @@ test.describe("Survival", () => {
     expect(cleared.combat.health).toBeLessThan(100);
     expect(cleared.combat.armor).toBeLessThan(50);
     await expect(page.locator("#kills")).toHaveText("Kills 1");
+    await expect(page.locator("#funds")).toContainText("825");
     await expect(page.locator("#next")).toHaveText(/Next wave 2 · \d+ s/);
     await page.keyboard.press("e");
     await expect.poll(async () => (await snapshot(page)).confirmed.run.wave).toBe(2);
@@ -461,6 +464,7 @@ test.describe("Cabin store", () => {
       await page.keyboard.up("w");
       await page.keyboard.press("e");
       await expect(panel).toBeVisible();
+      await expect(panel.locator('[data-item="selfRevive"]')).toHaveCount(0);
       const start = (await snapshot(page)).confirmed.run.ticks;
       await page.locator("#amountSent").fill("50");
       await page.locator("#send").click();
@@ -493,5 +497,55 @@ test.describe("Cabin store", () => {
     } finally {
       peer.close();
     }
+  });
+});
+
+test.describe("Solo equipment", () => {
+  test.use({
+    funds: 2500,
+    deviceScaleFactor: 0.625,
+    rules: { ...encounter, bossInterval: 1, locations: [{ x: 0, z: -5.5 }], spawnDelay: 240 },
+  });
+  test("upgraded health, shock damage and automatic self-revive are confirmed in play", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await page.locator("#soloLevel").selectOption("nightmare");
+    await page.getByRole("button", { name: "Singleplayer" }).click();
+    await running(page);
+    await page.keyboard.down("w");
+    await expect(page.locator("#shopHint")).toBeVisible();
+    await page.keyboard.up("w");
+    await page.keyboard.press("b");
+    const buy = (item: string) => page.locator(`[data-item="${item}"]`).click();
+    await buy("upgrade-maxHealth");
+    await expect(page.locator("#hpValue")).toHaveText("100 / 120");
+    await expect(page.locator('[data-item="upgrade-maxHealth"]')).toContainText("1/5");
+    await buy("shock");
+    await expect(page.locator("#belt")).toContainText("Shock 1");
+    await buy("selfRevive");
+    await expect(page.locator("#insurance")).toContainText("1/1");
+    await expect(page.locator("#cash")).toContainText("150");
+    await page.keyboard.press("b");
+    await page.keyboard.press("h");
+    await expect(page.locator("#belt")).toContainText("▸Incendiary");
+    await page.keyboard.press("h");
+    await expect(page.locator("#belt")).toContainText("▸Shock 1");
+    await page.keyboard.press("g");
+    await expect
+      .poll(async () => (await snapshot(page)).confirmed.projectiles[0]?.type)
+      .toBe("shock");
+    await expect(page.locator("#belt")).toContainText("▸Shock 0");
+    await expect(page.locator("#bossHealth")).toHaveJSProperty("value", 5890);
+    await expect(page.locator("#danger")).toHaveText("Protected");
+    const { confirmed, playerId } = await snapshot(page);
+    expect(confirmed.players[playerId]).toMatchObject({
+      life: "alive",
+      balance: 150,
+      score: { damage: 60, selfRevives: 1, deaths: 0 },
+      combat: { health: 60, selfRevive: false, levels: { maxHealth: 1 } },
+    });
+    await expect(page.locator("#insurance")).toContainText("0/1");
+    await exit(page);
   });
 });

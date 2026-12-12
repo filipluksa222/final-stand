@@ -2,7 +2,7 @@
 
 Browser-based 3D third-person horde survival shooter with singleplayer and online co-op.
 
-**v0.5.0-alpha.1 · Weapons & Economy Foundation** adds five primary weapons, emergency melee, shared rewards and a live cabin store. Play solo or survive with a teammate in a 60 × 60 m clearing. The server hosts one run at a time. Both cabin entrances work for players and enemies.
+**v0.5.0 · Weapons & Economy** adds ten upgrades, three grenade types, enemy drops and a solo self-revive to the live cabin store and combat loop. Play solo or survive with a teammate in a 60 × 60 m clearing. The server hosts one run at a time. Both cabin entrances work for players and enemies.
 
 ![Walkers closing in during a solo wave in Chromium](docs/horde.png)
 
@@ -19,6 +19,7 @@ Browser-based 3D third-person horde survival shooter with singleplayer and onlin
 | B           | Open or close the store inside the cabin zone                      |
 | 1 / 2       | Switch to primary / pistol                                         |
 | V           | Melee                                                              |
+| G / H       | Throw the selected grenade / cycle frag, incendiary and shock      |
 | Tab         | Hold for team statistics                                           |
 | F           | Toggle flashlight                                                  |
 | Escape      | Pause, change settings, resume or return to the menu               |
@@ -29,17 +30,19 @@ Choose a solo difficulty above Singleplayer or have the co-op host choose in the
 
 Watch the perimeter. Walkers track the closest reachable survivor, wind up and strike for 10 base damage. Break contact or use cover before a strike lands. The pistol deals 20 body damage. All firearms triple headshot damage. The gold marker distinguishes headshots. Friendly fire is disabled.
 
-The pistol starts with 12 rounds loaded and 96 in reserve. Reloads take 1.5 seconds and start automatically on empty with reserves remaining. Sprinting widens spread. Dodging and reloading block shots. When dry, use V for a 35-damage swing within 1.5 m. No emergency ammunition drops.
+The pistol starts with 12 rounds loaded and 96 in reserve. Reloads take 1.5 seconds and start automatically on empty with reserves remaining. Sprinting widens spread. Dodging and reloading block shots. When dry, use V for a 35-damage swing within 1.5 m. Look for blue ammunition boxes dropped by enemies.
 
 Fast orange Runners join on wave 3, armored Brutes on wave 5 and green Toxics on wave 7. Step out of the green pools Toxics leave behind. Every tenth wave includes a horned Boss. Watch its health bar for the countdown, back away from the amber melee warning and leave the red circle before the slam lands.
 
-On Normal the first wave has 8 Walkers solo or 12 in co-op. Remaining includes enemies still to spawn. Everyone earns 225 for the first clear. Move during the 20-second break or vote Ready to start early. Supplies carry over. Dead and downed teammates return with 75 HP and 15 armor, keeping both weapons and ammo after losing 20% of their post-reward balance, rounded down.
+On Normal the first wave has 8 Walkers solo or 12 in co-op. Remaining includes enemies still to spawn. Everyone earns 225 for the first clear. Move during the 20-second break or vote Ready to start early. Supplies carry over. Dead and downed teammates return with 75% of maximum health and 30% of maximum armor, keeping weapons, ammunition, upgrades and grenades after losing 20% of their post-reward balance, rounded down.
 
-In co-op you have 30 seconds to reach a downed teammate and finish a rescue. Stay within 2.5 m with a clear path and hold **E** for four seconds. Keep holding through a pause or hold again before resuming after reconnect. A revive restores 50 HP and grants two seconds of protection. If you bleed out, the camera follows the survivor. Solo death or losing the last standing teammate ends the run. Then review the run results, return to the menu and choose a new run.
+In co-op you have 30 seconds to reach a downed teammate and finish a rescue. Stay within 2.5 m with a clear path and hold **E** for four seconds. Keep holding through a pause or hold again before resuming after reconnect. A revive restores half maximum HP and grants two seconds of protection. If you bleed out, the camera follows the survivor. Solo death without self-revive or losing the last standing teammate ends the run. Then review the run results, return to the menu and choose a new run.
 
 Start with 500. Earn currency from kills, assists and waves. Look for the striped mat and teal lockers inside the cabin. Press **B** when prompted to buy a primary, replenish reserves, restore missing health or armor, or send funds to your living teammate. Buying a different primary discards the old one and its ammo without a refund. The store stays open during waves and enemies can still attack. Use the store’s Ready button during intermission or press **E** outside the store zone. A new run resets equipment and money.
 
-Upgrades, grenades, drops and purchasable self-revive are planned for 005B. Persistence follows in 006.
+Buy up to five levels in each [upgrade category](docs/GAME_DESIGN.md#task-005b-rules). Capacity upgrades leave current supplies unchanged. Carry three grenades of each type. Press **H** to move the HUD selector and **G** to throw during combat. Grenades have a two-second fuse. Walls stop both throws and damage. In solo, spend 1,500 to automatically survive one lethal hit at half maximum health with three seconds of protection.
+
+Walk near drops to collect a magazine of reserve, up to 25 health from a red medical kit or 50 currency from a green bundle. Either survivor can collect. Unused drops disappear after 45 seconds or at the next wave. Hold **Tab** to see run statistics. Nothing persists between runs. Solo checkpoints and records follow in Task 006.
 
 With the mouse unlocked, click the arena to fire and request capture. Dragging only rotates the view. Losing pointer lock pauses play. Losing focus clears controls and also pauses solo play. Returning to the menu ends an active run for everyone. Settings remember English or Croatian, mouse sensitivity and vertical field of view locally when browser storage is available. Fullscreen requires browser support and a fresh user gesture.
 
@@ -100,6 +103,6 @@ If the browser download is unavailable, an installed compatible Chromium can be 
 
 CI uses one job and one production build for the Chromium checks. New commits cancel superseded runs on the same PR. Keep checks focused while iterating and run the complete applicable suite before submission. See [AGENTS.md](AGENTS.md) for the efficiency policy.
 
-For an optional local two-client load check run `node tests/benchmark.ts`. It starts and closes its own loopback server and accelerates spawning to measure 60 active enemies across all five types. See [measurements and limitations](docs/ARCHITECTURE.md#measurement-and-extension-points).
+For an optional local two-client load check run `node tests/benchmark.ts`. It starts and closes its own loopback server and accelerates spawning to measure 60 active enemies across all five types with upgraded players, grenades and loot. Run `node --expose-gc tests/endurance.ts` separately for five simulated minutes of equipment churn. See [measurements and limitations](docs/ARCHITECTURE.md#measurement-and-extension-points).
 
 See [game design](docs/GAME_DESIGN.md), [architecture](docs/ARCHITECTURE.md), [roadmap](docs/ROADMAP.md), [changes](docs/CHANGELOG.md) and [third-party notices](THIRD_PARTY_NOTICES.md).

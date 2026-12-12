@@ -164,6 +164,10 @@ test("head damage is exactly triple, dead Walkers never reset or award a second 
   const final = step();
   expect(final.enemies).toEqual([]);
   expect(final.players.a?.score).toEqual({
+    hits: 2,
+    shots: 2,
+    deaths: 0,
+    selfRevives: 0,
     assists: 0,
     earnings: 275,
     revives: 0,
@@ -176,7 +180,7 @@ test("head damage is exactly triple, dead Walkers never reset or award a second 
   expect(step().shots?.[0]?.hit).toBeUndefined();
   const later = step(90);
   expect(later.enemies).toEqual([]);
-  expect(later.players.a?.score).toEqual(final.players.a?.score);
+  expect(later.players.a?.score).toEqual({ ...final.players.a?.score, shots: 3 });
 });
 
 test("a teammate directly on the shot path takes no damage", () => {

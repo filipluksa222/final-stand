@@ -1,4 +1,4 @@
-import { loaded, reload, select } from "../shared/combat.ts";
+import { heal, loaded, reload, select } from "../shared/combat.ts";
 import { economy, inShop, quote, type Receipt, type Transaction } from "../shared/economy.ts";
 import type { Score } from "../shared/protocol.ts";
 import type { Position } from "../shared/world.ts";
@@ -7,7 +7,18 @@ import type { Walker } from "./walkers.ts";
 
 export class Wallet {
   balance = economy.start;
-  score: Score = { earnings: 0, assists: 0, revives: 0, kills: 0, headshots: 0, damage: 0 };
+  score: Score = {
+    shots: 0,
+    hits: 0,
+    deaths: 0,
+    selfRevives: 0,
+    earnings: 0,
+    assists: 0,
+    revives: 0,
+    kills: 0,
+    headshots: 0,
+    damage: 0,
+  };
   private sequence = 0;
   resetRound() {
     this.sequence = 0;
@@ -21,6 +32,7 @@ export class Wallet {
     const credit = Math.min(amount, economy.limit - this.balance);
     this.balance += credit;
     this.score.earnings = Math.min(economy.limit, this.score.earnings + credit);
+    return credit;
   }
   complete(wave: number, respawn: boolean) {
     this.earn(economy.waveBase + wave * economy.waveBonus);
@@ -50,6 +62,7 @@ export function transact(
   sessionId: string,
   round: number,
   recipient: (id: string) => Combat | undefined,
+  solo = false,
 ): Receipt {
   if (!value || typeof value !== "object") return "invalid";
   const request = value as Transaction;
@@ -72,14 +85,19 @@ export function transact(
   if (request.type !== "buy" || fields !== 5) return "invalid";
   if (!inShop(position)) return "unavailable";
   const state = sender.state;
-  const offer = quote(state, request.item);
+  const offer = quote(state, request.item, solo);
   if (!offer || offer.quantity <= 0) return "invalid";
   if (wallet.balance < offer.cost) return "poor";
   if (offer.kind === "primary") {
     sender.stop();
-    select(state, loaded(offer.weapon));
-  } else if (offer.kind === "vital") state[offer.item] += offer.quantity;
-  else {
+    select(state, loaded(offer.weapon, state.levels));
+  } else if (offer.kind === "upgrade") state.levels[offer.key]++;
+  else if (offer.kind === "grenade") state.grenades[offer.grenade]++;
+  else if (offer.kind === "selfRevive") state.selfRevive = true;
+  else if (offer.kind === "vital") {
+    if (offer.item === "health") heal(state, offer.quantity);
+    else state.armor += offer.quantity;
+  } else {
     offer.slot.reserve += offer.quantity;
     if (offer.slot === state && !state.magazine) reload(state);
   }

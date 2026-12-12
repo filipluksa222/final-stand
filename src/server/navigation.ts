@@ -92,6 +92,9 @@ export class Navigation {
   approach(p: Position, reach: number): Position | undefined {
     if (this.clear(p, p)) return p;
     if (!navigation.clear(p, p)) return;
+    return this.nearby(p, reach);
+  }
+  nearby(p: Position, reach: number): Position | undefined {
     let best: Cell | undefined;
     let limit = reach;
     for (let x = Math.ceil((p.x - reach) / spacing); x <= (p.x + reach) / spacing; x++)

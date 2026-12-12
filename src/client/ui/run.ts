@@ -1,7 +1,7 @@
 import { config } from "../../shared/config.ts";
 import { inShop } from "../../shared/economy.ts";
 import { difficultyFactors, enemies, toxicZone } from "../../shared/enemies.ts";
-import { type Frame, type Member, rescue } from "../../shared/protocol.ts";
+import { accuracy, type Frame, type Member, rescue } from "../../shared/protocol.ts";
 import { element } from "./element.ts";
 import { translate } from "./language.ts";
 import type { Preferences } from "./settings.ts";
@@ -80,15 +80,27 @@ export function showRun(frame: Frame, id: string, members: Member[], settings: P
   row(t.reached, run.wave);
   for (const member of members)
     row(`${t.kills} · ${member.name}`, players[member.id]?.score.kills ?? 0);
+  for (const member of members) {
+    const score = players[member.id]?.score;
+    if (score) row(`${t.accuracy} · ${member.name}`, `${accuracy(score)}%`);
+  }
+  if (!other) row(t.selfRevive, me.score.selfRevives);
   for (const [label, key] of [
     [t.total, "kills"],
     [t.heads, "headshots"],
     [t.damage, "damage"],
     [t.revives, "revives"],
+    [t.deaths, "deaths"],
+    [t.assists, "assists"],
+    [t.earnings, "earnings"],
   ] as const)
     row(
       label,
-      Object.values(players).reduce((sum, p) => sum + p.score[key], 0),
+      Number(
+        Object.values(players)
+          .reduce((sum, p) => sum + p.score[key], 0)
+          .toFixed(2),
+      ),
     );
   const seconds = Math.floor(run.ticks / config.targetHz);
   row(t.time, `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`);

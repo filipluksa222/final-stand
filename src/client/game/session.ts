@@ -1,7 +1,7 @@
 import * as T from "three";
 import { weapons } from "../../shared/combat.ts";
 import type { Transaction } from "../../shared/economy.ts";
-import { advance, angleDelta, spawn } from "../../shared/movement.ts";
+import { advance, angleDelta, spawn, staminaLimit } from "../../shared/movement.ts";
 import type { Command, Frame, Intent, Member, Run, SessionView } from "../../shared/protocol.ts";
 import { landscape } from "../rendering/arena.ts";
 import { combatView } from "../rendering/combat.ts";
@@ -25,7 +25,7 @@ export function startGame(
     revive: (sessionId: string, round: number, wave: number, held: boolean) => void;
     ready: (sessionId: string, round: number, wave: number) => void;
     dragHint: (show: boolean) => void;
-    stamina: (value: number) => void;
+    stamina: (value: number, max: number) => void;
     lost: () => void;
   },
 ) {
@@ -118,7 +118,8 @@ export function startGame(
     paused = true,
     disposed = false,
     locked = false;
-  let stamina = -1;
+  let stamina = -1,
+    maxStamina = -1;
   const events = new AbortController();
   const options = { signal: events.signal };
 
@@ -134,6 +135,9 @@ export function startGame(
         combat: latest?.players[local]?.combat,
         players: latest?.players,
         hazards: latest?.hazards,
+        projectiles: latest?.projectiles,
+        fires: latest?.fires,
+        loot: latest?.loot,
       },
       renderedEnemies: combat.rendered(),
       x: prediction.state.x,
@@ -177,9 +181,11 @@ export function startGame(
     light.position.y = 1.48;
     camera.getWorldDirection(light.target.position).multiplyScalar(8).add(camera.position);
     const value = Math.ceil(state.stamina);
-    if (value !== stamina) {
+    const max = staminaLimit(latest?.players[local]?.combat.levels);
+    if (value !== stamina || max !== maxStamina) {
+      maxStamina = max;
       stamina = value;
-      ui.stamina(value);
+      ui.stamina(value, max);
     }
     actors.draw(camera, dt, performance.now());
     combat.draw(camera, dt);
@@ -376,6 +382,8 @@ export function startGame(
         releaseTrigger();
         press(event.code === "KeyV" ? "melee" : event.code === "Digit1" ? "primary" : "pistol");
       }
+      if (event.code === "KeyG") press("throw");
+      if (event.code === "KeyH") press("cycle");
       if (event.code === "KeyR") press("reload");
       if (event.code === "KeyF") light.intensity = light.intensity ? 0 : 80;
       keys.key(event.code, true);

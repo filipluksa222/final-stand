@@ -1,4 +1,5 @@
 import { config } from "./config.ts";
+import { bonus, type Levels } from "./equipment.ts";
 import { arena, move, type Position, type Solid, world } from "./world.ts";
 
 export const step = 1 / config.targetHz;
@@ -39,13 +40,16 @@ export interface PlayerState extends Position {
   exhausted: boolean;
 }
 
-export function spawn(): PlayerState {
+export function staminaLimit(levels?: Levels) {
+  return movement.maxStamina + bonus(levels, "maxStamina");
+}
+export function spawn(levels?: Levels): PlayerState {
   return {
     x: arena.spawnX,
     z: arena.spawnZ,
     tick: 0,
     yaw: 0,
-    stamina: movement.maxStamina,
+    stamina: staminaLimit(levels),
     mode: "idle",
     aiming: false,
     dodgeLeft: 0,
@@ -61,7 +65,12 @@ export function angleDelta(from: number, to: number) {
 }
 
 // Exactly one tick per command. Dodge is an edge, not a held button.
-export function simulate(p: PlayerState, input: PlayerInput, solids: readonly Solid[] = world) {
+export function simulate(
+  p: PlayerState,
+  input: PlayerInput,
+  solids: readonly Solid[] = world,
+  levels?: Levels,
+) {
   const m = movement;
   p.tick++;
   const length = Math.hypot(input.forward, input.right);
@@ -94,7 +103,7 @@ export function simulate(p: PlayerState, input: PlayerInput, solids: readonly So
   } else {
     const cost = m.sprintCost * step;
     const sprint = input.sprint && !p.aiming && !p.exhausted && p.stamina >= cost;
-    const distance = (sprint ? m.sprint : m.walk) * step;
+    const distance = (sprint ? m.sprint : m.walk) * step * (1 + bonus(levels, "moveSpeed") / 100);
     move(p, x * distance, z * distance, m.radius, solids);
     x = p.x - oldX;
     z = p.z - oldZ;
@@ -104,7 +113,11 @@ export function simulate(p: PlayerState, input: PlayerInput, solids: readonly So
   if (p.stamina < m.sprintCost * step) p.exhausted = true;
   if (p.mode === "sprint" || p.mode === "dodge") p.regenDelay = m.regenDelayTicks;
   else if (p.regenDelay) p.regenDelay--;
-  else p.stamina = Math.min(m.maxStamina, p.stamina + m.regen * step);
+  else
+    p.stamina = Math.min(
+      staminaLimit(levels),
+      p.stamina + m.regen * step * (1 + bonus(levels, "recovery") / 100),
+    );
 
   const facing = p.aiming ? input.yaw : p.mode === "idle" ? p.yaw : Math.atan2(x, -z);
   p.yaw += angleDelta(p.yaw, facing) * (1 - Math.exp(-m.turnRate * step));

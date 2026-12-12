@@ -1,5 +1,5 @@
 import * as T from "three";
-import { type CombatState, weapons } from "../../shared/combat.ts";
+import { type CombatState, effective, weapons } from "../../shared/combat.ts";
 import { config } from "../../shared/config.ts";
 import { movement, type PlayerState } from "../../shared/movement.ts";
 import type { Shot } from "../../shared/protocol.ts";
@@ -146,7 +146,9 @@ export function character(scene: T.Scene, accent = 0) {
       for (const [id, model] of models) model.visible = id === current;
       swap = 0.3;
     }
-    reloadLeft = state.reload;
+    reloadLeft = state.reload
+      ? state.reload / (config.targetHz * effective(current, state.levels).reloadSeconds)
+      : 0;
     if (shot?.melee) {
       swingLeft = 0.4;
       return;
@@ -159,10 +161,7 @@ export function character(scene: T.Scene, accent = 0) {
     }
   }
   function pose(p: PlayerState, dt: number, pitch: number, alpha: number, downed = false) {
-    const dip = Math.max(
-      Math.sin((Math.PI * swap) / 0.3),
-      Math.sin((Math.PI * reloadLeft) / (config.targetHz * weapons[current].reloadSeconds)),
-    );
+    const dip = Math.max(Math.sin((Math.PI * swap) / 0.3), Math.sin(Math.PI * reloadLeft));
     const strike = Math.sin((Math.PI * swingLeft) / 0.4);
     swingLeft = Math.max(0, swingLeft - dt);
     swap = Math.max(0, swap - dt);

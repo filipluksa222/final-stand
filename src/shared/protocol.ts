@@ -3,6 +3,7 @@ import type { CombatState } from "./combat.ts";
 import { config } from "./config.ts";
 import type { Receipt, Transaction } from "./economy.ts";
 import type { EnemySample, Hazard } from "./enemies.ts";
+import type { Loot, Projectile, Timed } from "./equipment.ts";
 import type { PlayerInput, PlayerState } from "./movement.ts";
 
 export function compatible(value: unknown): boolean {
@@ -29,7 +30,7 @@ export interface Intent {
   round: number;
   seq: number;
   tick: number;
-  type: "fire" | "hold" | "release" | "reload" | "primary" | "pistol" | "melee";
+  type: "fire" | "hold" | "release" | "reload" | "primary" | "pistol" | "melee" | "throw" | "cycle";
   yaw: number;
   pitch: number;
 }
@@ -56,7 +57,14 @@ export const rescue = {
   health: 0.5,
 };
 
+export function accuracy(score: Score) {
+  return score.shots ? Math.min(100, Math.round((100 * score.hits) / score.shots)) : 0;
+}
 export interface Score {
+  selfRevives: number;
+  deaths: number;
+  shots: number;
+  hits: number;
   assists: number;
   earnings: number;
   revives: number;
@@ -99,6 +107,9 @@ export interface Snapshot {
   >;
   enemies: EnemySample[];
   hazards: Hazard[];
+  projectiles: Projectile[];
+  fires: Timed[];
+  loot: Loot[];
   bossWindup: number;
   run: Run;
 }
