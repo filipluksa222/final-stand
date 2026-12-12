@@ -1,8 +1,33 @@
 import { randomUUID } from "node:crypto";
 import { constants } from "node:fs";
-import { mkdir, open, opendir, rename, unlink } from "node:fs/promises";
+import { lstat, mkdir, open, opendir, rename, unlink } from "node:fs/promises";
+import { constants as osConstants } from "node:os";
 import { isAbsolute, join, resolve, sep } from "node:path";
 import { emptyProfile, InvalidProfile, type Profile, validate, validId } from "./profiles.ts";
+
+const windows = process.platform === "win32";
+const operations = new Set([
+  "mkdir",
+  "opendir",
+  "scandir",
+  "unlink",
+  "lstat",
+  "open",
+  "fstat",
+  "read",
+  "write",
+  "fsync",
+  "close",
+  "rename",
+]);
+
+// Native error messages and paths can contain profile identifiers.
+export function storageDiagnostic(error: unknown) {
+  const { syscall, code } = (error ?? {}) as NodeJS.ErrnoException;
+  return syscall && operations.has(syscall) && code && Object.hasOwn(osConstants.errno, code)
+    ? `${syscall} ${code}`
+    : "unknown";
+}
 
 export interface Storage {
   create(id: string): Promise<Profile>;
@@ -63,13 +88,21 @@ export class JsonStorage implements Storage {
     while (this.tails.size) await Promise.all(this.tails.values());
   }
   private async load(path: string, id: string) {
-    const file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+    // Windows lacks O_NOFOLLOW and O_NONBLOCK. Check the entry before opening,
+    // then verify the handle still refers to that regular file before reading.
+    const entry = windows ? await lstat(path, { bigint: true }) : undefined;
+    if (entry && !entry.isFile()) throw new InvalidProfile();
+    const file = await open(
+      path,
+      windows ? "r" : constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
+    );
     try {
-      const info = await file.stat();
+      const info = await file.stat({ bigint: true });
+      if (entry && (entry.dev !== info.dev || entry.ino !== info.ino)) throw new InvalidProfile();
       if (!info.isFile() || !info.size || info.size > maxBytes) throw new InvalidProfile();
-      const bytes = Buffer.alloc(info.size + 1);
+      const bytes = Buffer.alloc(Number(info.size) + 1);
       const { bytesRead } = await file.read(bytes);
-      if (bytesRead !== info.size) throw new InvalidProfile();
+      if (bytesRead !== Number(info.size)) throw new InvalidProfile();
       try {
         return validate(JSON.parse(bytes.toString("utf8", 0, bytesRead)), id);
       } catch {
@@ -92,15 +125,18 @@ export class JsonStorage implements Storage {
         await file.close();
       }
       await rename(temp, path);
+    } catch (error) {
+      await unlink(temp).catch(() => {});
+      throw error;
+    }
+    // Node cannot flush the parent directory on Windows.
+    if (!windows) {
       const directory = await open(this.directory, "r");
       try {
         await directory.sync();
       } finally {
         await directory.close();
       }
-    } catch (error) {
-      await unlink(temp).catch(() => {});
-      throw error;
     }
   }
   create(id: string) {

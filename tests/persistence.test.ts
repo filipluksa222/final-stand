@@ -1,7 +1,17 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { readdir, readFile, rename, stat, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import {
+  lstat,
+  mkdir,
+  open,
+  readdir,
+  readFile,
+  rename,
+  stat,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { expect, test, vi } from "vitest";
 import { daylight } from "../src/client/rendering/sky.ts";
 import type { Boundary, Checkpoint } from "../src/server/checkpoint.ts";
@@ -18,7 +28,7 @@ import {
   validate,
 } from "../src/server/profiles.ts";
 import { Simulation } from "../src/server/simulation.ts";
-import { JsonStorage, maxBytes } from "../src/server/storage.ts";
+import { JsonStorage, maxBytes, storageDiagnostic } from "../src/server/storage.ts";
 import { equip } from "../src/shared/combat.ts";
 import { categories } from "../src/shared/equipment.ts";
 import { accuracy, type Result } from "../src/shared/protocol.ts";
@@ -244,8 +254,113 @@ test("same-profile writes serialize, flush on drain and cannot resurrect finaliz
   expect(p.checkpoint).toBeNull();
   expect(p.records[0]).toMatchObject({ runs: 1, score: result().score });
   expect(await readdir(temp.directory)).toEqual([`${id}.json`]);
-  expect((await stat(join(temp.directory, `${id}.json`))).mode & 0o777).toBe(0o600);
+  if (process.platform !== "win32")
+    expect((await stat(join(temp.directory, `${id}.json`))).mode & 0o777).toBe(0o600);
   await expect(store.read("../bad")).rejects.toThrow(InvalidProfile);
+});
+test("create and replace a profile atomically alongside existing documents", async ({
+  onTestFinished,
+}) => {
+  const temp = temporary();
+  onTestFinished(temp.dispose);
+  const store = new JsonStorage(temp.directory);
+  const path = join(temp.directory, `${id}.json`);
+  const existing = join(temp.directory, `${other}.json`);
+  await writeFile(existing, "untouched");
+  const original = await store.create(id);
+  await expect(store.create(id)).rejects.toThrow("Already exists");
+  expect(await store.read(id)).toEqual(original);
+
+  const fs = await vi.importActual<typeof import("node:fs/promises")>("node:fs/promises");
+  const run = randomUUID();
+  vi.mocked(rename).mockImplementationOnce(async (from, to) => {
+    expect(to).toBe(path);
+    expect(dirname(String(from))).toBe(temp.directory);
+    expect(JSON.parse(await readFile(path, "utf8"))).toEqual(original);
+    expect(JSON.parse(await readFile(from, "utf8")).active.singleplayer).toBe(run);
+    await fs.rename(from, to);
+  });
+  vi.mocked(rename).mockClear();
+  const updated = await store.update(id, (p) => startRun(p, "singleplayer", run));
+  expect(rename).toHaveBeenCalledOnce();
+  expect(await store.read(id)).toEqual(updated);
+  expect(await readFile(existing, "utf8")).toBe("untouched");
+});
+
+test("reject links without replacing the entry", async ({ onTestFinished }) => {
+  const temp = temporary();
+  onTestFinished(temp.dispose);
+  const path = join(temp.directory, `${id}.json`);
+  const target = join(temp.directory, "target");
+  if (process.platform === "win32") {
+    await mkdir(target);
+    await symlink(target, path, "junction");
+  } else {
+    await writeFile(target, JSON.stringify(emptyProfile(id)));
+    await symlink(target, path);
+  }
+  const store = new JsonStorage(temp.directory);
+  vi.mocked(open).mockClear();
+  await expect(store.read(id)).rejects.toThrow();
+  await expect(store.create(id)).rejects.toThrow();
+  if (process.platform === "win32") expect(open).not.toHaveBeenCalled();
+  expect((await lstat(path)).isSymbolicLink()).toBe(true);
+});
+
+test.for(["writeFile", "sync"] as const)(
+  "file %s failure preserves the previous profile",
+  async (method, { onTestFinished }) => {
+    const temp = temporary();
+    onTestFinished(temp.dispose);
+    const store = new JsonStorage(temp.directory);
+    const original = await store.create(id);
+    const fs = await vi.importActual<typeof import("node:fs/promises")>("node:fs/promises");
+    const error = Object.assign(new Error(id), {
+      syscall: method === "sync" ? "fsync" : "write",
+      code: "EPERM",
+    });
+    vi.mocked(open)
+      .mockImplementationOnce(fs.open)
+      .mockImplementationOnce(async (...args) => {
+        expect(args[1]).toBe("wx");
+        const file = await fs.open(...args);
+        vi.spyOn(file, method).mockRejectedValueOnce(error);
+        return file;
+      });
+    await expect(store.update(id, (p) => startRun(p, "singleplayer", randomUUID()))).rejects.toBe(
+      error,
+    );
+    expect(storageDiagnostic(error)).toBe(`${error.syscall} EPERM`);
+    expect(await store.read(id)).toEqual(original);
+    expect(await readdir(temp.directory)).toEqual([`${id}.json`]);
+  },
+);
+
+test("directory sync is required after rename except on Windows", async ({ onTestFinished }) => {
+  const temp = temporary();
+  onTestFinished(temp.dispose);
+  const store = new JsonStorage(temp.directory);
+  const fs = await vi.importActual<typeof import("node:fs/promises")>("node:fs/promises");
+  const error = Object.assign(new Error(), { code: "EPERM" });
+  const spy = vi
+    .mocked(open)
+    .mockClear()
+    .mockImplementation(async (...args) => {
+      const file = await fs.open(...args);
+      if (args[0] === temp.directory) vi.spyOn(file, "sync").mockRejectedValueOnce(error);
+      return file;
+    });
+  try {
+    if (process.platform === "win32") {
+      await store.create(id);
+      expect(spy).not.toHaveBeenCalledWith(temp.directory, "r");
+    } else {
+      await expect(store.create(id)).rejects.toBe(error);
+    }
+    expect((await store.read(id)).id).toBe(id);
+  } finally {
+    spy.mockImplementation(fs.open);
+  }
 });
 test("truncated, unsupported or oversized documents remain untouched", async ({
   onTestFinished,

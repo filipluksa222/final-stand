@@ -2,6 +2,7 @@
 
 ## 0.9.0 — Audio, Optimization & QA (unreleased)
 
+- Hotfix 007B fixes Windows profile creation and updates while retaining Linux directory sync. Existing profile documents require no migration.
 - Added original synthesized sounds, spatial effects, day/night ambience, adaptive music and persistent English and Croatian audio controls.
 - Batched cabin lights and reduced enemy pose work and HUD mutations. Added optional local performance sampling, resource probes and a [Windows test guide](QA.md).
 - Includes the automatic-fire recovery fix from main. Retains protocol 8, schema 1, all presets, gameplay tuning and the existing dependency set.
