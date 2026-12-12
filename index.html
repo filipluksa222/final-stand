@@ -13,6 +13,14 @@
         <div id="badge">
           <img width="28" src="/src/client/ui/forest.svg" alt=""><span id="prototype"></span>
         </div>
+        <div id="progress">
+          <b id="wave"></b><span id="remaining"></span><span id="kills"></span>
+        </div>
+        <div id="team" hidden></div>
+        <div id="transition" hidden>
+          <span id="next"></span><button id="skip" type="button"></button>
+        </div>
+        <div id="dead" hidden></div>
         <span id="ping"></span>
         <div id="count" hidden></div>
         <div id="drag" hidden></div>
@@ -42,6 +50,11 @@
         <div id="controls"></div>
       </div>
     </div>
+    <dialog id="results" aria-labelledby="outcome">
+      <h2 id="outcome">Game over</h2>
+      <div id="summary"></div>
+      <button id="dismiss" type="button"></button>
+    </dialog>
     <dialog id="lobby" aria-labelledby="coop">
       <div class="eyebrow"><span id="lobbyMap"></span><span id="connection"></span></div>
       <h2 id="coop">Co-op Survival</h2>

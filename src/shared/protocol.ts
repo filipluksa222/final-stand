@@ -1,6 +1,7 @@
 import type { Hit, Point } from "./aim.ts";
-import type { CombatState, Targets } from "./combat.ts";
+import type { CombatState } from "./combat.ts";
 import { config } from "./config.ts";
+import type { EnemySample } from "./enemies.ts";
 import type { PlayerInput, PlayerState } from "./movement.ts";
 
 export function compatible(value: unknown): boolean {
@@ -44,12 +45,32 @@ export interface Frame extends Snapshot {
   shots?: Shot[];
 }
 
+export interface Score {
+  kills: number;
+  headshots: number;
+  damage: number;
+}
+export interface Run {
+  phase: "preparing" | "active" | "intermission" | "over";
+  wave: number;
+  completed: number;
+  total: number;
+  pending: number;
+  killed: number;
+  intermission: number;
+  ready: string[];
+  ticks: number;
+}
 export interface Snapshot {
   sessionId: string;
   round: number;
   tick: number;
-  players: Record<string, { ack: number; state: PlayerState; combat: CombatState }>;
-  targets: Targets;
+  players: Record<
+    string,
+    { ack: number; state: PlayerState; combat: CombatState; score: Score; alive: boolean }
+  >;
+  enemies: EnemySample[];
+  run: Run;
 }
 export interface Member {
   id: string;
@@ -73,6 +94,7 @@ export interface Ticket {
   token: string;
 }
 export type Action =
+  | { type: "nextWave"; sessionId: string; round: number; wave: number }
   | { type: "loaded" | "pause" | "resume" | "leave" }
   | { type: "ready"; value: boolean }
   | { type: "rename"; value: string }

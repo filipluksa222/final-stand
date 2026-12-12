@@ -12,6 +12,7 @@ import {
   type Ticket,
 } from "../shared/protocol.ts";
 import { Simulation } from "./simulation.ts";
+import type { Rules } from "./waves.ts";
 
 interface Participant {
   id: string;
@@ -28,12 +29,13 @@ class Session {
   phase: Phase = "lobby";
   difficulty: Difficulty = "normal";
   players = new Map<string, Participant>();
-  simulation = new Simulation();
+  simulation: Simulation;
   deadline = 0;
   seconds = 0;
   mode: Mode;
   capacity: number;
-  constructor(mode: Mode) {
+  constructor(mode: Mode, rules?: Rules) {
+    this.simulation = new Simulation(rules);
     this.mode = mode;
     this.capacity = Math.min(config.capacity[mode], config.capacity.participants);
   }
@@ -96,7 +98,9 @@ export class SessionManager {
   private sentTick = 0;
   // The transport flushes reliable changes after each operation, independently of frames.
   private changed = false;
-  constructor(clock: () => number = () => performance.now()) {
+  private rules?: Rules;
+  constructor(clock: () => number = () => performance.now(), rules?: Rules) {
+    this.rules = rules;
     this.clock = clock;
   }
   private bind(s: Session, p: Participant, socket: string): Ticket {
@@ -109,7 +113,7 @@ export class SessionManager {
     if (mode !== "singleplayer" && mode !== "cooperative") return "full";
     const name = displayName(raw);
     if (!name) return "invalidName";
-    this.current ??= new Session(mode);
+    this.current ??= new Session(mode, this.rules);
     const s = this.current;
     if (s.mode !== mode || s.phase !== "lobby" || s.players.size >= s.capacity || s.member(socket))
       return "full";
@@ -184,8 +188,12 @@ export class SessionManager {
         p.ready = a.value;
         s.checkStart(this.clock());
         break;
+      case "nextWave":
+        if (s.phase === "running" && a.sessionId === s.id && Object.keys(a).length === 4)
+          s.simulation.ready(p.id, a.round, a.wave);
+        return;
       case "pause":
-        if (s.phase !== "running") return;
+        if (s.phase !== "running" || s.simulation.over) return;
         s.reset("paused");
         break;
       case "resume":
@@ -238,7 +246,13 @@ export class SessionManager {
       }
     }
     if (s.phase !== "running") return;
+    if (s.simulation.over) return;
+    const before = s.simulation.waves.run.phase;
     s.simulation.update(now);
+    if (before !== s.simulation.waves.run.phase) {
+      this.sentTick = s.simulation.tick;
+      return s.simulation.frame(s.id);
+    }
     if (now >= this.nextSnapshot && this.sentTick !== s.simulation.tick) {
       this.sentTick = s.simulation.tick;
       const interval = 1000 / config.snapshotHz;

@@ -4,7 +4,7 @@
 
 A lightweight, visually appealing browser-based 3D third-person horde survival shooter for two friends on desktop. Survival play draws inspiration from Killing Floor and the shoulder camera from Fortnite. Aim for quick launch, enjoyable repeat runs and easy maintenance. Use original or properly licensed content.
 
-This document defines the **approved V1 destination**. Version 0.4.0-alpha.1 supports server-authoritative solo and two-player movement and pistol practice, a cooperative lobby, pause and reconnect in the Forest Cabin prototype. Development targets are temporary. Enemies and waves remain planned.
+This document defines the **approved V1 destination**. Version 0.4.0-alpha.2 implements a basic server-authoritative solo and two-player survival loop with Walkers, pistol combat, intermissions, run results, pause and reconnect. Supplies, free wave-boundary respawns and shared difficulty scaling are provisional.
 
 Eventually self-host on an existing Linux VPS with CloudPanel and NGINX. Keep infrastructure small. No paid services or assets, AI APIs, external databases, generative AI, LLM integrations, machine learning or external inference. Use ordinary programmed behaviors, state machines and navigation. Later asset and sound work will use GLB/glTF and the Web Audio API.
 

@@ -2,10 +2,10 @@ import { createServer, type RequestListener } from "node:http";
 import { Server } from "socket.io";
 import { config } from "../shared/config.ts";
 import { type ClientEvents, compatible, type ServerEvents } from "../shared/protocol.ts";
-
 import { SessionManager } from "./sessions.ts";
+import type { Rules } from "./waves.ts";
 
-export function createApp(serve: RequestListener, clock?: () => number) {
+export function createApp(serve: RequestListener, clock?: () => number, rules?: Rules) {
   const http = createServer((req, res) => {
     if (req.url === "/health") {
       res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
@@ -32,25 +32,36 @@ export function createApp(serve: RequestListener, clock?: () => number) {
     if (compatible(socket.handshake.auth)) next();
     else next(new Error("Incompatible protocol"));
   });
-  const sessions = new SessionManager(clock);
+  const sessions = new SessionManager(clock, rules);
   let timer: ReturnType<typeof setInterval> | undefined;
+  function stopPump() {
+    clearInterval(timer);
+    timer = undefined;
+  }
   function flush() {
     const change = sessions.takeChange();
     if (!change) return;
-    if (change.view.phase === "ended") {
-      clearInterval(timer);
-      timer = undefined;
+    if (
+      change.view.phase === "ended" ||
+      (change.view.snapshot.run.phase === "over" && change.view.phase !== "reconnecting")
+    ) {
+      stopPump();
     } else timer ??= setInterval(pump, 1000 / (2 * config.targetHz));
     for (const id of change.connections) io.sockets.sockets.get(id)?.emit("session", change.view);
   }
+  let lastPhase = "";
   function pump() {
     const snapshot = sessions.update();
     flush();
-    if (snapshot)
-      for (const id of sessions.connections) {
-        const socket = io.sockets.sockets.get(id);
-        socket?.volatile.emit("snapshot", snapshot);
-      }
+    if (!snapshot) return;
+    // Keep transitions and hit feedback reliable. Other complete frames can coalesce.
+    const reliable = lastPhase !== snapshot.run.phase || snapshot.shots?.some((s) => s.hit);
+    lastPhase = snapshot.run.phase;
+    if (snapshot.run.phase === "over") stopPump();
+    for (const id of sessions.connections) {
+      const socket = io.sockets.sockets.get(id);
+      if (socket) (reliable ? socket : socket.volatile).emit("snapshot", snapshot);
+    }
   }
   io.on("connection", (socket) => {
     const id = socket.id;

@@ -602,7 +602,7 @@ dialog :is(button, select):disabled {
 #hitmarker::after {
   transform: rotate(90deg);
 }
-.station,
+.enemy,
 .damage {
   position: absolute;
   transform: translate(-50%, -100%);
@@ -611,13 +611,13 @@ dialog :is(button, select):disabled {
   text-shadow: 0 2px 3px #000;
   letter-spacing: 1px;
 }
-.station {
+.enemy {
   background: #0b1722df;
   padding: 4px 9px;
   font-size: 14px;
   --fill: var(--gold);
 }
-.station meter {
+.enemy meter {
   display: block;
   height: 5px;
   margin-top: 3px;
@@ -630,4 +630,100 @@ dialog :is(button, select):disabled {
 #hitmarker.head,
 .damage.head {
   color: #ffbf48;
+}
+#progress,
+#team,
+#transition,
+#dead {
+  position: absolute;
+  background: #08151fea;
+  padding: 8px 14px;
+}
+#progress {
+  left: 3vw;
+  top: 4vh;
+  border-left: 3px solid var(--gold);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  font-size: 17px;
+}
+#wave {
+  font-size: 23px;
+  color: var(--gold);
+}
+#badge {
+  top: auto;
+  bottom: calc(5vh + 98px);
+  padding: 4px 10px;
+  font-size: 12px;
+}
+#badge img {
+  width: 18px;
+}
+#team {
+  left: 3vw;
+  top: calc(4vh + 86px);
+  color: #92ffe4;
+}
+#transition,
+#dead {
+  top: 28%;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  font-size: 22px;
+  border-top: 3px solid var(--gold);
+}
+#dead {
+  border-color: #ff8869;
+}
+#skip {
+  pointer-events: auto;
+  color: #152130;
+  background: var(--gold);
+  padding: 6px 12px;
+  margin: 6px auto 0;
+  font-size: 16px;
+  cursor: pointer;
+}
+#skip:disabled {
+  background: #98d5c6;
+}
+#summary .stat {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 0;
+}
+#summary b {
+  color: var(--gold);
+}
+#summary span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#results {
+  padding: clamp(14px, 4vh, 30px);
+}
+#results h2 {
+  margin-bottom: 8px;
+}
+@media (max-width: 800px) {
+  #progress {
+    gap: 10px;
+    font-size: 14px;
+  }
+  #controls {
+    font-size: 12px;
+    max-width: 31vw;
+    top: 20vh;
+  }
+  #weapon {
+    bottom: 5vh;
+  }
+  #transition {
+    top: 30%;
+  }
 }

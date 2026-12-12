@@ -1,20 +1,25 @@
 import { expect, test } from "vitest";
+import { Combat } from "../src/server/combat.ts";
 import { Simulation } from "../src/server/simulation.ts";
+import { createWalker } from "../src/server/walkers.ts";
 import { castShot, trace } from "../src/shared/aim.ts";
 import {
   advanceWeapon,
   equip,
   fire,
-  newTargets,
   reload,
   resolveDamage,
-  training,
   weapons,
 } from "../src/shared/combat.ts";
 import { config } from "../src/shared/config.ts";
 import { spawn } from "../src/shared/movement.ts";
 import type { Intent } from "../src/shared/protocol.ts";
 import { world } from "../src/shared/world.ts";
+import { encounter } from "./scenario.ts";
+
+function targets() {
+  return [createWalker(1, encounter.locations[0] ?? { x: 0, z: 0 })];
+}
 
 const press: Intent = {
   sessionId: "s",
@@ -26,7 +31,7 @@ const press: Intent = {
   pitch: -0.14,
 };
 function run(ids = ["a"]) {
-  const sim = new Simulation();
+  const sim = new Simulation(encounter, () => 0.5);
   sim.start(ids, 0);
   let now = 0,
     seq = 0;
@@ -57,7 +62,7 @@ test("one press survives movement coalescing, repeated requests cannot advance t
   expect(sim.snapshot("s").players.a?.combat.magazine).toBe(12);
   const frame = step();
   expect(frame.shots).toHaveLength(1);
-  expect(frame.targets.A?.health).toBe(80);
+  expect(frame.enemies[0]?.[5]).toBe(80);
   expect(frame.players.a?.combat).toMatchObject({ magazine: 11, cooldown: 6 });
   for (let i = 0; i < 5; i++) {
     send();
@@ -66,7 +71,7 @@ test("one press survives movement coalescing, repeated requests cannot advance t
   send();
   expect(step().shots).toHaveLength(1);
   expect(step(30).players.a?.combat.magazine).toBe(10);
-  expect(frame.targets.A?.health).toBe(80);
+  expect(frame.enemies[0]?.[5]).toBe(80);
 });
 
 test("reload transfers only missing rounds on tick 45 and cannot restart or fire early", () => {
@@ -113,10 +118,9 @@ test("dodge consumes the edge without a delayed shot", () => {
 
 test("ADS and hip converge from offset camera to body and head, with finite range", () => {
   for (const aim of [false, true]) {
-    const shot = (pitch: number, range = 65) =>
-      castShot(spawn(), 0, pitch, aim, newTargets(), range);
-    expect(shot(-0.14).hit).toEqual({ id: "A", zone: "body" });
-    expect(shot(-0.02).hit).toEqual({ id: "A", zone: "head" });
+    const shot = (pitch: number, range = 65) => castShot(spawn(), 0, pitch, aim, targets(), range);
+    expect(shot(-0.14).hit).toEqual({ id: 1, zone: "body" });
+    expect(shot(-0.02).hit).toEqual({ id: 1, zone: "head" });
     expect(shot(-0.14, 2).hit).toBeUndefined();
     expect(shot(-0.14).origin.x).not.toBe(shot(-0.14).point.x);
   }
@@ -128,44 +132,44 @@ test("ADS and hip converge from offset camera to body and head, with finite rang
 test("closest active zone wins, cabin, tree and rock boxes occlude targets", () => {
   const d = { x: 0, y: 0, z: -1 },
     o = { x: 0, y: 1, z: 10 };
-  const targets = newTargets();
-  const stations = [
-    { id: "A", x: 0, z: 0 },
-    { id: "B", x: 0, z: 4 },
-  ];
-  expect(trace(o, d, 20, targets, [], stations).hit?.id).toBe("B");
-  if (targets.B) targets.B.health = 0;
-  expect(trace(o, d, 20, targets, [], stations).hit?.id).toBe("A");
+  const near = createWalker(2, { x: 0, z: 4 });
+  const group = [createWalker(1, { x: 0, z: 0 }), near];
+  expect(trace(o, d, 20, group, []).hit?.id).toBe(2);
+  near.health = 0;
+  expect(trace(o, d, 20, group, []).hit?.id).toBe(1);
   for (const kind of ["wall", "tree", "rock"]) {
     const box = world.find((s) => s.kind === kind);
     if (!box) throw Error(kind);
     const start = { x: box.x, y: 0.6, z: box.z + 10 };
-    const result = trace(start, d, 30, targets, [box], [{ id: "A", x: box.x, z: box.z - 10 }]);
+    const result = trace(start, d, 30, [createWalker(1, { x: box.x, z: box.z - 10 })], [box]);
     expect(result.hit).toBeUndefined();
     expect(result.distance).toBeCloseTo(10 - box.depth / 2);
   }
 });
 
 test("doorway visible over right shoulder cannot bypass a wall at arm's reach", () => {
-  const shot = castShot({ x: -1.55, z: 4.48 }, 0, 0, false, newTargets(), 65);
+  const shot = castShot({ x: -1.55, z: 4.48 }, 0, 0, false, targets(), 65);
   expect(shot.point.z).toBeCloseTo(4.12);
   expect(shot.hit).toBeUndefined();
-  const clear = castShot({ x: 0, z: 4.48 }, 0, 0, true, newTargets(), 65);
+  const clear = castShot({ x: 0, z: 4.48 }, 0, 0, true, targets(), 65);
   expect(clear.point.z).toBeLessThan(-4);
 });
 
-test("head damage is exactly triple, destroyed stations reset on the session clock", () => {
+test("head damage is exactly triple, dead Walkers never reset or award a second kill", () => {
   const { send, step } = run();
   send({ pitch: -0.02 });
-  expect(step().shots?.[0]?.hit).toEqual({ id: "A", zone: "head", damage: 60 });
+  expect(step().shots?.[0]?.hit).toEqual({ id: 1, zone: "head", damage: 60 });
   step(5);
   send({ pitch: -0.02 });
-  expect(step().targets.A).toEqual({ health: 0, reset: training.resetTicks });
+  const final = step();
+  expect(final.enemies).toEqual([]);
+  expect(final.players.a?.score).toEqual({ kills: 1, damage: 100, headshots: 1 });
   step(5);
   send();
   expect(step().shots?.[0]?.hit).toBeUndefined();
-  expect(step(training.resetTicks - 7).targets.A?.health).toBe(0);
-  expect(step().targets.A?.health).toBe(100);
+  const later = step(90);
+  expect(later.enemies).toEqual([]);
+  expect(later.players.a?.score).toEqual(final.players.a?.score);
 });
 
 test("a teammate directly on the shot path takes no damage", () => {
@@ -214,7 +218,7 @@ test("malformed, stale, future, duplicate and foreign commands never create back
 });
 
 test("disposable events are capped per shooter, drained once and excluded from recovery", () => {
-  const sim = new Simulation();
+  const sim = new Simulation(encounter, () => 0.5);
   sim.start(["a", "b"], 0);
   for (let i = 1; i <= 40; i++) {
     const now = i * 34;
@@ -224,4 +228,42 @@ test("disposable events are capped per shooter, drained once and excluded from r
   expect(sim.snapshot("s")).not.toHaveProperty("shots");
   expect(sim.frame("s").shots).toHaveLength(2);
   expect(sim.frame("s").shots).toBeUndefined();
+});
+
+test("20 Hz snapshot sampling plus 200 ms RTT fits the observation window, queued inputs still expire", () => {
+  for (let ms = 1000; ms < 2000; ms++) {
+    const tick = (t: number) => Math.floor((t * config.targetHz) / 1000);
+    const observed = tick(Math.floor((ms - 100) / 50) * 50);
+    const combat = new Combat();
+    expect(combat.accept({ ...press, tick: observed }, "s", 1, tick(ms + 100), ms)).toBe(true);
+    expect(combat.step("a", spawn(), [], ms + 200)).toBeUndefined();
+  }
+  expect(new Combat().accept(press, "s", 1, 9, 0)).toBe(false);
+});
+
+test("an aimed Walker closer than muzzle depth still resolves from the chest in front", () => {
+  const e = createWalker(1, { x: 0.18, z: 9.92 });
+  const shot = castShot(spawn(), -0.6, -0.14, false, [e], 65);
+  expect(shot.origin).toEqual({ x: 0, y: 1.36, z: 11 });
+  expect(shot.point.y).toBeCloseTo(1.69);
+  expect(shot.hit).toEqual({ id: 1, zone: "head" });
+});
+test("simultaneous lethal hits give the kill only to the first shooter", () => {
+  const sim = new Simulation(encounter, () => 0.5);
+  sim.start(["a", "b"], 0);
+  const walker = sim.waves.active[0];
+  if (!walker) throw Error("Missing Walker");
+  walker.health = 20;
+  for (const [id, yaw] of [
+    ["a", 0.17],
+    ["b", -0.214],
+  ] as const)
+    expect(sim.combat(id, { ...press, yaw }, "s", 0)).toBe(true);
+  sim.update(34);
+  const result = sim.frame("s");
+  expect(result.shots).toHaveLength(2);
+  expect(result.shots?.[1]?.hit).toBeUndefined();
+  expect(result.run.killed).toBe(1);
+  expect(result.players.a?.score.kills).toBe(1);
+  expect(result.players.b?.score.kills).toBe(0);
 });

@@ -1,9 +1,10 @@
 import * as T from "three";
 import { advance, angleDelta, spawn } from "../../shared/movement.ts";
-import type { Command, Frame, Intent, SessionView } from "../../shared/protocol.ts";
+import type { Command, Frame, Intent, Member, Run, SessionView } from "../../shared/protocol.ts";
 import { landscape } from "../rendering/arena.ts";
+import { combatView } from "../rendering/combat.ts";
 import { participants } from "../rendering/participants.ts";
-import { range } from "../rendering/range.ts";
+import { showRun } from "../ui/run.ts";
 import type { Preferences } from "../ui/settings.ts";
 import { followCamera } from "./camera.ts";
 import { controls } from "./input.ts";
@@ -17,6 +18,7 @@ export function startGame(
     combat: (intent: Intent) => void;
     send: (command: Command) => void;
     pause: () => void;
+    ready: (sessionId: string, round: number, wave: number) => void;
     dragHint: (show: boolean) => void;
     stamina: (value: number) => void;
     lost: () => void;
@@ -31,18 +33,40 @@ export function startGame(
   const camera = new T.PerspectiveCamera(settings.fov, 1, 0.04, 100);
   const follow = followCamera(camera);
   const disposeWorld = landscape(scene);
-  const training = range(scene, container, settings);
+  const combat = combatView(scene, container, settings);
   const actors = participants(scene, container);
   let player: ReturnType<typeof actors.sync>;
   const prediction = new Prediction();
   let confirmed = spawn();
+  let alive = true,
+    run: Run | undefined,
+    members: Member[] = [];
+  let latest: Frame | undefined;
+  function apply(frame: Frame, reset = false) {
+    const sample = frame.players[local];
+    if (!sample) return;
+    latest = frame;
+    run = frame.run;
+    if (sample.alive !== alive) {
+      resetInput();
+      prediction.reset(sample);
+    }
+    alive = sample.alive;
+    combat.apply(frame, local, reset);
+    if (run.phase === "over") suspend();
+    showRun(frame, local, members, settings);
+  }
+  function ready() {
+    if (!paused && alive && run?.phase === "intermission" && !run.ready.includes(local))
+      ui.ready(sessionId, round, run.wave);
+  }
   let local = "",
     sessionId = "",
     round = 0,
     serverTick = 0,
     combatSeq = 0;
   function press(type: Intent["type"]) {
-    if (!paused && !disposed)
+    if (alive && !paused && !disposed)
       ui.combat({
         type,
         sessionId,
@@ -71,7 +95,14 @@ export function startGame(
   Object.defineProperty(canvas, "snapshot", {
     get: () => ({
       tick: prediction.state.tick,
-      confirmed: { x: confirmed.x, z: confirmed.z },
+      confirmed: {
+        x: confirmed.x,
+        z: confirmed.z,
+        run,
+        enemies: latest?.enemies,
+        combat: latest?.players[local]?.combat,
+      },
+      renderedEnemies: combat.rendered(),
       x: prediction.state.x,
       z: prediction.state.z,
       mode: prediction.state.mode,
@@ -83,6 +114,7 @@ export function startGame(
     }),
   });
   function tick() {
+    if (!alive) return;
     ui.send(prediction.predict(input, round));
     input.dodge = false;
   }
@@ -95,7 +127,7 @@ export function startGame(
     root.rotation.y = -visual.yaw;
     player.pose(state, dt, keys.pitch, remainder);
     const distance = follow(root.position, input.yaw, keys.pitch, state.aiming, settings.fov, dt);
-    root.visible = distance > 0.63;
+    root.visible = alive && distance > 0.63;
     light.position.copy(root.position);
     light.position.y = 1.48;
     camera.getWorldDirection(light.target.position).multiplyScalar(8).add(camera.position);
@@ -105,7 +137,7 @@ export function startGame(
       ui.stamina(value);
     }
     actors.draw(camera, dt, performance.now());
-    training.draw(camera, dt);
+    combat.draw(camera, dt);
     renderer.render(scene, camera);
   }
   function frameLoop(time: number) {
@@ -129,7 +161,7 @@ export function startGame(
   function release() {
     renderer.setAnimationLoop(null);
     resetInput();
-    training.clear();
+    combat.clear();
     locked = false;
     awaitingLock = false;
     if (document.pointerLockElement === canvas) document.exitPointerLock();
@@ -166,13 +198,14 @@ export function startGame(
     serverTick = frame.tick;
     if (round !== frame.round) combatSeq = 0;
     round = frame.round;
-    training.apply(frame, local);
+    members = view.members;
+    apply(frame, true);
     player = actors.sync(view.members, id, frame);
     const sample = frame.players[id] ?? { state: spawn(), ack: 0 };
     confirmed = sample.state;
     prediction.reset(sample);
     remainder = 0;
-    if (view.phase === "running") {
+    if (view.phase === "running" && frame.run.phase !== "over") {
       paused = false;
       last = performance.now();
       ui.dragHint(!locked && !awaitingLock);
@@ -191,9 +224,9 @@ export function startGame(
     )
       return;
     serverTick = frame.tick;
-    training.apply(frame, local);
+    apply(frame);
     confirmed = sample.state;
-    prediction.reconcile(sample);
+    if (alive) prediction.reconcile(sample);
     actors.push(frame, performance.now());
   }
   function dispose() {
@@ -202,7 +235,7 @@ export function startGame(
     events.abort();
     release();
     disposeWorld();
-    training.dispose();
+    combat.dispose();
     actors.dispose();
     renderer.dispose();
     canvas.remove();
@@ -240,6 +273,8 @@ export function startGame(
       if (event.code === "Escape") return pause();
       if (event.code === "Space" || event.code === "Tab") event.preventDefault();
       if (event.repeat) return;
+      if (!alive) return;
+      if (event.code === "KeyE") ready();
       if (event.code === "KeyR") press("reload");
       if (event.code === "KeyF") light.intensity = light.intensity ? 0 : 80;
       keys.key(event.code, true);
@@ -262,6 +297,7 @@ export function startGame(
   canvas.addEventListener(
     "mousedown",
     (event) => {
+      if (!alive) return;
       if (event.button === 0) {
         pendingClick = !paused && !locked;
         if (locked) press("fire");
@@ -291,7 +327,7 @@ export function startGame(
   try {
     container.append(canvas);
     resize();
-    return { lock, sync, snapshot, suspend, dispose };
+    return { lock, sync, snapshot, suspend, dispose, ready };
   } catch (error) {
     dispose();
     throw error;

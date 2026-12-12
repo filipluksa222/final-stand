@@ -29,16 +29,6 @@ export const weapons = {
 } satisfies Record<string, WeaponDefinition>;
 
 export const vitals = { health: 100, armor: 50 };
-export const training = {
-  health: 100,
-  resetTicks: 3 * config.targetHz,
-  stations: [
-    { id: "A", x: 0.64, z: 6.9 },
-    { id: "B", x: -3.36, z: 6.2 },
-    { id: "C", x: 3.42, z: 7.6 },
-  ],
-};
-
 export interface CombatState {
   weapon: keyof typeof weapons;
   health: number;
@@ -47,18 +37,6 @@ export interface CombatState {
   reserve: number;
   cooldown: number;
   reload: number;
-}
-
-export interface TargetState {
-  health: number;
-  reset: number;
-}
-export type Targets = Record<string, TargetState>;
-
-export function newTargets(): Targets {
-  return Object.fromEntries(
-    training.stations.map(({ id }) => [id, { health: training.health, reset: 0 }]),
-  );
 }
 
 export function equip(): CombatState {

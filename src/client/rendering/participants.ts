@@ -54,7 +54,11 @@ export function participants(scene: Scene, container: HTMLElement) {
         combat,
         frame.shots?.find((s) => s.shooter === id),
       );
-      if (actor?.marker) actor.buffer.push(state, now);
+      if (actor?.marker) {
+        if (!actor.model.root.visible && combat.health) actor.buffer = new RemoteBuffer();
+        actor.model.root.visible = combat.health > 0;
+        actor.buffer.push(state, now);
+      }
     }
   }
   function draw(camera: PerspectiveCamera, dt: number, now: number) {
@@ -62,7 +66,7 @@ export function participants(scene: Scene, container: HTMLElement) {
     for (const { model, marker, buffer } of actors.values()) {
       if (!marker) continue;
       const p = buffer.sample(now);
-      if (!p) {
+      if (!p || !model.root.visible) {
         marker.hidden = true;
         continue;
       }

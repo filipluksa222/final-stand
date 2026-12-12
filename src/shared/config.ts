@@ -1,6 +1,6 @@
 export const config = {
-  version: "0.4.0-alpha.1",
-  protocol: 3,
+  version: "0.4.0-alpha.2",
+  protocol: 4,
   capacity: { singleplayer: 1, cooperative: 2, participants: 2 },
   languages: ["en", "hr"],
   targetHz: 30,

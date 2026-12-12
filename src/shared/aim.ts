@@ -1,5 +1,4 @@
-import type { Targets } from "./combat.ts";
-import { training } from "./combat.ts";
+import { type Enemy, enemies } from "./enemies.ts";
 import { cabin, type Position, type Solid, world } from "./world.ts";
 
 const pivot = 1.55;
@@ -67,10 +66,6 @@ export function boom(origin: Position, yaw: number, pitch: number, zoom: number)
   return { x, y, z, distance, safe, pivot };
 }
 
-export const zones = {
-  body: { width: 0.64, depth: 0.36, bottom: 0.12, top: 1.48 },
-  head: { width: 0.38, depth: 0.36, bottom: 1.48, top: 1.88 },
-};
 type Box = Omit<Solid, "kind">;
 
 function intersection(o: Point, d: Point, box: Box) {
@@ -97,29 +92,28 @@ export function along(o: Point, d: Point, t: number) {
 }
 
 export interface Hit {
-  id: string;
-  zone: keyof typeof zones;
+  id: number;
+  zone: keyof typeof enemies.walker.zones;
 }
 
-// Only active training stations participate. Player bodies never enter this query.
+// Player bodies never enter this query.
 export function trace(
   o: Point,
   d: Point,
   limit: number,
-  targets: Targets,
+  targets: readonly Enemy[],
   solids: readonly Solid[] = world,
-  stations = training.stations,
 ) {
   let distance = d.y < 0 ? Math.min(limit, -o.y / d.y) : limit;
   let hit: Hit | undefined;
   for (const box of solids) distance = Math.min(distance, intersection(o, d, box));
-  for (const station of stations) {
-    if (!targets[station.id]?.health) continue;
+  for (const enemy of targets) {
+    if (enemy.health <= 0) continue;
     for (const zone of ["head", "body"] as const) {
-      const t = intersection(o, d, { ...station, ...zones[zone] });
+      const t = intersection(o, d, { x: enemy.x, z: enemy.z, ...enemies[enemy.type].zones[zone] });
       if (t < distance) {
         distance = t;
-        hit = { id: station.id, zone };
+        hit = { id: enemy.id, zone };
       }
     }
   }
@@ -131,7 +125,7 @@ export function castShot(
   yaw: number,
   pitch: number,
   aim: boolean,
-  targets: Targets,
+  targets: readonly Enemy[],
   range: number,
   spreadYaw = 0,
   spreadPitch = 0,
@@ -141,7 +135,8 @@ export function castShot(
   const a = yaw + spreadYaw,
     v = pitch + spreadPitch;
   const direction = { x: Math.sin(a) * Math.cos(v), y: Math.sin(v), z: -Math.cos(a) * Math.cos(v) };
-  const intended = trace(camera, direction, range + b.distance, targets).point;
+  const sight = trace(camera, direction, range + b.distance, targets);
+  const intended = sight.point;
   const chest = { x: p.x, y: 1.36, z: p.z };
   const offset = {
     x: 0.28 * Math.cos(yaw) + 0.68 * Math.sin(yaw),
@@ -151,13 +146,19 @@ export function castShot(
   // Check the whole reach, including thin walls between the torso and model.
   const reach = trace(chest, offset, 1, targets);
   if (reach.distance < 1) return { origin: chest, ...reach };
-  const origin = reach.point;
+  // At contact range a shoulder sightline may meet a Walker before muzzle depth.
+  // Shorten the boom of the firing ray to the chest, still testing every obstruction.
+  const forward = (q: Point) =>
+    (intended.x - q.x) * direction.x +
+    (intended.y - q.y) * direction.y +
+    (intended.z - q.z) * direction.z;
+  const origin = sight.hit && forward(reach.point) <= 0 ? chest : reach.point;
   const dx = intended.x - origin.x,
     dy = intended.y - origin.y,
     dz = intended.z - origin.z;
   const length = Math.hypot(dx, dy, dz);
   // A retracted camera can see a surface behind the muzzle. Never reverse the ray.
-  if (!length || dx * direction.x + dy * direction.y + dz * direction.z <= 0)
+  if (!length || forward(origin) <= 0)
     return { origin, point: origin, hit: undefined, distance: 0 };
   const ray = { x: dx / length, y: dy / length, z: dz / length };
   return { origin, ...trace(origin, ray, Math.min(range, length + 0.001), targets) };
