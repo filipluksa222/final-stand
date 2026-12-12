@@ -17,14 +17,21 @@
         <div id="count" hidden></div>
         <div id="drag" hidden></div>
         <div id="crosshair"></div>
+        <div id="hitmarker" hidden></div>
+        <div id="weapon">
+          <span id="pistol"></span>
+          <strong id="magazine"></strong> / <span id="reserve"></span>
+          <div id="reloading" hidden></div>
+          <div id="empty" hidden></div>
+        </div>
         <div id="bars">
           <div>
-            <span id="hp"></span
-            ><meter min="0" max="100" value="100" aria-labelledby="hp"></meter>100 / 100
+            <span id="hp"></span><meter id="hpMeter" min="0" aria-labelledby="hp"></meter
+            ><span id="hpValue"></span>
           </div>
           <div>
-            <span id="armor"></span
-            ><meter min="0" max="50" value="50" aria-labelledby="armor"></meter>50 / 50
+            <span id="armor"></span><meter id="armorMeter" min="0" aria-labelledby="armor"></meter
+            ><span id="armorValue"></span>
           </div>
           <div>
             <span id="stamina"></span

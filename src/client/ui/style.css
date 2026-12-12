@@ -107,6 +107,9 @@ h1 {
   width: max-content;
   text-shadow: 0 5px 25px #0005;
 }
+:where(#controls) span {
+  white-space: nowrap;
+}
 h1 span {
   display: block;
   color: var(--gold);
@@ -274,6 +277,10 @@ dialog #resume:hover {
   top: 4vh;
 }
 #controls {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  column-gap: 14px;
   bottom: 5vh;
   border: none;
 }
@@ -548,4 +555,79 @@ dialog :is(button, select):disabled {
   .actions {
     margin-top: 6px;
   }
+}
+#weapon {
+  position: absolute;
+  bottom: calc(5vh + 98px);
+  right: 3vw;
+  background: #0b1722ed;
+  border-right: 3px solid var(--gold);
+  padding: 4px 14px 7px;
+  font-size: 20px;
+  text-align: right;
+}
+#pistol {
+  color: var(--gold);
+  font-size: 16px;
+  margin-right: 12px;
+}
+#magazine {
+  font-size: 32px;
+}
+#reloading,
+#empty {
+  font-size: 16px;
+  color: var(--gold);
+}
+#empty {
+  color: #ff8869;
+}
+#hitmarker {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 36px;
+  height: 36px;
+  transform: translate(-50%, -50%) rotate(45deg);
+  filter: drop-shadow(0 1px 2px #111);
+  color: #fff;
+}
+#hitmarker::before,
+#hitmarker::after {
+  content: "";
+  position: absolute;
+  inset: 16px 0;
+  background: linear-gradient(to right, currentColor 24%, transparent 24% 76%, currentColor 76%);
+}
+#hitmarker::after {
+  transform: rotate(90deg);
+}
+.station,
+.damage {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  white-space: nowrap;
+  pointer-events: none;
+  text-shadow: 0 2px 3px #000;
+  letter-spacing: 1px;
+}
+.station {
+  background: #0b1722df;
+  padding: 4px 9px;
+  font-size: 14px;
+  --fill: var(--gold);
+}
+.station meter {
+  display: block;
+  height: 5px;
+  margin-top: 3px;
+}
+.damage {
+  font-weight: 900;
+  font-size: 25px;
+  color: white;
+}
+#hitmarker.head,
+.damage.head {
+  color: #ffbf48;
 }

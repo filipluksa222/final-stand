@@ -1,5 +1,8 @@
 import * as T from "three";
+import { type CombatState, weapons } from "../../shared/combat.ts";
+import { config } from "../../shared/config.ts";
 import { movement, type PlayerState } from "../../shared/movement.ts";
+import type { Shot } from "../../shared/protocol.ts";
 
 export function character(scene: T.Scene, accent = 0) {
   const root = new T.Group();
@@ -58,6 +61,7 @@ export function character(scene: T.Scene, accent = 0) {
   part(chest, 0x384437, 0, 0.27, 0.36, 0.31, 0.18, 0.08);
   part(chest, 0x788460, 0, 0.51, 0.35, 0.38, 0.14, 0.075);
   part(chest, trim, 0, 0.28, 0.403, 0.1, 0.04, 0.01);
+  const pistol = new T.Group();
   const limbs = [-1, 1].map((side) => {
     part(head, boot, side * 0.067, 0.14, -0.165, 0.04, 0.025, 0.015);
     part(chest, leather, side * 0.16, 0.4, 0, 0.055, 0.46, 0.354);
@@ -68,6 +72,16 @@ export function character(scene: T.Scene, accent = 0) {
     const elbow = joint(arm, 0, -0.255, 0);
     part(elbow, accent % 2 ? 0x13586d : 0x8c3622, 0, -0.118, 0, 0.15, 0.27, 0.175);
     part(elbow, boot, 0, -0.296, 0, 0.14, 0.13, 0.16);
+    if (side === 1) {
+      elbow.add(pistol);
+      pistol.position.set(0, -0.305, -0.045);
+      part(pistol, 0x263238, 0, 0, 0, 0.094, 0.21, 0.103).rotation.x = -0.18;
+      part(pistol, 0x182028, 0, 0.095, -0.09, 0.1, 0.09, 0.34);
+      part(pistol, 0x718189, 0, 0.143, -0.09, 0.11, 0.058, 0.36);
+      part(pistol, trim, 0, 0.183, -0.22, 0.024, 0.028, 0.032);
+      part(pistol, boot, 0, 0.006, -0.102, 0.027, 0.022, 0.12);
+      part(pistol, boot, 0, 0.035, -0.155, 0.027, 0.075, 0.022);
+    }
     const thigh = joint(hips, side * 0.119, 0, 0);
     part(thigh, pants, 0, -0.195, 0, 0.184, 0.415, 0.24);
     part(thigh, 0x25353b, side * 0.088, -0.2, 0, 0.08, 0.16, 0.18);
@@ -91,8 +105,26 @@ export function character(scene: T.Scene, accent = 0) {
   root.add(shadow);
   let phase = 0,
     time = 0;
+  let kick = 0,
+    shotYaw = 0,
+    shotPitch = 0;
+  let reloadLeft = 0;
+  function updateWeapon(state: CombatState, shot?: Shot) {
+    reloadLeft = state.reload;
+    if (shot) {
+      kick = weapons[state.weapon].recoil;
+      const delta = new T.Vector3().subVectors(shot.point, shot.origin);
+      shotYaw = Math.atan2(delta.x, -delta.z);
+      shotPitch = Math.atan2(delta.y, Math.hypot(delta.x, delta.z));
+    }
+  }
   function pose(p: PlayerState, dt: number, pitch: number, alpha: number) {
+    const dip = Math.sin((Math.PI * reloadLeft) / (config.targetHz * weapons.pistol.reloadSeconds));
     const dodge = p.mode === "dodge";
+    if (kick && !dodge) {
+      root.rotation.y = -shotYaw;
+      pitch = shotPitch;
+    }
     const sprint = p.mode === "sprint";
     const moving = sprint || p.mode === "walk";
     time += dt;
@@ -120,7 +152,15 @@ export function character(scene: T.Scene, accent = 0) {
       arm.rotation.x = p.aiming ? 1.14 + pitch : -swing * (sprint ? 0.86 : 0.44) + tuck * 1.1;
       arm.rotation.y = p.aiming ? side * 0.32 : 0;
       elbow.rotation.x = p.aiming ? 0.72 : (sprint ? 1.22 : 0.32) + tuck;
+      if (side === 1 && !dodge) {
+        arm.rotation.x = 1.12 + pitch + kick - 0.58 * dip;
+        arm.rotation.y = p.aiming ? 0.08 : 0;
+        elbow.rotation.x = 0.52 + kick + 0.32 * dip;
+        pistol.rotation.x = -0.07 + kick;
+        pistol.rotation.z = 0.85 * dip;
+      }
     }
+    kick = Math.max(0, kick - dt);
   }
   function dispose() {
     root.removeFromParent();
@@ -130,5 +170,5 @@ export function character(scene: T.Scene, accent = 0) {
     shadow.material.dispose();
     for (const material of materials.values()) material.dispose();
   }
-  return { root, pose, dispose };
+  return { root, pose, updateWeapon, dispose };
 }

@@ -1,3 +1,5 @@
+import type { Hit, Point } from "./aim.ts";
+import type { CombatState, Targets } from "./combat.ts";
 import { config } from "./config.ts";
 import type { PlayerInput, PlayerState } from "./movement.ts";
 
@@ -20,11 +22,34 @@ export interface Command extends PlayerInput {
   round: number;
 }
 
+export interface Intent {
+  sessionId: string;
+  round: number;
+  seq: number;
+  tick: number;
+  type: "fire" | "reload";
+  yaw: number;
+  pitch: number;
+}
+
+export interface Shot {
+  shooter: string;
+  origin: Point;
+  point: Point;
+  hit?: Hit & { damage: number };
+}
+
+// Only transient frames can carry shots. Session and recovery views never do.
+export interface Frame extends Snapshot {
+  shots?: Shot[];
+}
+
 export interface Snapshot {
   sessionId: string;
   round: number;
   tick: number;
-  players: Record<string, { ack: number; state: PlayerState }>;
+  players: Record<string, { ack: number; state: PlayerState; combat: CombatState }>;
+  targets: Targets;
 }
 export interface Member {
   id: string;
@@ -57,6 +82,7 @@ export interface ClientEvents {
   join: (mode: Mode, name: string) => void;
   restore: (ticket: Ticket) => void;
   action: (action: Action) => void;
+  combat: (intent: Intent) => void;
   input: (command: Command) => void;
   latency: (reply: () => void) => void;
 }
@@ -65,7 +91,7 @@ export interface ServerEvents {
   welcome: (hello: { protocol: number }) => void;
   admitted: (ticket: Ticket) => void;
   session: (view: SessionView) => void;
-  snapshot: (frame: Snapshot) => void;
+  snapshot: (frame: Frame) => void;
   rejected: (reason: Failure) => void;
 }
 

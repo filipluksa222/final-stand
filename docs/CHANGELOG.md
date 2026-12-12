@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0-alpha.1 — Combat Foundation (unreleased)
+
+- Added the server-owned starter pistol, hitscan, finite ammunition, manual and automatic reload and independent armor damage rules for both modes.
+- Added three temporary training targets, shared hit results, procedural pistol animations, effects and a bilingual combat HUD.
+- Bumped the protocol to 3. Combat state survives pauses and reconnects. One-shot events stay out of recovery frames.
+- Extended simulation, real socket and Chromium coverage without new dependencies. Tasks 004B and 004C cover horde gameplay and milestone completion.
+
 ## 0.3.0 — Multiplayer Foundation (unreleased)
 
 - Enabled bilingual two-player lobbies, remembered names, host difficulty, readiness, scene loading and a synchronized countdown.

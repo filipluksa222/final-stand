@@ -1,8 +1,9 @@
 import * as T from "three";
-import { advance, spawn } from "../../shared/movement.ts";
-import type { Command, SessionView, Snapshot } from "../../shared/protocol.ts";
+import { advance, angleDelta, spawn } from "../../shared/movement.ts";
+import type { Command, Frame, Intent, SessionView } from "../../shared/protocol.ts";
 import { landscape } from "../rendering/arena.ts";
 import { participants } from "../rendering/participants.ts";
+import { range } from "../rendering/range.ts";
 import type { Preferences } from "../ui/settings.ts";
 import { followCamera } from "./camera.ts";
 import { controls } from "./input.ts";
@@ -13,6 +14,7 @@ export function startGame(
   settings: Preferences,
   solo: boolean,
   ui: {
+    combat: (intent: Intent) => void;
     send: (command: Command) => void;
     pause: () => void;
     dragHint: (show: boolean) => void;
@@ -29,13 +31,27 @@ export function startGame(
   const camera = new T.PerspectiveCamera(settings.fov, 1, 0.04, 100);
   const follow = followCamera(camera);
   const disposeWorld = landscape(scene);
+  const training = range(scene, container, settings);
   const actors = participants(scene, container);
   let player: ReturnType<typeof actors.sync>;
   const prediction = new Prediction();
   let local = "",
     sessionId = "",
     round = 0,
-    serverTick = 0;
+    serverTick = 0,
+    combatSeq = 0;
+  function press(type: Intent["type"]) {
+    if (!paused && !disposed)
+      ui.combat({
+        type,
+        sessionId,
+        round,
+        seq: ++combatSeq,
+        tick: serverTick,
+        yaw: angleDelta(0, input.yaw),
+        pitch: keys.pitch,
+      });
+  }
   const light = new T.SpotLight(0xffedc4, 0, 20, 0.34, 0.6, 1.3);
   scene.add(light, light.target);
   const keys = controls();
@@ -87,6 +103,7 @@ export function startGame(
       ui.stamina(value);
     }
     actors.draw(camera, dt, performance.now());
+    training.draw(camera, dt);
     renderer.render(scene, camera);
   }
   function frameLoop(time: number) {
@@ -102,9 +119,15 @@ export function startGame(
     renderer.setSize(innerWidth, innerHeight);
     draw(0);
   }
+  let pendingClick = false;
+  function resetInput() {
+    pendingClick = false;
+    keys.reset();
+  }
   function release() {
     renderer.setAnimationLoop(null);
-    keys.reset();
+    resetInput();
+    training.clear();
     locked = false;
     awaitingLock = false;
     if (document.pointerLockElement === canvas) document.exitPointerLock();
@@ -139,7 +162,9 @@ export function startGame(
     local = id;
     sessionId = frame.sessionId;
     serverTick = frame.tick;
+    if (round !== frame.round) combatSeq = 0;
     round = frame.round;
+    training.apply(frame, local);
     player = actors.sync(view.members, id, frame);
     prediction.reset(frame.players[id] ?? { state: spawn(), ack: 0 });
     remainder = 0;
@@ -151,7 +176,7 @@ export function startGame(
     } else if (round) suspend();
     draw(0);
   }
-  function snapshot(frame: Snapshot) {
+  function snapshot(frame: Frame) {
     const sample = frame.players[local];
     if (
       paused ||
@@ -162,6 +187,7 @@ export function startGame(
     )
       return;
     serverTick = frame.tick;
+    training.apply(frame, local);
     prediction.reconcile(sample);
     actors.push(frame, performance.now());
   }
@@ -171,6 +197,7 @@ export function startGame(
     events.abort();
     release();
     disposeWorld();
+    training.dispose();
     actors.dispose();
     renderer.dispose();
     canvas.remove();
@@ -190,13 +217,13 @@ export function startGame(
     },
     options,
   );
-  window.addEventListener("blur", solo ? pause : keys.reset, options);
+  window.addEventListener("blur", solo ? pause : resetInput, options);
   document.addEventListener(
     "visibilitychange",
     () => {
       if (document.hidden) {
         if (solo) pause();
-        else keys.reset();
+        else resetInput();
       }
     },
     options,
@@ -208,6 +235,7 @@ export function startGame(
       if (event.code === "Escape") return pause();
       if (event.code === "Space" || event.code === "Tab") event.preventDefault();
       if (event.repeat) return;
+      if (event.code === "KeyR") press("reload");
       if (event.code === "KeyF") light.intensity = light.intensity ? 0 : 80;
       keys.key(event.code, true);
     },
@@ -215,18 +243,24 @@ export function startGame(
   );
   window.addEventListener("keyup", (event) => keys.key(event.code, false), options);
   canvas.addEventListener("contextmenu", (event) => event.preventDefault(), options);
-  let dragged = false;
   canvas.addEventListener(
     "click",
     () => {
-      if (!paused && !dragged) lock();
+      if (pendingClick && !paused && !locked) {
+        pendingClick = false;
+        press("fire");
+        lock();
+      }
     },
     options,
   );
   canvas.addEventListener(
     "mousedown",
     (event) => {
-      if (event.button === 0) dragged = false;
+      if (event.button === 0) {
+        pendingClick = !paused && !locked;
+        if (locked) press("fire");
+      }
       if (!paused && event.button === 2) input.aim = true;
     },
     options,
@@ -241,7 +275,7 @@ export function startGame(
   window.addEventListener(
     "mousemove",
     (event) => {
-      if (event.buttons & 1) dragged = true;
+      if (event.buttons & 1) pendingClick = false;
       if (!paused && (locked || event.buttons & 1))
         keys.look(event.movementX, event.movementY, settings.sensitivity);
     },

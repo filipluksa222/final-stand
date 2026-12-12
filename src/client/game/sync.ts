@@ -10,7 +10,7 @@ import {
 import type { Command, Snapshot } from "../../shared/protocol.ts";
 import { move, world } from "../../shared/world.ts";
 
-type Sample = Snapshot["players"][string];
+type Sample = Pick<Snapshot["players"][string], "state" | "ack">;
 
 export class Prediction {
   state = spawn();
