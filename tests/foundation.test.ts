@@ -4,6 +4,7 @@ import { io } from "socket.io-client";
 import { expect, test } from "vitest";
 import { translate } from "../src/client/ui/language.ts";
 import { createApp } from "../src/server/server.ts";
+import { JsonStorage } from "../src/server/storage.ts";
 import { config } from "../src/shared/config.ts";
 import { economy } from "../src/shared/economy.ts";
 import {
@@ -12,13 +13,14 @@ import {
   type SessionView,
   type Snapshot,
 } from "../src/shared/protocol.ts";
+import { cookie, temporary } from "./profiles.ts";
 import { encounter, rescueEncounter } from "./scenario.ts";
 
 test("public defaults match the release", () => {
   expect(config.version).toBe(JSON.parse(readFileSync("package.json", "utf8")).version);
   expect(config.targetHz).toBe(30);
   expect(config.languages).toEqual(["en", "hr"]);
-  expect(config.protocol).toBe(7);
+  expect(config.protocol).toBe(8);
 });
 test("V1 limits active and participating users", () => {
   expect(config.capacity).toEqual({ singleplayer: 1, cooperative: 2, participants: 2 });
@@ -31,6 +33,7 @@ test("only the current numeric protocol is compatible", () => {
     1,
     {},
     { protocol: "4" },
+    { protocol: 7 },
     { protocol: 6 },
     { protocol: 5 },
     { protocol: 4 },
@@ -46,12 +49,28 @@ test("unsupported languages fall back to English", () => {
 });
 
 async function setup(clock?: () => number, rules?: typeof encounter) {
-  const app = createApp((_, res) => res.writeHead(404).end(), clock, rules);
+  const temp = temporary();
+  const app = createApp(
+    (_, res) => res.writeHead(404).end(),
+    new JsonStorage(temp.directory),
+    clock,
+    rules,
+  );
   app.http.listen(0, "127.0.0.1");
   await once(app.http, "listening");
   const address = app.http.address();
   if (!address || typeof address === "string") throw new Error("Missing port");
-  return { ...app, url: `http://127.0.0.1:${address.port}` };
+  return {
+    ...app,
+    close: async () => {
+      try {
+        await app.close();
+      } finally {
+        temp.dispose();
+      }
+    },
+    url: `http://127.0.0.1:${address.port}`,
+  };
 }
 
 test("HTTP health reports the running release", async ({ onTestFinished }) => {
@@ -69,7 +88,11 @@ test("compatible socket receives welcome and disconnects on shutdown", async ({
   onTestFinished,
 }) => {
   const app = await setup();
-  const socket = io(app.url, { auth: { protocol: config.protocol }, reconnection: false });
+  const socket = io(app.url, {
+    extraHeaders: { Cookie: await cookie(app.url) },
+    auth: { protocol: config.protocol },
+    reconnection: false,
+  });
   onTestFinished(async () => {
     socket.close();
     if (app.http.listening) await app.close();
@@ -112,7 +135,7 @@ test("real sockets enforce admission and return a frozen solo state only to the 
   onTestFinished,
 }) => {
   const app = await setup();
-  const { client, receive } = clients(app.url);
+  const { client, receive } = await clients(app.url);
   const owner = client(),
     other = client(),
     replacement = client();
@@ -167,18 +190,33 @@ test("real sockets enforce admission and return a frozen solo state only to the 
   replacement.emit("restore", ticket);
   expect((await rebound)[0].playerId).toBe(ticket.playerId);
   expect((await resync)[0]).toMatchObject({ phase: "paused", snapshot: frozen.snapshot });
+  const again = client();
+  const welcome = receive(again, "welcome");
+  again.connect();
+  await welcome;
+  const occupied = receive(again, "rejected");
+  again.emit("restore", ticket);
+  expect(await occupied).toEqual(["occupied"]);
+  again.close();
   const duplicate = receive(other, "rejected");
   other.emit("restore", ticket);
-  expect(await duplicate).toEqual(["occupied"]);
+  expect(await duplicate).toEqual(["expired"]);
   replacement.emit("action", { type: "leave" });
   const next = receive(replacement, "admitted");
   replacement.emit("join", "cooperative", "Ana");
   expect((await next)[0].sessionId).not.toBe(ticket.sessionId);
 });
 
-function clients(url: string) {
+async function clients(url: string) {
+  const [owner, other] = await Promise.all([cookie(url), cookie(url)]);
+  const cookies = [owner, other, owner];
   const client = () =>
-    io(url, { auth: { protocol: config.protocol }, reconnection: false, autoConnect: false });
+    io(url, {
+      extraHeaders: { Cookie: cookies.shift() ?? owner },
+      auth: { protocol: config.protocol },
+      reconnection: false,
+      autoConnect: false,
+    });
   function receive<K extends keyof ServerEvents>(socket: ReturnType<typeof client>, event: K) {
     return new Promise<Parameters<ServerEvents[K]>>((resolve) =>
       socket.once(String(event), (...args: Parameters<ServerEvents[K]>) => resolve(args)),
@@ -201,7 +239,7 @@ test("two sockets receive one authoritative shot from a flood and restore the sa
 }) => {
   let now = 0;
   const app = await setup(() => now, encounter);
-  const { client, receive, phase } = clients(app.url);
+  const { client, receive, phase } = await clients(app.url);
   const owner = client(),
     guest = client(),
     replacement = client();
@@ -366,7 +404,9 @@ test("two sockets receive one authoritative shot from a flood and restore the sa
   replacement.emit("action", { type: "leave" });
   await ended;
   const fresh = phase(guest, "running");
+  const admission = receive(guest, "admitted");
   guest.emit("join", "singleplayer", "Ivan");
+  await admission;
   guest.emit("action", { type: "loaded" });
   const next = await fresh;
   expect(next.sessionId).not.toBe(a.sessionId);
@@ -396,7 +436,7 @@ test("two sockets agree on Brute damage and one revive across pause and seat rec
 }) => {
   let now = 0;
   const app = await setup(() => now, rescueEncounter);
-  const { client, receive, phase } = clients(app.url);
+  const { client, receive, phase } = await clients(app.url);
   const a = client(),
     b = client(),
     replacement = client();
@@ -498,7 +538,7 @@ test("real sockets transfer once, buy in the cabin and restore authoritative inv
   });
   let now = 0;
   const app = await setup(() => now, encounter);
-  const { client, receive, phase } = clients(app.url);
+  const { client, receive, phase } = await clients(app.url);
   const owner = client(),
     guest = client(),
     replacement = client();

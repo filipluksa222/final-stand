@@ -2,7 +2,7 @@
 
 Browser-based 3D third-person horde survival shooter with singleplayer and online co-op.
 
-**v0.5.0 · Weapons & Economy** adds ten upgrades, three grenade types, enemy drops and a solo self-revive to the live cabin store and combat loop. Play solo or survive with a teammate in a 60 × 60 m clearing. The server hosts one run at a time. Both cabin entrances work for players and enemies.
+**v0.6.0 · Singleplayer & Persistence** adds automatic solo checkpoints, personal statistics and read-only solo observation. Play solo or survive with a teammate in a 60 × 60 m clearing. The server hosts one run at a time. Both cabin entrances work for players and enemies.
 
 ![Walkers closing in during a solo wave in Chromium](docs/horde.png)
 
@@ -26,7 +26,7 @@ Browser-based 3D third-person horde survival shooter with singleplayer and onlin
 
 ## Survive the forest
 
-Choose a solo difficulty above Singleplayer or have the co-op host choose in the lobby. Easy, Normal, Hard and Nightmare change counts, health and damage. Solo applies its own count reduction.
+Choose a difficulty inside Singleplayer for a new run or have the co-op host choose in the lobby. Easy, Normal, Hard and Nightmare change counts, health and damage. Solo applies its own count reduction.
 
 Watch the perimeter. Walkers track the closest reachable survivor, wind up and strike for 10 base damage. Break contact or use cover before a strike lands. The pistol deals 20 body damage. All firearms triple headshot damage. The gold marker distinguishes headshots. Friendly fire is disabled.
 
@@ -42,7 +42,7 @@ Start with 500. Earn currency from kills, assists and waves. Look for the stripe
 
 Buy up to five levels in each [upgrade category](docs/GAME_DESIGN.md#task-005b-rules). Capacity upgrades leave current supplies unchanged. Carry three grenades of each type. Press **H** to move the HUD selector and **G** to throw during combat. Grenades have a two-second fuse. Walls stop both throws and damage. In solo, spend 1,500 to automatically survive one lethal hit at half maximum health with three seconds of protection.
 
-Walk near drops to collect a magazine of reserve, up to 25 health from a red medical kit or 50 currency from a green bundle. Either survivor can collect. Unused drops disappear after 45 seconds or at the next wave. Hold **Tab** to see run statistics. Nothing persists between runs. Solo checkpoints and records follow in Task 006.
+Walk near drops to collect a magazine of reserve, up to 25 health from a red medical kit or 50 currency from a green bundle. Either survivor can collect. Unused drops disappear after 45 seconds or at the next wave. Hold **Tab** to see run statistics.
 
 With the mouse unlocked, click the arena to fire and request capture. Dragging only rotates the view. Losing pointer lock pauses play. Losing focus clears controls and also pauses solo play. Returning to the menu ends an active run for everyone. Settings remember English or Croatian, mouse sensitivity and vertical field of view locally when browser storage is available. Fullscreen requires browser support and a fresh user gesture.
 
@@ -59,6 +59,15 @@ npm run dev
 Open http://127.0.0.1:3000/ and look for **Server online**. GET /health returns release and protocol information. Vite updates the client during development. Restart the command for server changes. Use Ctrl+C to stop.
 
 No external services, accounts or environment file are required. To change the bind address or port, copy .env.example to .env and edit HOST and PORT. Shell variables take precedence. Keep the loopback binding for local use. Anyone who can reach the server can connect. Anyone with the URL can take an open seat. The URL can be shared or discovered. Names, the two-user limit and protocol checks offer no privacy or account authentication.
+
+## Saves, statistics and spectating
+
+- **Singleplayer** offers New Game and Continue Game. Wait for **Saved** after a wave. Continue restores the start of the shopping break with that wave paid, your equipment and the original difficulty. After leaving or a restart, later purchases and unfinished-wave progress are lost. Confirming a new run replaces the save when the admitted scene loads. Personal records remain.
+- **Statistics** filters completed runs by mode and difficulty. Defeat records individual results and clears the matching solo save. Leaving or timing out before defeat earns no completion. Co-op starts fresh every time.
+- **Spectate** lets a second connection watch a solo run. Drag to turn the camera. Escape opens local settings and leave controls. The player retains control and the observer earns no credit. Co-op uses both seats.
+- A one-year HttpOnly cookie identifies your anonymous profile. Clearing cookies, using a different browser or losing the cookie can permanently remove access. Display names cannot recover a profile. Use separate browser profiles for two players.
+- Local HTTP works by default. For HTTPS behind a trusted proxy set `NODE_ENV=production` or `HTTPS=1` for the compiled server. Forward the public Host and Origin. Keep the server private and never log cookies. Set `DATA_DIR` to an absolute private directory outside the web root, or use the Git-ignored local `data/`. One Node process owns the files. Back them up regularly.
+- If a save fails, the next clear attempts another save. A failed result retries once and remains pending in memory for the next admission or shutdown. Check disk space and permissions before stopping. An uncommitted result can be lost. For invalid or incompatible files, preserve the original and restore a compatible backup. See [storage and recovery](docs/ARCHITECTURE.md#task-006-profiles-and-persistence).
 
 ## Try two browsers locally
 
@@ -103,6 +112,6 @@ If the browser download is unavailable, an installed compatible Chromium can be 
 
 CI uses one job and one production build for the Chromium checks. New commits cancel superseded runs on the same PR. Keep checks focused while iterating and run the complete applicable suite before submission. See [AGENTS.md](AGENTS.md) for the efficiency policy.
 
-For an optional local two-client load check run `node tests/benchmark.ts`. It starts and closes its own loopback server and accelerates spawning to measure 60 active enemies across all five types with upgraded players, grenades and loot. Run `node --expose-gc tests/endurance.ts` separately for five simulated minutes of equipment churn. See [measurements and limitations](docs/ARCHITECTURE.md#measurement-and-extension-points).
+Run `node tests/persistence-benchmark.ts` for an isolated save/load and spectator comparison. For an optional local two-client load check run `node tests/benchmark.ts`. It starts and closes its own loopback server and accelerates spawning to measure 60 active enemies across all five types with upgraded players, grenades and loot. Run `node --expose-gc tests/endurance.ts` separately for five simulated minutes of equipment churn. See [measurements and limitations](docs/ARCHITECTURE.md#measurement-and-extension-points).
 
 See [game design](docs/GAME_DESIGN.md), [architecture](docs/ARCHITECTURE.md), [roadmap](docs/ROADMAP.md), [changes](docs/CHANGELOG.md) and [third-party notices](THIRD_PARTY_NOTICES.md).

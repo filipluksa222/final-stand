@@ -8,13 +8,21 @@ import {
   type Failure,
   type Mode,
   type Phase,
+  type Result,
   type SessionView,
   type Ticket,
 } from "../shared/protocol.ts";
+import type { Checkpoint } from "./checkpoint.ts";
 import { Simulation } from "./simulation.ts";
 import type { Rules } from "./waves.ts";
 
+export interface RunEvents {
+  checkpoint: (data: Checkpoint) => void;
+  complete: (profileId: string, runId: string, result: Result) => void;
+}
+
 interface Participant {
+  profileId?: string;
   id: string;
   name: string;
   socket?: string;
@@ -26,6 +34,9 @@ interface Participant {
 
 class Session {
   id = randomUUID();
+  runId: string = randomUUID();
+  saved?: Checkpoint;
+  spectator?: string;
   phase: Phase = "lobby";
   difficulty: Difficulty = "normal";
   players = new Map<string, Participant>();
@@ -63,7 +74,8 @@ class Session {
         this.seconds = 3;
       } else {
         this.reset("running");
-        this.simulation.start([...this.players.keys()], now, this.difficulty);
+        this.simulation.start([...this.players.keys()], now, this.difficulty, this.saved);
+        this.saved = undefined;
       }
     } else if (this.phase === "countdown") {
       this.phase = "lobby";
@@ -99,7 +111,9 @@ export class SessionManager {
   // The transport flushes reliable changes after each operation, independently of frames.
   private changed = false;
   private rules?: Rules;
-  constructor(clock: () => number = () => performance.now(), rules?: Rules) {
+  private events?: RunEvents;
+  constructor(clock: () => number = () => performance.now(), rules?: Rules, events?: RunEvents) {
+    this.events = events;
     this.rules = rules;
     this.clock = clock;
   }
@@ -109,17 +123,54 @@ export class SessionManager {
     this.changed = true;
     return { sessionId: s.id, playerId: p.id, token: p.token };
   }
-  join(socket: string, mode: Mode, raw: string, difficulty: Difficulty = "normal"): Admission {
+  canJoin(socket: string, mode: Mode, profileId?: string) {
+    const s = this.current;
+    return (
+      !s ||
+      (s.mode === mode &&
+        s.phase === "lobby" &&
+        s.players.size < s.capacity &&
+        !s.member(socket) &&
+        (!profileId || ![...s.players.values()].some((p) => p.profileId === profileId)))
+    );
+  }
+  join(
+    socket: string,
+    mode: Mode,
+    raw: string,
+    difficulty: Difficulty = "normal",
+    profileId?: string,
+    saved?: Checkpoint,
+  ): Admission {
     if (mode !== "singleplayer" && mode !== "cooperative") return "full";
     const name = displayName(raw);
     if (!name) return "invalidName";
+    if (saved && (mode !== "singleplayer" || saved.profileId !== profileId)) return "invalidSave";
+    if (!this.canJoin(socket, mode, profileId)) return "full";
     this.current ??= new Session(mode, this.rules);
     const s = this.current;
-    if (s.mode !== mode || s.phase !== "lobby" || s.players.size >= s.capacity || s.member(socket))
-      return "full";
-    if (mode === "singleplayer" && difficulties.includes(difficulty)) s.difficulty = difficulty;
+    if (mode === "singleplayer") {
+      if (difficulties.includes(difficulty)) s.difficulty = difficulty;
+      if (saved) {
+        s.difficulty = saved.difficulty;
+        s.runId = saved.runId;
+        s.saved = saved;
+      }
+      if (profileId && this.events)
+        s.simulation.onBoundary = (boundary) =>
+          this.events?.checkpoint({
+            ...boundary,
+            version: 1,
+            profileId,
+            runId: s.runId,
+            difficulty: s.difficulty,
+            next: boundary.completed + 1,
+            savedAt: Date.now(),
+          });
+    }
     const p = {
       id: randomUUID(),
+      profileId,
       token: randomBytes(32).toString("base64url"),
       name,
       loaded: false,
@@ -129,11 +180,34 @@ export class SessionManager {
     s.players.set(p.id, p);
     return this.bind(s, p, socket);
   }
-  restore(socket: string, ticket: Ticket): Admission {
+  initialRun(socket: string) {
     const s = this.current;
-    if (!s || !ticket || ticket.sessionId !== s.id || s.member(socket)) return "expired";
+    const p = s?.member(socket);
+    if (s && p && !p.loaded && !s.simulation.round && !s.saved)
+      return { mode: s.mode, runId: s.runId };
+  }
+  spectate(socket: string) {
+    const s = this.current;
+    if (
+      s?.mode !== "singleplayer" ||
+      !s.simulation.round ||
+      s.simulation.over ||
+      s.phase === "ended" ||
+      s.member(socket) ||
+      s.spectator ||
+      s.players.size >= config.capacity.participants
+    )
+      return;
+    s.spectator = socket;
+    return s.view();
+  }
+  restore(socket: string, ticket: Ticket, profileId?: string): Admission {
+    const s = this.current;
+    if (!s || !ticket || ticket.sessionId !== s.id || s.spectator === socket || s.member(socket))
+      return "expired";
     const p = s.players.get(ticket.playerId);
     if (!p || p.token !== ticket.token) return "expired";
+    if (p.profileId !== profileId) return "expired";
     if (p.socket) return "occupied";
     if (s.phase !== "reconnecting" || this.clock() >= p.expires) return "expired";
     const result = this.bind(s, p, socket);
@@ -143,6 +217,11 @@ export class SessionManager {
   action(socket: string, a: Action): Failure | undefined {
     const s = this.current;
     const p = s?.member(socket);
+    if (s?.spectator === socket) {
+      if (a?.type !== "leave") return "readOnly";
+      s.spectator = undefined;
+      return;
+    }
     if (!s || !p || !a || s.phase === "ended") return;
     const lobby = s.phase === "lobby" || s.phase === "countdown";
     switch (a.type) {
@@ -214,6 +293,10 @@ export class SessionManager {
   disconnect(socket: string) {
     const s = this.current;
     const p = s?.member(socket);
+    if (s?.spectator === socket) {
+      s.spectator = undefined;
+      return;
+    }
     if (!s || !p || s.phase === "ended") return;
     if (!s.simulation.round) return this.action(socket, { type: "leave" });
     p.socket = undefined;
@@ -262,7 +345,25 @@ export class SessionManager {
     s.simulation.update(now);
     if (before !== s.simulation.waves.run.phase) {
       this.sentTick = s.simulation.tick;
-      return s.simulation.frame(s.id);
+      const frame = s.simulation.frame(s.id);
+      if (s.simulation.over && this.events) {
+        const { completed, wave, ticks, difficulty } = frame.run;
+        const finishedAt = Date.now();
+        for (const p of s.players.values()) {
+          const player = frame.players[p.id];
+          if (player && p.profileId)
+            this.events.complete(p.profileId, s.runId, {
+              mode: s.mode,
+              difficulty,
+              completed,
+              attempted: wave,
+              ticks,
+              score: { ...player.score },
+              finishedAt,
+            });
+        }
+      }
+      return frame;
     }
     if (now >= this.nextSnapshot && this.sentTick !== s.simulation.tick) {
       this.sentTick = s.simulation.tick;
@@ -276,6 +377,7 @@ export class SessionManager {
     const sockets: string[] = [];
     if (this.current)
       for (const p of this.current.players.values()) if (p.socket) sockets.push(p.socket);
+    if (this.current?.spectator) sockets.push(this.current.spectator);
     return sockets;
   }
   takeChange() {

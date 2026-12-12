@@ -144,15 +144,29 @@ export type Action =
 
 export interface ClientEvents {
   transact: (request: Transaction) => void;
-  join: (mode: Mode, name: string, difficulty?: Difficulty) => void;
+  join: (mode: Mode, name: string, difficulty?: Difficulty, choice?: SoloChoice) => void;
+  spectate: () => void;
   restore: (ticket: Ticket) => void;
   action: (action: Action) => void;
   combat: (intent: Intent) => void;
   input: (command: Command) => void;
   latency: (reply: () => void) => void;
 }
-export type Failure = "full" | "invalidName" | "expired" | "occupied" | "ended";
+export type Failure =
+  | "invalidSave"
+  | "saveFailed"
+  | "confirmNew"
+  | "noSolo"
+  | "readOnly"
+  | "full"
+  | "invalidName"
+  | "expired"
+  | "occupied"
+  | "ended";
 export interface ServerEvents {
+  observing: (sessionId: string, playerId: string) => void;
+  profile: (view: ProfileView) => void;
+  persistence: (status: SaveStatus) => void;
   receipt: (result: Receipt) => void;
   welcome: (hello: { protocol: number }) => void;
   admitted: (ticket: Ticket) => void;
@@ -166,3 +180,32 @@ export function displayName(raw: unknown) {
     return "";
   return raw.trim();
 }
+
+export interface SavedGame {
+  completed: number;
+  next: number;
+  difficulty: Difficulty;
+  savedAt: number;
+}
+export interface Result {
+  mode: Mode;
+  difficulty: Difficulty;
+  completed: number;
+  attempted: number;
+  ticks: number;
+  score: Score;
+  finishedAt: number;
+}
+export interface Records extends Omit<Result, "finishedAt"> {
+  runs: number;
+  best: Score;
+  bestAccuracy: number;
+  longest: number;
+}
+export interface ProfileView {
+  save?: SavedGame;
+  records: Records[];
+  recent: Result[];
+}
+export type SaveStatus = "saving" | "saved" | "saveFailed" | "invalidSave";
+export type SoloChoice = "continue" | "replace";

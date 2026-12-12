@@ -731,6 +731,7 @@ dialog :is(button, select):disabled {
 }
 
 #soloChoice {
+  margin-top: 24px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -993,4 +994,47 @@ dialog :is(button, select):disabled {
   #statistics td {
     padding: 5px;
   }
+}
+
+#saveInfo,
+#resultStatus,
+#pauseStatus {
+  color: var(--gold);
+  line-height: 1.4;
+}
+#saveStatus:not(:empty) {
+  position: absolute;
+  left: 3vw;
+  top: calc(4vh + 60px);
+  background: #0b1722dc;
+  padding: 6px 12px;
+  max-width: 32vw;
+  color: var(--gold);
+}
+#records {
+  width: min(580px, 94vw);
+}
+.filters {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+#records .filters label {
+  gap: 8px;
+}
+#records #personal > div {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr;
+  text-align: right;
+  padding: 5px 0;
+  border-bottom: 1px solid #ffffff20;
+}
+#personal span:first-child {
+  text-align: left;
+}
+#personal span:last-child {
+  color: var(--gold);
+}
+body.observing :is(#shopHint, #skip, #controls, #crosshair) {
+  display: none;
 }

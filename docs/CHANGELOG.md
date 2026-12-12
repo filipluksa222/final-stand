@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.0 — Singleplayer & Persistence (unreleased)
+
+- Added anonymous HttpOnly profile credentials and protocol 8. Reconnecting binds the live ticket to the verified owner.
+- Save solo progress after each wave reward. Continue with the same difficulty and inventory, or confirm a fresh start. Show localized save feedback and recovery errors.
+- Store validated, atomic JSON documents with private records by mode and difficulty and 20 recent completed results. Co-op saves results only.
+- Added read-only solo observation, local camera controls, bilingual menus, isolated restart and failure tests and optional performance probes. No dependency or CI topology changes.
+
 ## 0.5.0 — Upgrades & Equipment (unreleased)
 
 - Completed Weapons & Economy with ten five-level upgrades, grenades, proximity drops and solo self-revive.

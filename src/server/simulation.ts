@@ -13,6 +13,7 @@ import {
   type Shot,
   type Snapshot,
 } from "../shared/protocol.ts";
+import type { Boundary } from "./checkpoint.ts";
 import { Combat } from "./combat.ts";
 import { reward, transact } from "./economy.ts";
 import { Field } from "./field.ts";
@@ -111,16 +112,45 @@ export class Simulation {
   round = 0;
   private roundStart = 0;
 
-  start(ids: string[], now: number, difficulty: Difficulty = "normal") {
+  onBoundary?: (boundary: Boundary) => void;
+  private exportBoundary(body: Body): Boundary {
+    const { x, z, yaw, stamina, exhausted, regenDelay } = body.state;
+    const { ticks, completed } = this.waves.run;
+    return {
+      ticks,
+      completed,
+      position: {
+        x,
+        z,
+        yaw: Math.atan2(Math.sin(yaw), Math.cos(yaw)),
+        stamina,
+        exhausted,
+        regenDelay,
+      },
+      combat: structuredClone(body.combat.state),
+      balance: body.combat.wallet.balance,
+      score: { ...body.combat.score },
+    };
+  }
+  private importBoundary(body: Body, saved: Boundary, difficulty: Difficulty) {
+    this.tick = saved.ticks;
+    Object.assign(body.state, saved.position, { tick: this.tick });
+    body.combat.state = structuredClone(saved.combat);
+    body.combat.wallet.balance = saved.balance;
+    Object.assign(body.combat.score, saved.score);
+    this.waves.restore(saved.completed, saved.ticks, difficulty);
+  }
+  start(ids: string[], now: number, difficulty: Difficulty = "normal", saved?: Boundary) {
     if (!this.round) {
       ids.forEach((id, index) => {
         const body = new Body();
         // Keep solo centered and distribute co-op in the clear approach to the cabin.
         body.state.x += (index - (ids.length - 1) / 2) * 1.6;
+        if (saved && ids.length === 1) this.importBoundary(body, saved, difficulty);
         this.bodies.set(id, body);
       });
       this.waves.run.difficulty = difficulty;
-      this.waves.begin(this.bodies);
+      if (!saved) this.waves.begin(this.bodies);
     }
     this.clearInput();
     this.round++;
@@ -307,6 +337,7 @@ export class Simulation {
             }
             body.bleed = body.revive = 0;
             if (this.bodies.size > 1) body.protection = 0;
+            else this.onBoundary?.(this.exportBoundary(body));
           }
         },
         () => this.afterDamage(),

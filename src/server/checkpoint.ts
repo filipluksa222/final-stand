@@ -1,0 +1,163 @@
+import { type CombatState, effective, maximum, type Slot, weapons } from "../shared/combat.ts";
+import { config } from "../shared/config.ts";
+import { economy } from "../shared/economy.ts";
+import { categories, levelLimit, throwing, types } from "../shared/equipment.ts";
+import { movement, type PlayerState, staminaLimit } from "../shared/movement.ts";
+import { difficulties, type SavedGame, type Score } from "../shared/protocol.ts";
+import { arena, world } from "../shared/world.ts";
+
+export interface Boundary {
+  ticks: number;
+  completed: number;
+  position: Pick<PlayerState, "x" | "z" | "yaw" | "stamina" | "regenDelay" | "exhausted">;
+  combat: CombatState;
+  balance: number;
+  score: Score;
+}
+export interface Checkpoint extends Boundary, SavedGame {
+  version: 1;
+  profileId: string;
+  runId: string;
+}
+
+export function exact(value: unknown, keys: string[]) {
+  return (
+    !!value &&
+    typeof value === "object" &&
+    !Array.isArray(value) &&
+    Object.keys(value).length === keys.length &&
+    keys.every((k) => Object.hasOwn(value, k))
+  );
+}
+export function integer(n: number, max = Number.MAX_SAFE_INTEGER, min = 0) {
+  return Number.isSafeInteger(n) && n >= min && n <= max;
+}
+export function timestamp(n: number) {
+  return integer(n, 8640000000000000, 1);
+}
+export const scoreKeys = [
+  "shots",
+  "hits",
+  "headshots",
+  "kills",
+  "damage",
+  "deaths",
+  "selfRevives",
+  "assists",
+  "earnings",
+  "revives",
+] as const;
+export function validScore(s: Score, aggregate = false) {
+  return (
+    exact(s, [...scoreKeys]) &&
+    scoreKeys.every((k) =>
+      k === "damage"
+        ? integer(Math.round(s.damage * 100)) && Math.round(s.damage * 100) / 100 === s.damage
+        : integer(s[k]),
+    ) &&
+    s.headshots <= s.kills &&
+    s.hits <= s.shots &&
+    (aggregate || s.earnings <= economy.limit)
+  );
+}
+function validInventory(c: CombatState) {
+  const slot = ["weapon", "magazine", "reserve"];
+  if (
+    !exact(c, [
+      ...slot,
+      "levels",
+      "grenades",
+      "selected",
+      "throwCooldown",
+      "selfRevive",
+      "healingCredit",
+      "health",
+      "armor",
+      "cooldown",
+      "credit",
+      "reload",
+      ...(c?.stowed ? ["stowed"] : []),
+    ]) ||
+    !exact(c.levels, categories) ||
+    !categories.every((k) => integer(c.levels[k], levelLimit)) ||
+    !exact(c.grenades, types) ||
+    !types.every((k) => integer(c.grenades[k], throwing.carry))
+  )
+    return false;
+  const validSlot = (s: Slot) =>
+    typeof s.weapon === "string" &&
+    Object.hasOwn(weapons, s.weapon) &&
+    integer(s.magazine, effective(s.weapon, c.levels).capacity) &&
+    integer(s.reserve, weapons[s.weapon].reserve);
+  const caps = maximum(c.levels);
+  return (
+    validSlot(c) &&
+    (c.stowed
+      ? exact(c.stowed, slot) &&
+        validSlot(c.stowed) &&
+        (c.weapon === "pistol") !== (c.stowed.weapon === "pistol")
+      : c.weapon === "pistol") &&
+    integer(c.health, caps.health, 1) &&
+    integer(c.armor, caps.armor) &&
+    types.includes(c.selected) &&
+    typeof c.selfRevive === "boolean" &&
+    integer(c.throwCooldown, throwing.cooldown) &&
+    integer(c.healingCredit, 9999) &&
+    (!c.healingCredit || (c.levels.steal > 0 && c.health < caps.health)) &&
+    integer(c.cooldown, config.targetHz) &&
+    integer(c.credit, Math.round(effective(c.weapon, c.levels).rpm * 100) - 1) &&
+    integer(c.reload, Math.ceil(weapons[c.weapon].reloadSeconds * config.targetHz)) &&
+    (!c.reload || (c.reserve > 0 && c.magazine < effective(c.weapon, c.levels).capacity))
+  );
+}
+export function validCheckpoint(c: Checkpoint, owner: string, active?: string) {
+  if (
+    !exact(c, [
+      "version",
+      "profileId",
+      "runId",
+      "difficulty",
+      "savedAt",
+      "ticks",
+      "completed",
+      "next",
+      "position",
+      "combat",
+      "balance",
+      "score",
+    ]) ||
+    c.version !== 1 ||
+    c.profileId !== owner ||
+    c.runId !== active ||
+    !timestamp(c.savedAt) ||
+    !difficulties.includes(c.difficulty) ||
+    !integer(c.completed, Number.MAX_SAFE_INTEGER - 1, 1) ||
+    c.next !== c.completed + 1 ||
+    !integer(c.ticks, Number.MAX_SAFE_INTEGER, 1) ||
+    !integer(c.balance, economy.limit) ||
+    !validScore(c.score) ||
+    c.score.deaths ||
+    c.score.revives ||
+    c.score.assists ||
+    !validInventory(c.combat)
+  )
+    return false;
+  const p = c.position;
+  const radius = movement.radius;
+  return (
+    exact(p, ["x", "z", "yaw", "stamina", "regenDelay", "exhausted"]) &&
+    [p.x, p.z, p.yaw, p.stamina].every(Number.isFinite) &&
+    Math.abs(p.yaw) <= Math.PI &&
+    Math.max(Math.abs(p.x), Math.abs(p.z)) <= arena.halfSize - radius &&
+    !world.some(
+      (s) =>
+        s.bottom <= 0 &&
+        Math.abs(p.x - s.x) < s.width / 2 + radius - 1e-9 &&
+        Math.abs(p.z - s.z) < s.depth / 2 + radius - 1e-9,
+    ) &&
+    p.stamina >= 0 &&
+    p.stamina <= staminaLimit(c.combat.levels) &&
+    integer(p.regenDelay, movement.regenDelayTicks) &&
+    typeof p.exhausted === "boolean"
+  );
+}
