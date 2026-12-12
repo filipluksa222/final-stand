@@ -67,14 +67,14 @@ Local storage holds language, sensitivity, FOV and display name. The private tic
 
 `node tests/benchmark.ts` runs outside CI. Two real WebSocket Socket.IO clients strafe, aim and fire on a local server. A synthetic 100-enemy schedule spawns up to one per tick to fill and maintain 60 active Walkers. The following sample used Node 24.22.3 on a Linux x86-64 KVM guest reporting AMD EPYC 9V45 with a two-CPU quota. The sample began at the cap and lasted 10.05 seconds.
 
-| Metric | Observed |
-| --- | --- |
-| 301 simulation ticks | 0.448 ms mean, 1.209 ms p95, 4.666 ms maximum |
-| A* | 539 searches, 42,903 cells expanded, at most two searches per measured update |
-| Longest retained route | 115 points |
-| 403 delivered frames across both clients | 3,532 bytes mean, 3,849 maximum |
-| JSON payload across both clients | 141.65 kB/s outbound, 6.63 kB/s inbound |
-| Combined Node process | 22.7 to 34.2 MB sampled heap, 108.2 MiB peak RSS |
+| Metric                                   | Observed                                                                      |
+| ---------------------------------------- | ----------------------------------------------------------------------------- |
+| 301 simulation ticks                     | 0.448 ms mean, 1.209 ms p95, 4.666 ms maximum                                 |
+| A*                                       | 539 searches, 42,903 cells expanded, at most two searches per measured update |
+| Longest retained route                   | 115 points                                                                    |
+| 403 delivered frames across both clients | 3,532 bytes mean, 3,849 maximum                                               |
+| JSON payload across both clients         | 141.65 kB/s outbound, 6.63 kB/s inbound                                       |
+| Combined Node process                    | 22.7 to 34.2 MB sampled heap, 108.2 MiB peak RSS                              |
 
 Timing covers simulation updates, dividing catch-up updates across their ticks. It excludes socket processing and serialization. Payloads exclude event names, transport overhead and lobby traffic. Clients and server share a process. Heap samples include allocations between collections. The short probe checks the cap and closes timers, clients and server. Automated tests separately check wave cleanup and fresh sessions. These measurements establish neither long-term memory behavior nor VPS capacity or target-PC frame rates.
 
