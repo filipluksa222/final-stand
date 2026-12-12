@@ -264,6 +264,7 @@ dialog #resume:hover {
 #controls {
   right: 3vw;
   white-space: pre-wrap;
+  text-wrap: balance;
   max-width: 49vw;
   text-align: right;
   line-height: 1.55;
@@ -383,5 +384,168 @@ dialog output {
     bottom: auto;
     top: 15vh;
     max-width: 38vw;
+  }
+}
+#message,
+#waiting,
+#pauseInfo {
+  color: var(--gold);
+}
+#pauseInfo:empty {
+  display: none;
+}
+#rtt,
+#ping,
+#connection {
+  color: #82eabc;
+  white-space: nowrap;
+}
+#ping {
+  position: absolute;
+  top: calc(4vh + 54px);
+  left: 3vw;
+  background: #0b1722dc;
+  padding: 4px 10px;
+}
+#ping:empty,
+#rtt:empty {
+  display: none;
+}
+.marker {
+  position: absolute;
+  pointer-events: none;
+  transform: translate(-50%, -100%);
+  padding: 4px 12px;
+  background: #08151fea;
+  color: #fff;
+  border-bottom: 2px solid #78f3db;
+  font-size: 17px;
+  text-transform: none;
+  letter-spacing: 0.6px;
+  white-space: nowrap;
+  max-width: 32vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#count {
+  position: absolute;
+  top: 23%;
+  left: 50%;
+  transform: translateX(-50%) skew(-6deg);
+  font-size: clamp(72px, 14vh, 144px);
+  font-weight: 900;
+  color: var(--gold);
+  text-shadow: 0 4px 15px #08151f;
+}
+#lobby {
+  width: min(440px, 94vw);
+  background: linear-gradient(135deg, #102532fa, #08141dfc);
+  box-shadow: 0 18px 90px #0007;
+  padding: clamp(16px, 3.3vh, 32px);
+}
+#lobby h2 {
+  font-size: clamp(30px, 5vh, 44px);
+  line-height: 1;
+  margin: 12px 0 22px;
+}
+.eyebrow,
+.slot,
+.actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.eyebrow {
+  font-size: 14px;
+  letter-spacing: 1.6px;
+  color: var(--gold);
+}
+#lobby input,
+#lobby select {
+  font: inherit;
+  color: #fff;
+  width: 55%;
+  background: #041119;
+  margin: 0;
+  padding: 7px 10px;
+  border: 1px solid #496575;
+  border-radius: 0;
+}
+#lobby label {
+  margin-bottom: 12px;
+  font-size: 17px;
+}
+#slots {
+  margin-top: 20px;
+}
+.slot {
+  margin-top: 6px;
+  padding: 12px;
+  background: #223642;
+  border-left: 3px solid var(--gold);
+}
+.slot:nth-child(even) {
+  border-color: #78f3db;
+}
+.slot b {
+  text-transform: none;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.slot span {
+  font-size: 14px;
+  color: #c0cfda;
+  white-space: nowrap;
+}
+.slot .confirmed {
+  color: #82eabc;
+}
+.actions > :is(button) {
+  justify-content: center;
+  padding: 12px 6px;
+  font-size: 17px;
+}
+.actions {
+  margin-top: 8px;
+}
+#ready {
+  background: var(--gold);
+  color: #091622;
+}
+#ready:hover {
+  background: #ffca80;
+}
+dialog :is(button, select):disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+#lobby.starting {
+  margin: auto auto 6vh;
+}
+.starting > :is(h2, label, #slots, .eyebrow) {
+  display: none;
+}
+#lobby.starting::backdrop {
+  background: #06101833;
+}
+#lobby.starting #waiting {
+  margin: 0;
+  text-align: center;
+}
+@media (max-height: 560px) {
+  #lobby h2 {
+    margin: 8px 0 12px;
+  }
+  #slots {
+    margin-top: 8px;
+  }
+  .slot {
+    padding: 8px;
+  }
+  #waiting,
+  .actions {
+    margin-top: 6px;
   }
 }

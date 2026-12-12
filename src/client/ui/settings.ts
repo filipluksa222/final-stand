@@ -1,7 +1,9 @@
 import type { Language } from "../../shared/config.ts";
 
+import { displayName } from "../../shared/protocol.ts";
 export interface Preferences {
   language: Language;
+  name?: string;
   sensitivity: number;
   fov: number;
 }
@@ -11,6 +13,7 @@ export function preferences(): Preferences {
   const defaults: Preferences = { language: "en", sensitivity: 1, fov: 65 };
   try {
     const value = JSON.parse(localStorage.getItem(key) ?? "{}");
+    defaults.name = displayName(value.name);
     if (value.language === "hr") defaults.language = "hr";
     if (Number.isFinite(value.sensitivity) && value.sensitivity >= 0.2 && value.sensitivity <= 3)
       defaults.sensitivity = value.sensitivity;

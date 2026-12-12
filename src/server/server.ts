@@ -1,7 +1,9 @@
 import { createServer, type RequestListener } from "node:http";
 import { Server } from "socket.io";
 import { config } from "../shared/config.ts";
-import { compatible, type ServerEvents } from "../shared/protocol.ts";
+import { type ClientEvents, compatible, type ServerEvents } from "../shared/protocol.ts";
+
+import { SessionManager } from "./sessions.ts";
 
 export function createApp(serve: RequestListener) {
   const http = createServer((req, res) => {
@@ -12,7 +14,7 @@ export function createApp(serve: RequestListener) {
     }
     serve(req, res);
   });
-  const io = new Server<Record<string, never>, ServerEvents>(http, {
+  const io = new Server<ClientEvents, ServerEvents>(http, {
     serveClient: false,
     maxHttpBufferSize: 8192,
     connectTimeout: 5000,
@@ -30,14 +32,71 @@ export function createApp(serve: RequestListener) {
     if (compatible(socket.handshake.auth)) next();
     else next(new Error("Incompatible protocol"));
   });
+  const sessions = new SessionManager();
+  let timer: ReturnType<typeof setInterval> | undefined;
+  function flush() {
+    const change = sessions.takeChange();
+    if (!change) return;
+    if (change.view.phase === "ended") {
+      clearInterval(timer);
+      timer = undefined;
+    } else timer ??= setInterval(pump, 1000 / (2 * config.targetHz));
+    for (const id of change.connections) io.sockets.sockets.get(id)?.emit("session", change.view);
+  }
+  function pump() {
+    const snapshot = sessions.update();
+    flush();
+    if (snapshot)
+      for (const id of sessions.connections) {
+        const socket = io.sockets.sockets.get(id);
+        socket?.volatile.emit("snapshot", snapshot);
+      }
+  }
   io.on("connection", (socket) => {
-    console.info("Client connected");
+    const id = socket.id;
+    let windowStart = performance.now(),
+      inputs = 0,
+      controls = 0;
+    socket.use(([event], next) => {
+      const now = performance.now();
+      if (now - windowStart >= 1000) {
+        windowStart = now;
+        inputs = controls = 0;
+      }
+      if (event === "input") {
+        if (++inputs <= config.inputRate) next();
+      } else if (++controls <= 30) next();
+      else socket.disconnect(true);
+    });
+    function admit(result: ReturnType<SessionManager["join"]>) {
+      if (typeof result === "string") socket.emit("rejected", result);
+      else socket.emit("admitted", result);
+      flush();
+    }
     socket.emit("welcome", { protocol: config.protocol });
-    socket.on("disconnect", (reason) => console.info("Client disconnected", reason));
+    socket.on("latency", (reply) => {
+      if (typeof reply === "function") reply();
+    });
+    socket.on("join", (mode, name) => admit(sessions.join(id, mode, name)));
+    socket.on("restore", (ticket) => admit(sessions.restore(id, ticket)));
+    socket.on("action", (action) => {
+      const error = sessions.action(id, action);
+      if (error) socket.emit("rejected", error);
+      flush();
+    });
+    socket.on("input", (input) => {
+      sessions.input(id, input);
+    });
+    socket.on("disconnect", () => {
+      sessions.disconnect(id);
+      flush();
+    });
   });
   return {
     http,
     close: async () => {
+      clearInterval(timer);
+      sessions.close();
       await io.close();
     },
   };
