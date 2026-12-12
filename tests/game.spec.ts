@@ -536,6 +536,14 @@ test.describe("Cabin store", () => {
       await expect
         .poll(async () => (await snapshot(page)).confirmed.combat.magazine)
         .toBeLessThan(32);
+      // Let the last shot finish, then check the peer across a full input expiry window.
+      await expect.poll(() => observed?.players[playerId]?.combat.cooldown).toBe(0);
+      const stoppedAt = observed?.tick ?? 0;
+      const stopped = observed?.players[playerId]?.combat.magazine;
+      expect(stopped).toBeGreaterThan(0);
+      const expiryTicks = Math.ceil((config.staleMs * config.targetHz) / 1000);
+      await expect.poll(() => observed?.tick).toBeGreaterThan(stoppedAt + expiryTicks);
+      expect(observed?.players[playerId]?.combat.magazine).toBe(stopped);
       await page.keyboard.down("Tab");
       await expect(page.locator("#statistics")).toContainText("Earnings");
       await expect(page.locator("#statistics")).toContainText("Ivan");

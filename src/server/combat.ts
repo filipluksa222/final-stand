@@ -79,7 +79,12 @@ export class Combat {
       return false;
     this.latest = value.seq;
     // At most one press of each kind per tick, consumed once in arrival order.
-    if (this.pending.some(({ intent }) => intent.type === value.type)) return false;
+    const previous = this.pending.findIndex(({ intent }) => intent.type === value.type);
+    if (previous !== -1) {
+      // Keep the last release in order, even for release → fire → release within one tick.
+      if (value.type !== "release") return false;
+      this.pending.splice(previous, 1);
+    }
     this.pending.push({ intent: value, received: now });
     return true;
   }
@@ -120,7 +125,6 @@ export class Combat {
   ): Shot | undefined {
     const state = this.state;
     advanceWeapon(state);
-    if (this.held && now - this.held.received >= config.staleMs) this.held = undefined;
     let shot: Shot | undefined;
     const shoot = (intent: Intent) => {
       if (p.mode === "dodge" || !fire(state)) return;
@@ -235,7 +239,8 @@ export class Combat {
       }
     }
     this.pending.length = 0;
-    if (this.held && !shot) shoot(this.held.intent);
+    // A stale sample stops firing. A fresh hold can resume the same unreleased press.
+    if (this.held && !shot && now - this.held.received < config.staleMs) shoot(this.held.intent);
     return shot;
   }
 }

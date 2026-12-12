@@ -23,11 +23,11 @@ function fixture(weapon: Weapon = "pistol") {
   if (weapon !== "pistol") select(combat.state, loaded(weapon));
   let tick = 0,
     seq = 0;
-  function send(type: Intent["type"], duplicate = false) {
+  function send(type: Intent["type"], { duplicate = false, observed = tick } = {}) {
     const intent = {
       type,
       seq: duplicate ? seq : ++seq,
-      tick,
+      tick: observed,
       sessionId: "s",
       round: 1,
       yaw: 0,
@@ -51,7 +51,7 @@ test.each(roster)(
       if (!i || w.trigger === "semi") send("fire");
       else if (i % 4 === 0) {
         expect(send("hold")).toBe(true);
-        expect(send("hold", true)).toBe(false);
+        expect(send("hold", { duplicate: true })).toBe(false);
       }
       if (step()) ticks.push(i);
     }
@@ -90,11 +90,29 @@ test("LMG carries the fractional tick for a full six seconds without packet-driv
   expect(shots).toEqual(Array.from({ length: 70 }, (_, i) => Math.ceil((i * 18) / 7)));
   expect(state.magazine).toBe(30);
 });
-test("stale, released and cleared triggers require a fresh press", () => {
-  const { send, step, state, combat } = fixture("smg");
+test("SMG stalls at 32 during an input gap and resumes at normal cadence on fresh holds", () => {
+  const { send, step, state } = fixture("smg");
   send("fire");
   for (let i = 0; i < 10; i++) step();
   expect(state.magazine).toBe(32);
+  expect(send("hold", { observed: 0 })).toBe(false);
+  expect(step()).toBeUndefined();
+  const shots = [];
+  for (let i = 0; i < 12; i++) {
+    if (i % 3 === 0) expect(send("hold")).toBe(true);
+    if (step()) shots.push(i);
+  }
+  expect(state.magazine).toBeLessThan(32);
+  expect(shots).toEqual([0, 2, 4, 6, 8, 10]);
+  expect(state.magazine).toBe(26);
+});
+
+test("release ends a press even with a stale observation or a later hold", () => {
+  const { send, step, state } = fixture("smg");
+  send("fire");
+  for (let i = 0; i < 10; i++) step();
+  expect(send("release", { observed: 0 })).toBe(true);
+  expect(send("hold", { duplicate: true })).toBe(false);
   send("hold");
   step();
   expect(state.magazine).toBe(32);
@@ -103,11 +121,41 @@ test("stale, released and cleared triggers require a fresh press", () => {
   send("release");
   for (let i = 0; i < 5; i++) step();
   expect(state.magazine).toBe(31);
+});
+
+test("a second release in the same tick ends the intervening press", () => {
+  const { send, step, state } = fixture("smg");
+  send("release");
+  send("fire");
+  send("release");
+  step();
+  send("hold");
+  for (let i = 0; i < 6; i++) step();
+  expect(state.magazine).toBe(34);
+});
+
+test.each(["stop", "clear", "switch"] as const)("%s cancels held and pending fire", (reset) => {
+  const { send, step, state, combat } = fixture("smg");
+  send("hold");
+  expect(step()).toBeUndefined();
   send("fire");
   step();
-  combat.clear();
+  send("hold");
+  if (reset === "switch") {
+    send("pistol");
+    step();
+    send("primary");
+    step();
+  } else {
+    send("fire");
+    combat[reset]();
+  }
+  send("hold");
   for (let i = 0; i < 6; i++) step();
-  expect(state.magazine).toBe(30);
+  expect(state).toMatchObject({ weapon: "smg", magazine: 34 });
+  send("fire");
+  step();
+  expect(state.magazine).toBe(33);
 });
 test("switching cancels reload without credit and shares the previous interval", () => {
   const { state, send, step } = fixture("sniper");
@@ -314,4 +362,8 @@ test("downing stops automatic fire, preserves purchased ammo and applies the flo
     },
   });
   expect(sim.snapshot("s").players.b?.balance).toBe(374);
+  const hold = { ...order, seq: 2, tick: sim.tick, type: "hold", yaw: 0, pitch: 0 };
+  expect(sim.combat("a", hold, "s", (tick * 1000) / 30)).toBe(true);
+  step();
+  expect(me()?.combat.magazine).toBe(34);
 });
