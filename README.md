@@ -4,15 +4,15 @@ Browser-based 3D third-person horde survival shooter with singleplayer and onlin
 
 **v0.2.0 · Playable Character** adds a local movement prototype. Choose **Singleplayer** to enter a 60 × 60 m clearing. Follow the path through the front door and out the other side of the cabin. Co-op, spectating and statistics are locked. Survival, combat, enemies, saves and networked movement are still in development.
 
-| Control | Prototype action |
-| --- | --- |
-| WASD | Walk relative to the camera |
-| Mouse | Look around. If pointer lock fails, hold the left button and drag. |
-| Right mouse | Hold for a closer shoulder view |
-| Shift | Hold to sprint while moving and out of aim |
-| Space | Dodge in the movement direction or forward while stationary |
-| F | Toggle flashlight |
-| Escape | Pause, change settings, resume or return to the menu |
+| Control     | Prototype action                                                   |
+| ----------- | ------------------------------------------------------------------ |
+| WASD        | Walk relative to the camera                                        |
+| Mouse       | Look around. If pointer lock fails, hold the left button and drag. |
+| Right mouse | Hold for a closer shoulder view                                    |
+| Shift       | Hold to sprint while moving and out of aim                         |
+| Space       | Dodge in the movement direction or forward while stationary        |
+| F           | Toggle flashlight                                                  |
+| Escape      | Pause, change settings, resume or return to the menu               |
 
 The HUD tracks stamina. HP and armor are fixed. Losing focus or pointer lock pauses play and clears input. Click **Resume** to recapture the mouse. Returning to the menu discards the run. Settings remember English or Croatian, mouse sensitivity and vertical field of view locally when browser storage is available. Fullscreen requires browser support and a fresh user gesture.
 
