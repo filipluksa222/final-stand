@@ -153,23 +153,38 @@
     </dialog>
     <dialog id="preferences" aria-labelledby="settings">
       <h2 id="settings">Settings</h2>
-      <label for="quality"><span id="graphics">Graphics</span><select id="quality"></select></label>
-      <label for="speed"
-        ><span id="sensitivity">Mouse sensitivity</span><output id="factor" for="speed"></output>
-        <input type="range" min="0.2" max="3" step="0.1" id="speed">
-      </label>
-      <label for="field"
-        ><span id="fov">Field of view</span><output id="degrees" for="field"></output>
-        <input type="range" min="50" max="90" id="field">
-      </label>
-      <label
-        ><span id="language"></span
-        ><select id="locale">
-          <option value="en" lang="en">English</option>
-          <option value="hr" lang="hr">Hrvatski</option>
-        </select></label
-      >
-      <button type="button" id="fullscreen"></button>
+      <div class="columns">
+        <div>
+          <label for="quality"
+            ><span id="graphics">Graphics</span><select id="quality"></select></label
+          >
+          <label for="speed"
+            ><span id="sensitivity">Mouse sensitivity</span
+            ><output id="factor" for="speed"></output>
+            <input type="range" min="0.2" max="3" step="0.1" id="speed">
+          </label>
+          <label for="field"
+            ><span id="fov">Field of view</span><output id="degrees" for="field"></output>
+            <input type="range" min="50" max="90" id="field">
+          </label>
+          <label
+            ><span id="language"></span
+            ><select id="locale">
+              <option value="en" lang="en">English</option>
+              <option value="hr" lang="hr">Hrvatski</option>
+            </select></label
+          >
+          <button type="button" id="fullscreen"></button>
+        </div>
+        <fieldset>
+          <legend id="audio"></legend>
+          <div id="volumes"></div>
+          <label for="mute"
+            ><span id="muteAll">Mute all</span><input type="checkbox" id="mute"></label
+          >
+          <button type="button" id="resetAudio"></button>
+        </fieldset>
+      </div>
       <button type="button" id="back"></button>
     </dialog>
     <div id="scene" aria-hidden="true"></div>

@@ -1,6 +1,7 @@
 // Optional loopback measurement. Run separately from Vitest with node tests/benchmark.ts.
 import { once } from "node:events";
 import { cpus } from "node:os";
+import { setTimeout as sampleWindow } from "node:timers/promises";
 import { io, type Socket } from "socket.io-client";
 import { searchStats } from "../src/server/navigation.ts";
 import { createApp } from "../src/server/server.ts";
@@ -30,6 +31,20 @@ const app = createApp(
     spawnInterval: 1,
   },
 );
+function resources() {
+  const start = performance.now(),
+    cpu = process.cpuUsage();
+  return () => {
+    const used = process.cpuUsage(cpu);
+    const { rss, heapUsed } = process.memoryUsage();
+    return {
+      cpuPercent: (used.user + used.system) / (performance.now() - start) / 10,
+      rssMiB: rss / 2 ** 20,
+      heapMiB: heapUsed / 2 ** 20,
+    };
+  };
+}
+let active = resources();
 const costs: number[] = [];
 const bytes = (value: unknown) => Buffer.byteLength(JSON.stringify(value));
 let started = 0,
@@ -73,6 +88,9 @@ try {
   const address = app.http.address();
   if (!address || typeof address === "string") throw Error("Missing port");
   const url = `http://127.0.0.1:${address.port}`;
+  const idle = resources();
+  await sampleWindow(3000);
+  console.log("Server only, idle for 3 seconds", idle());
   const cookies = await Promise.all([cookie(url), cookie(url)]);
   const done = new Promise<void>((resolve, reject) => {
     timers.push(setTimeout(() => reject(Error("Timed out")), 25000));
@@ -143,6 +161,7 @@ try {
           searches = searchStats().searches;
           expanded = searchStats().expanded;
           heap = process.memoryUsage().heapUsed;
+          active = resources();
           started = performance.now();
         }
         if (!started) return;
@@ -218,6 +237,7 @@ try {
     node: process.version,
     cpu: cpus()[0]?.model,
     duration,
+    combined: active(),
     peakLoot,
     peakFlights,
     peakFires,

@@ -72,7 +72,11 @@ export function landscape(scene: T.Scene, mode: Graphics) {
     shape(cube, 0xecc17c, -4.57, 0.74, i * 0.31, 0.02, 0.14, 0.04);
   }
   const lightMaterial = new T.MeshBasicMaterial({ color: 0xffdb82 });
-  const pane = new T.BoxGeometry();
+  // All ten lit panes and the ceiling bulb share one unlit draw.
+  const panes = new T.InstancedMesh(new T.BoxGeometry(), lightMaterial, 11);
+  panes.count = 0;
+  group.add(panes);
+  const transform = new T.Matrix4();
   // One shared tiny falloff texture for lamp halos. The lit panes remain on Low.
   const pixels = new Uint8Array(32 * 32 * 4).fill(255);
   for (let i = 0; i < 1024; i++)
@@ -89,10 +93,7 @@ export function landscape(scene: T.Scene, mode: Graphics) {
     opacity: 0.76,
   });
   function glow(x: number, y: number, z: number, size: number) {
-    const window = new T.Mesh(pane, lightMaterial);
-    window.scale.set(size, size, 0.035);
-    window.position.set(x, y, z);
-    group.add(window);
+    panes.setMatrixAt(panes.count++, transform.makeScale(size, size, 0.035).setPosition(x, y, z));
     if (quality[mode].halos) {
       const sprite = new T.Sprite(haze);
       sprite.position.set(x, y, z + Math.sign(z) * 0.28);
@@ -163,10 +164,7 @@ export function landscape(scene: T.Scene, mode: Graphics) {
   const lamp = new T.PointLight(0xffae56, 32, 9);
   lamp.position.set(0, 2.6, 0);
   group.add(lamp);
-  const bulb = new T.Mesh(pane, lightMaterial);
-  bulb.scale.set(0.31, 0.28, 0.31);
-  bulb.position.set(0, 2.72, 0);
-  group.add(bulb);
+  panes.setMatrixAt(panes.count++, transform.makeScale(0.31, 0.28, 0.31).setPosition(0, 2.72, 0));
 
   shape(cube, 0x262527, 0, 2.97, 0, 0.064, 0.45, 0.064);
   shape(cube, 0x263638, 0, 2.87, 0, 0.65, 0.083, 0.65);
@@ -180,7 +178,8 @@ export function landscape(scene: T.Scene, mode: Graphics) {
         mesh.geometry.dispose();
         mesh.material.dispose();
       }
-      pane.dispose();
+      panes.dispose();
+      panes.geometry.dispose();
       halo.dispose();
       haze.dispose();
       lightMaterial.dispose();

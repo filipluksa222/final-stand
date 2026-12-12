@@ -11,8 +11,8 @@
 | Task 005A — Weapons & Economy Foundation v0.5.0-alpha.1 | Merged into main      | Six firearms, melee, cabin shop, rewards, transfers and paid respawns     |
 | Task 005B — Upgrades & Equipment v0.5.0                 | Merged into main      | Ten upgrade categories, grenades, loot drops and purchasable self-revive  |
 | v0.6.0 — Singleplayer and Persistence                   | Merged into main      | Anonymous profiles, solo checkpoints, records and read-only observation   |
-| Task 007A — Visual Overhaul v0.9.0-alpha.1              | Implemented on branch | Forest, cabin, characters, effects, lighting cycle, presets and UI        |
-| Task 007B — Audio, Optimization & QA v0.9.0             | Planned               | Audio integration, representative GPU measurements and broader QA         |
+| Task 007A — Visual Overhaul v0.9.0-alpha.1              | Merged into main      | Forest, cabin, characters, effects, lighting cycle, presets and UI        |
+| Task 007B — Audio, Optimization & QA v0.9.0             | Implemented on branch | Procedural audio, renderer and server probes, V1 checks and owner guide   |
 | v1.0.0 — Production Release                             | Planned               | Owner-approved release after validation                                   |
 
-Next, validate High at 1080p and 1440p on target hardware in 007B, profile the full horde and complete audio and playtesting. Production release remains subject to owner approval.
+Next, complete the [owner validation checklist](QA.md) and review balance. Task 008 owns production release after approval.

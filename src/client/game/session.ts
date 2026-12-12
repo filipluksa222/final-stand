@@ -1,8 +1,10 @@
 import * as T from "three";
 import { weapons } from "../../shared/combat.ts";
-import type { Transaction } from "../../shared/economy.ts";
+import type { Receipt, Transaction } from "../../shared/economy.ts";
 import { advance, angleDelta, spawn, staminaLimit } from "../../shared/movement.ts";
 import type { Command, Frame, Intent, Member, Run, SessionView } from "../../shared/protocol.ts";
+import { soundtrack } from "../audio/events.ts";
+import type { Mixer } from "../audio/mixer.ts";
 import { landscape } from "../rendering/arena.ts";
 import { combatView } from "../rendering/combat.ts";
 import { participants } from "../rendering/participants.ts";
@@ -12,6 +14,7 @@ import type { Preferences } from "../ui/settings.ts";
 import { store } from "../ui/shop.ts";
 import { followCamera } from "./camera.ts";
 import { controls } from "./input.ts";
+import { monitor } from "./performance.ts";
 import { Prediction } from "./sync.ts";
 
 export function startGame(
@@ -19,6 +22,7 @@ export function startGame(
   settings: Preferences,
   solo: boolean,
   ui: {
+    mixer: Mixer;
     watching: boolean;
     transact: (order: Transaction) => void;
     combat: (intent: Intent) => void;
@@ -31,9 +35,11 @@ export function startGame(
     lost: () => void;
   },
 ) {
+  const sound = soundtrack(ui.mixer);
   const renderer = new T.WebGLRenderer({ antialias: settings.graphics === "high" });
   renderer.shadowMap.enabled = !!quality[settings.graphics].shadow;
   const canvas = renderer.domElement;
+  const perf = new URLSearchParams(location.search).get("perf") === "1" ? monitor() : undefined;
   const scene = new T.Scene();
   const camera = new T.PerspectiveCamera(settings.fov, 1, 0.04, 100);
   const follow = followCamera(camera);
@@ -70,6 +76,8 @@ export function startGame(
     combat.apply(frame, local, reset);
     if (!ui.watching) shop.update(frame, local, members);
     if (run.phase === "over") suspend();
+    if (reset) sound.reset(frame);
+    else sound.apply(frame, local);
     showRun(frame, local, members, settings);
   }
   function ready() {
@@ -140,6 +148,7 @@ export function startGame(
   // Read-only diagnostics for inspecting a local run without exposing simulation commands.
   Object.defineProperty(canvas, "metrics", {
     get: () => ({
+      ...perf?.report(latest, settings.graphics, canvas),
       calls: renderer.info.render.calls,
       triangles: renderer.info.render.triangles,
       ...renderer.info.memory,
@@ -198,6 +207,7 @@ export function startGame(
       settings.fov,
       dt,
     );
+    ui.mixer.listen(camera.position, -camera.rotation.y);
     root.visible = life !== "dead" && distance > 0.63;
     light.position.copy(root.position);
     light.position.y = 1.52;
@@ -217,12 +227,14 @@ export function startGame(
   }
   function frameLoop(time: number) {
     if (paused || disposed) return;
+    perf?.record(time);
     const dt = Math.max(0, Math.min(0.25, (time - last) / 1000));
     last = time;
     remainder = advance(remainder, dt, tick);
     draw(dt);
   }
   function resize() {
+    perf?.reset();
     camera.aspect = innerWidth / innerHeight;
     renderer.setPixelRatio(resolution(settings.graphics, devicePixelRatio));
     renderer.setSize(innerWidth, innerHeight);
@@ -238,6 +250,8 @@ export function startGame(
   }
   function pull() {
     if (trigger !== undefined) return;
+    const state = latest?.players[local]?.combat;
+    if (state && !state.magazine && !state.reserve) ui.mixer.play("empty", "weapons");
     press("fire");
     const weapon = latest?.players[local]?.combat.weapon;
     if (weapon && weapons[weapon].trigger === "auto") {
@@ -258,6 +272,7 @@ export function startGame(
     if (!alive) light.intensity = 0;
   }
   function release() {
+    ui.mixer.stop();
     renderer.setAnimationLoop(null);
     const held = reviveHeld;
     resetInput();
@@ -310,7 +325,9 @@ export function startGame(
     prediction.reset(sample);
     remainder = 0;
     if (view.phase === "running" && frame.run.phase !== "over") {
+      perf?.reset();
       paused = false;
+      sound.music(frame);
       if (reviveHeld) rescue(true);
       last = performance.now();
       ui.dragHint(!locked && !awaitingLock);
@@ -482,7 +499,25 @@ export function startGame(
   try {
     container.append(canvas);
     resize();
-    return { configure, lock, sync, snapshot, suspend, dispose, ready, receipt: shop.receipt };
+    return {
+      configure,
+      lock,
+      sync,
+      snapshot,
+      suspend,
+      dispose,
+      ready,
+      receipt(result: Receipt) {
+        shop.receipt(result);
+        if (!paused)
+          ui.mixer.play(
+            result === "sent" || result === "bought" ? "bought" : "rejected",
+            "interface",
+            undefined,
+            4,
+          );
+      },
+    };
   } catch (error) {
     dispose();
     throw error;

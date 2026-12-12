@@ -2,7 +2,7 @@
 
 Browser-based 3D third-person horde survival shooter with singleplayer and online co-op.
 
-**v0.9.0-alpha.1 · Visual Overhaul** adds a 15-minute lighting cycle, new forest and cabin details, animated equipment, combat effects and three graphics presets. Play solo or survive with a teammate in a 60 × 60 m clearing. The server hosts one run at a time. Both cabin entrances work for players and enemies.
+**v0.9.0 · Audio, Optimization & QA** adds local Web Audio, adjustable sound levels and optional frame measurements. Play solo or survive with a teammate in a 60 × 60 m clearing. The server hosts one run at a time. Both cabin entrances work for players and enemies.
 
 ![Co-op at sunset on wave ten](docs/visuals/horde.jpg)
 
@@ -27,6 +27,12 @@ These Chromium captures use the production client and an isolated scenario serve
 | Tab         | Hold for team statistics                                           |
 | F           | Toggle flashlight                                                  |
 | Escape      | Pause, change settings, resume or return to the menu               |
+
+## Sound and performance
+
+Click or press a key to enable audio. Settings has six volume sliders, Mute all and Reset audio. Zero silences a channel. Audio preferences follow the same browser profile as language and graphics. The camera determines left/right placement, including when spectating. Pause or disconnect stops the mix. If the browser suspends audio, interact with the page again. Play can continue without sound.
+
+For the Windows setup, optional `?perf=1` measurements and V1 checks, see the [owner test guide](docs/QA.md).
 
 ## Lighting and graphics
 
@@ -58,7 +64,7 @@ With the mouse unlocked, click the arena to fire and request capture. Dragging o
 
 ## Run locally
 
-Use Node.js 24 LTS with its bundled npm and a modern desktop browser. WebGL 2 is required for the preview and playable scene. The menu and server status remain available without it. From the repository root, run
+Use Node.js 24 LTS with bundled npm 11 and a modern desktop browser. WebGL 2 is required for the preview and playable scene. The menu and server status remain available without it. From the repository root, run
 
 ```sh
 nvm use  # optional, if using nvm
@@ -124,6 +130,6 @@ CI uses one job and one production build for the Chromium checks. New commits ca
 
 After building, run `node tests/visual-benchmark.ts` to capture six JPEGs under `test-results/visuals` and inspect rendering and cleanup counters. This separate probe uses a temporary profile directory. See [visual measurements](docs/ARCHITECTURE.md#task-007a-rendering-probe) for the staging and timing limits.
 
-Run `node tests/persistence-benchmark.ts` for an isolated save/load and spectator comparison. For an optional local two-client load check run `node tests/benchmark.ts`. It starts and closes its own loopback server and accelerates spawning to measure 60 active enemies across all five types with upgraded players, grenades and loot. Run `node --expose-gc tests/endurance.ts` separately for five simulated minutes of equipment churn. See [measurements and limitations](docs/ARCHITECTURE.md#measurement-and-extension-points).
+Run `node tests/persistence-benchmark.ts` for an isolated save/load and spectator comparison. For an optional local two-client load check run `node tests/benchmark.ts`. It starts and closes its own loopback server and accelerates spawning to measure 60 active enemies across all five types with upgraded players, grenades and loot. Run `node --expose-gc tests/endurance.ts` separately for five simulated minutes of equipment churn. Run `node --expose-gc tests/repeat.ts` for repeated purchases, wave clears and deaths. See [measurements and limitations](docs/ARCHITECTURE.md#measurement-and-extension-points).
 
 See [game design](docs/GAME_DESIGN.md), [architecture](docs/ARCHITECTURE.md), [roadmap](docs/ROADMAP.md), [changes](docs/CHANGELOG.md) and [third-party notices](THIRD_PARTY_NOTICES.md).

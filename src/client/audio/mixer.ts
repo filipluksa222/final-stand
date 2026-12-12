@@ -1,0 +1,240 @@
+import type { Position } from "../../shared/world.ts";
+import { type Bed, type Cue, synth } from "./synthesis.ts";
+
+export const channels = ["weapons", "enemies", "music", "environment", "interface"] as const;
+export type Bus = (typeof channels)[number];
+export const volumes = ["master", ...channels] as const;
+export const defaults = {
+  master: 70,
+  weapons: 78,
+  enemies: 80,
+  music: 48,
+  environment: 68,
+  interface: 75,
+  muted: false,
+};
+export type Levels = typeof defaults;
+export function levels(raw: unknown): Levels {
+  const values = { ...defaults };
+  if (raw && typeof raw === "object") {
+    for (const key of volumes) {
+      const n = Reflect.get(raw, key);
+      if (Number.isInteger(n) && n >= 0 && n <= 100) values[key] = n;
+    }
+    values.muted = Reflect.get(raw, "muted") === true;
+  }
+  return values;
+}
+
+interface Voice {
+  source: AudioBufferSourceNode;
+  gain: GainNode;
+  pan: StereoPannerNode;
+  priority: number;
+  bus: Bus;
+  target?: number;
+  position?: Position;
+}
+const limits: Record<Bus, number> = {
+  weapons: 7,
+  enemies: 5,
+  music: 2,
+  environment: 4,
+  interface: 3,
+};
+export const voiceLimit = 16;
+export class Mixer {
+  private ctx?: AudioContext;
+  private buses = new Map<keyof Omit<Levels, "muted">, GainNode>();
+  private cache = new Map<Cue | Bed, AudioBuffer>();
+  private voices = new Set<Voice>();
+  private beds = new Map<Bed, Voice>();
+  private listener: Position = { x: 0, z: 0 };
+  private yaw = 0;
+  private settings = defaults;
+  private factory: () => AudioContext;
+  constructor(factory = () => new AudioContext()) {
+    this.factory = factory;
+  }
+
+  unlock() {
+    try {
+      if (!this.ctx || this.ctx.state === "closed") {
+        this.stop();
+        this.buses.clear();
+        const ctx = this.factory();
+
+        this.ctx = ctx;
+        ctx.onstatechange = () => {
+          if (ctx === this.ctx && ctx.state !== "running") this.stop();
+        };
+        const master = ctx.createGain();
+        const limiter = ctx.createWaveShaper();
+        limiter.curve = Float32Array.from(
+          { length: 1025 },
+          (_, i) => 0.94 * Math.tanh((i - 512) / 480),
+        );
+        master.connect(limiter).connect(ctx.destination);
+        this.buses.set("master", master);
+        for (const bus of channels) {
+          const node = ctx.createGain();
+          node.connect(master);
+          this.buses.set(bus, node);
+        }
+        this.configure(this.settings);
+      }
+      if (this.ctx.state !== "running") void this.ctx.resume().catch(() => this.stop());
+    } catch {
+      this.stop();
+    }
+  }
+  configure(settings: Levels) {
+    this.settings = settings;
+    try {
+      for (const [bus, node] of this.buses)
+        node.gain.value = bus === "master" && settings.muted ? 0 : settings[bus] / 100;
+      if (settings.muted || !settings.master) this.stop();
+      else {
+        for (const voice of this.voices) if (!settings[voice.bus]) this.remove(voice);
+        for (const [name, bed] of this.beds)
+          if (!settings[bed.bus]) {
+            this.remove(bed);
+            this.beds.delete(name);
+          }
+      }
+    } catch {
+      this.stop();
+    }
+  }
+  listen(position: Position, yaw: number) {
+    this.listener = position;
+    this.yaw = yaw;
+    try {
+      for (const v of this.voices) if (v.position) this.spatial(v, v.position);
+    } catch {
+      this.stop();
+    }
+  }
+  private spatial(v: Voice, p: Position) {
+    const dx = p.x - this.listener.x,
+      dz = p.z - this.listener.z,
+      d = Math.hypot(dx, dz);
+    v.pan.pan.value = Math.max(
+      -1,
+      Math.min(1, (dx * Math.cos(this.yaw) + dz * Math.sin(this.yaw)) / Math.max(3, d)),
+    );
+    v.gain.gain.value = 1 / (1 + (d / 9) ** 2);
+  }
+  private remove(v: Voice) {
+    this.voices.delete(v);
+    v.source.onended = null;
+    try {
+      v.source.stop();
+    } catch {
+      /* Already ended or failed to start. */
+    }
+    v.source.disconnect();
+    v.gain.disconnect();
+    v.pan.disconnect();
+  }
+  stop() {
+    for (const v of this.voices) this.remove(v);
+    for (const v of this.beds.values()) this.remove(v);
+    this.beds.clear();
+  }
+  private start(
+    ctx: AudioContext,
+    name: Cue | Bed,
+    bus: Bus,
+    loop: boolean,
+    priority: number,
+    position?: Position,
+  ) {
+    let buffer = this.cache.get(name);
+    if (!buffer) {
+      buffer = synth(ctx, name);
+      this.cache.set(name, buffer);
+    }
+    const source = ctx.createBufferSource(),
+      gain = ctx.createGain(),
+      pan = ctx.createStereoPanner();
+    const voice = { source, gain, pan, bus, priority, position };
+    try {
+      source.loop = loop;
+      source.buffer = buffer;
+      if (loop) gain.gain.value = 0;
+      else {
+        source.onended = () => this.remove(voice);
+        if (position) this.spatial(voice, position);
+        if (bus !== "interface") source.playbackRate.value = 0.965 + Math.random() * 0.07;
+      }
+      const destination = this.buses.get(bus);
+      if (!destination) throw Error("Audio bus unavailable");
+      source.connect(gain).connect(pan).connect(destination);
+      source.start();
+      return voice;
+    } catch (error) {
+      this.remove(voice);
+      throw error;
+    }
+  }
+  play(name: Cue, bus: Bus, position?: Position, priority = 2) {
+    const ctx = this.ctx;
+    if (
+      ctx?.state !== "running" ||
+      this.settings.muted ||
+      !this.settings.master ||
+      !this.settings[bus]
+    )
+      return;
+    const distance = position
+      ? Math.hypot(position.x - this.listener.x, position.z - this.listener.z)
+      : 0;
+    if (distance > 45) return;
+    const rank = priority - distance / 45;
+    let count = 0,
+      weakest: Voice | undefined,
+      same: Voice | undefined;
+    for (const v of this.voices) {
+      if (!weakest || v.priority < weakest.priority) weakest = v;
+      if (v.bus === bus) {
+        count++;
+        if (!same || v.priority < same.priority) same = v;
+      }
+    }
+    const victim =
+      count >= limits[bus] ? same : this.voices.size >= voiceLimit ? weakest : undefined;
+    try {
+      if (victim) {
+        if (victim.priority >= rank) return;
+        this.remove(victim);
+      }
+      this.voices.add(this.start(ctx, name, bus, false, rank, position));
+    } catch {
+      this.stop();
+    }
+  }
+  mix(day: number, active: boolean, boss: boolean) {
+    const ctx = this.ctx;
+    if (ctx?.state !== "running" || this.settings.muted || !this.settings.master) return;
+    const fade = (name: Bed, bus: Bus, target: number) => {
+      let bed = this.beds.get(name);
+      if (!bed) {
+        if (!target || !this.settings[bus]) return;
+        bed = this.start(ctx, name, bus, true, 0);
+        this.beds.set(name, bed);
+      }
+      if (bed.target === target) return;
+      bed.target = target;
+      bed.gain.gain.setTargetAtTime(target, ctx.currentTime, 0.5);
+    };
+    try {
+      fade("day", "environment", day);
+      fade("night", "environment", 1 - day);
+      fade("pulse", "music", active ? 1 : 0.18);
+      fade("tension", "music", active && boss ? 1 : 0);
+    } catch {
+      this.stop();
+    }
+  }
+}

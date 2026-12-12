@@ -1,8 +1,9 @@
 import type { Language } from "../../shared/config.ts";
-
 import { displayName } from "../../shared/protocol.ts";
+import { type Levels, levels } from "../audio/mixer.ts";
 import { type Graphics, preset } from "../rendering/quality.ts";
 export interface Preferences {
+  audio: Levels;
   graphics: Graphics;
   language: Language;
   name?: string;
@@ -12,9 +13,16 @@ export interface Preferences {
 const key = "final-stand:preferences";
 
 export function preferences(): Preferences {
-  const defaults: Preferences = { graphics: "medium", language: "en", sensitivity: 1, fov: 65 };
+  const defaults: Preferences = {
+    audio: levels(null),
+    graphics: "medium",
+    language: "en",
+    sensitivity: 1,
+    fov: 65,
+  };
   try {
     const value = JSON.parse(localStorage.getItem(key) ?? "{}");
+    defaults.audio = levels(value.audio);
     defaults.graphics = preset(value.graphics);
     defaults.name = displayName(value.name);
     if (value.language === "hr") defaults.language = "hr";

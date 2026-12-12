@@ -22,3 +22,7 @@ No external models, textures or asset packs were imported. The project creates t
 - [Kenney, Nature Kit](https://kenney.nl/assets/nature-kit) returned HTTP 403 during evaluation. Availability and terms were unverified. No files were used.
 
 The existing Barlow Condensed package supplies unmodified local font files from `node_modules/@fontsource/barlow-condensed/files/` through Vite. Retain the copyright and OFL text with those fonts.
+
+## Task 007B audio
+
+All sounds, ambient loops and music are original procedural work for FINAL STAND in `src/client/audio/synthesis.ts`. The client generates them in memory using the browser Web Audio API. No samples, external scores, audio libraries, visual assets or runtime services were added. There are no additional third-party audio licenses or attribution requirements.

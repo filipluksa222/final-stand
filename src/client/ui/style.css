@@ -1187,3 +1187,34 @@ body.observing :is(#shopHint, #skip, #keyGuide, #crosshair) {
     top: 55%;
   }
 }
+
+#preferences {
+  width: min(760px, 94vw);
+}
+#preferences .columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(255px, 100%), 1fr));
+  gap: 24px;
+}
+#preferences fieldset {
+  margin: 0;
+  border: 1px solid #536470;
+  padding: 10px 16px;
+  min-width: 0;
+}
+#preferences legend {
+  color: var(--gold);
+  padding: 0 6px;
+  text-transform: uppercase;
+}
+#preferences .columns label:has(input[type="checkbox"]),
+#preferences #volumes label {
+  margin-bottom: 8px;
+}
+#preferences fieldset input {
+  margin: 3px 0 0;
+}
+#mute {
+  width: 20px;
+  height: 20px;
+}
