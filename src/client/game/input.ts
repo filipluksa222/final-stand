@@ -1,3 +1,4 @@
+import { pitchLimits } from "../../shared/aim.ts";
 import type { PlayerInput } from "../../shared/movement.ts";
 
 export function controls() {
@@ -23,7 +24,10 @@ export function controls() {
     },
     look(dx: number, dy: number, sensitivity: number) {
       input.yaw += dx * 0.002 * sensitivity;
-      pitch = Math.max(-1.12, Math.min(0.95, pitch - dy * 0.002 * sensitivity));
+      pitch = Math.max(
+        pitchLimits.min,
+        Math.min(pitchLimits.max, pitch - dy * 0.002 * sensitivity),
+      );
     },
     key(code: string, down: boolean) {
       if (code === "Space" && down && !held.has(code)) input.dodge = true;

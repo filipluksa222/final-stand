@@ -71,8 +71,10 @@ function render() {
     "fallback",
     "prototype",
     "drag",
-    "controls",
     "hp",
+    "pistol",
+    "empty",
+    "reloading",
     "armor",
     "stamina",
     "pause",
@@ -85,6 +87,13 @@ function render() {
     "back",
   ] as const)
     element(key).textContent = labels[key];
+  element("controls").replaceChildren(
+    ...labels.controls.map((label) => {
+      const hint = document.createElement("span");
+      hint.textContent = label;
+      return hint;
+    }),
+  );
   labels.options.forEach((text, i) => {
     const label = options[i];
     const span = label?.querySelector("span");
@@ -276,6 +285,9 @@ function scene(mode: Mode) {
   session = graphics(game, settings, mode === "singleplayer", {
     send: (command) => {
       if (socket.connected) socket.volatile.emit("input", command);
+    },
+    combat: (intent) => {
+      if (socket.connected) socket.emit("combat", intent);
     },
     pause: () => action({ type: "pause" }),
     dragHint: (show) => {

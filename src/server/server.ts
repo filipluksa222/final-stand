@@ -5,7 +5,7 @@ import { type ClientEvents, compatible, type ServerEvents } from "../shared/prot
 
 import { SessionManager } from "./sessions.ts";
 
-export function createApp(serve: RequestListener) {
+export function createApp(serve: RequestListener, clock?: () => number) {
   const http = createServer((req, res) => {
     if (req.url === "/health") {
       res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
@@ -32,7 +32,7 @@ export function createApp(serve: RequestListener) {
     if (compatible(socket.handshake.auth)) next();
     else next(new Error("Incompatible protocol"));
   });
-  const sessions = new SessionManager();
+  const sessions = new SessionManager(clock);
   let timer: ReturnType<typeof setInterval> | undefined;
   function flush() {
     const change = sessions.takeChange();
@@ -63,7 +63,7 @@ export function createApp(serve: RequestListener) {
         windowStart = now;
         inputs = controls = 0;
       }
-      if (event === "input") {
+      if (event === "input" || event === "combat") {
         if (++inputs <= config.inputRate) next();
       } else if (++controls <= 30) next();
       else socket.disconnect(true);
@@ -83,6 +83,9 @@ export function createApp(serve: RequestListener) {
       const error = sessions.action(id, action);
       if (error) socket.emit("rejected", error);
       flush();
+    });
+    socket.on("combat", (intent) => {
+      sessions.combat(id, intent);
     });
     socket.on("input", (input) => {
       sessions.input(id, input);

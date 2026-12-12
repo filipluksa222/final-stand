@@ -44,6 +44,7 @@ class Session {
     return this.players.keys().next().value ?? "";
   }
   reset(phase: Phase) {
+    if (this.phase === "running") this.simulation.clearInput();
     for (const p of this.players.values()) p.ready = false;
     this.phase = phase;
     this.seconds = 0;
@@ -214,6 +215,12 @@ export class SessionManager {
     const p = s.member(socket);
     return !!p && s.simulation.input(p.id, value, this.clock());
   }
+  combat(socket: string, value: unknown) {
+    const s = this.current;
+    if (s?.phase !== "running") return false;
+    const player = s.member(socket);
+    return !!player && s.simulation.combat(player.id, value, s.id, this.clock());
+  }
   update() {
     const s = this.current;
     if (!s) return;
@@ -237,7 +244,7 @@ export class SessionManager {
       const interval = 1000 / config.snapshotHz;
       this.nextSnapshot += interval;
       if (this.nextSnapshot <= now) this.nextSnapshot = now + interval;
-      return s.simulation.snapshot(s.id);
+      return s.simulation.frame(s.id);
     }
   }
   get connections() {

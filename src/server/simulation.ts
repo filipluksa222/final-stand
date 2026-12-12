@@ -1,6 +1,8 @@
+import { newTargets, training } from "../shared/combat.ts";
 import { config } from "../shared/config.ts";
 import { advance, simulate, spawn } from "../shared/movement.ts";
-import type { Command, Snapshot } from "../shared/protocol.ts";
+import type { Command, Frame, Shot, Snapshot } from "../shared/protocol.ts";
+import { Combat } from "./combat.ts";
 
 const neutral = { forward: 0, right: 0, yaw: 0, aim: false, sprint: false, dodge: false };
 
@@ -26,6 +28,7 @@ function valid(value: unknown): value is Command {
 
 class Body {
   state = spawn();
+  combat = new Combat();
   ack = 0;
   latest = 0;
   received = -Infinity;
@@ -58,6 +61,8 @@ class Body {
 
 export class Simulation {
   private bodies = new Map<string, Body>();
+  private targets = newTargets();
+  private shots = new Map<string, Shot>();
   private last = 0;
   private fraction = 0;
   tick = 0;
@@ -72,17 +77,27 @@ export class Simulation {
         this.bodies.set(id, body);
       });
     }
+    this.clearInput();
     this.round++;
     this.last = now;
     this.fraction = 0;
+  }
+  clearInput() {
+    this.shots.clear();
     for (const body of this.bodies.values()) {
       body.clear();
+      body.combat.clear();
       body.latest = body.ack;
     }
   }
   input(id: string, command: unknown, now: number) {
     if (!valid(command) || command.round !== this.round) return false;
     return this.bodies.get(id)?.accept(command, now) ?? false;
+  }
+  combat(id: string, value: unknown, sessionId: string, now: number) {
+    return (
+      this.bodies.get(id)?.combat.accept(value, sessionId, this.round, this.tick, now) ?? false
+    );
   }
   update(now: number) {
     const elapsed = Math.min(
@@ -92,12 +107,36 @@ export class Simulation {
     this.last = now;
     this.fraction = advance(this.fraction, elapsed, () => {
       this.tick++;
-      for (const body of this.bodies.values()) body.tick(now);
+      for (const target of Object.values(this.targets)) {
+        if (!target.reset) continue;
+        target.reset--;
+        if (!target.reset) target.health = training.health;
+      }
+      for (const [id, body] of this.bodies) {
+        body.tick(now);
+        const shot = body.combat.step(id, body.state, this.targets, now);
+        if (shot) this.shots.set(id, shot);
+      }
     });
+  }
+  frame(sessionId: string): Frame {
+    const frame: Frame = this.snapshot(sessionId);
+    if (this.shots.size) {
+      frame.shots = [...this.shots.values()];
+      this.shots.clear();
+    }
+    return frame;
   }
   snapshot(sessionId: string): Snapshot {
     const players: Snapshot["players"] = {};
-    for (const [id, body] of this.bodies) players[id] = { state: { ...body.state }, ack: body.ack };
-    return { sessionId, round: this.round, tick: this.tick, players };
+    for (const [id, body] of this.bodies)
+      players[id] = { state: { ...body.state }, ack: body.ack, combat: { ...body.combat.state } };
+    return {
+      sessionId,
+      round: this.round,
+      tick: this.tick,
+      players,
+      targets: structuredClone(this.targets),
+    };
   }
 }

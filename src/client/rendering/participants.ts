@@ -1,6 +1,6 @@
 import { type PerspectiveCamera, type Scene, Vector3 } from "three";
 import { spawn } from "../../shared/movement.ts";
-import type { Member, Snapshot } from "../../shared/protocol.ts";
+import type { Frame, Member, Snapshot } from "../../shared/protocol.ts";
 import { RemoteBuffer } from "../game/sync.ts";
 import { character } from "./character.ts";
 
@@ -47,9 +47,13 @@ export function participants(scene: Scene, container: HTMLElement) {
     push(frame, performance.now());
     return actors.get(local)?.model;
   }
-  function push(frame: Snapshot, now: number) {
-    for (const [id, { state }] of Object.entries(frame.players)) {
+  function push(frame: Frame, now: number) {
+    for (const [id, { state, combat }] of Object.entries(frame.players)) {
       const actor = actors.get(id);
+      actor?.model.updateWeapon(
+        combat,
+        frame.shots?.find((s) => s.shooter === id),
+      );
       if (actor?.marker) actor.buffer.push(state, now);
     }
   }

@@ -296,3 +296,37 @@ test("snapshot cadence stays independent of simulation and incoming command coun
   expect(change().snapshot.tick).toBe(10 * config.targetHz);
   expect(Math.abs(frames - 10 * config.snapshotHz)).toBeLessThanOrEqual(1);
 });
+
+test("pause freezes reload, cooldown and target health, invalidating pending combat", () => {
+  const { a, manager, start, step, change } = fixture(true);
+  const press = {
+    sessionId: a.sessionId,
+    seq: 1,
+    round: 1,
+    tick: 0,
+    type: "fire",
+    yaw: 0,
+    pitch: -0.14,
+  };
+  expect(manager.combat("a", press)).toBe(false);
+  start();
+  expect(manager.combat("other", press)).toBe(false);
+  manager.combat("a", press);
+  manager.combat("a", { ...press, seq: 2, type: "reload" });
+  step(34);
+  manager.action("a", { type: "pause" });
+  const frozen = change().snapshot;
+  expect(frozen.players[a.playerId]?.combat).toMatchObject({ cooldown: 6, reload: 45 });
+  expect(frozen.targets.A?.health).toBe(80);
+  expect(manager.combat("a", { ...press, seq: 3 })).toBe(false);
+  step(10000);
+  manager.action("a", { type: "resume" });
+  expect(change().snapshot).toEqual({ ...frozen, round: 2 });
+  expect(manager.combat("a", press)).toBe(false);
+  for (let i = 0; i < 15; i++) step(100);
+  manager.combat("a", { ...press, round: 2, tick: 46 });
+  manager.action("a", { type: "pause" });
+  manager.action("a", { type: "resume" });
+  change();
+  expect(step(70)?.players[a.playerId]?.combat.magazine).toBe(12);
+});

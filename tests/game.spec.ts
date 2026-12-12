@@ -66,7 +66,7 @@ test("prototype draws, moves, sprints, aims and freezes on pause", async ({ page
   await exit(page);
 });
 
-test("lock loss and denial recover, with one active session after re-entry", async ({ page }) => {
+test("lock recovery, solo shooting and reload work after re-entry", async ({ page }) => {
   await page.addInitScript(() => {
     let lock: Element | null = null;
     let attempts = 0;
@@ -101,6 +101,15 @@ test("lock loss and denial recover, with one active session after re-entry", asy
   await running(page);
   await expect(page.locator("canvas")).toHaveCount(1);
   await expect(page.locator("#drag")).toBeVisible();
+  await expect(page.locator("#magazine")).toHaveText("12");
+  await page.locator("#game canvas").click();
+  await expect(page.locator("#hitmarker")).toBeVisible();
+  await expect(page.locator("#magazine")).toHaveText("11");
+  await page.keyboard.press("r");
+  await expect(page.locator("#reloading")).toBeVisible();
+  await expect(page.locator("#reserve")).toHaveText("95");
+  await expect(page.locator("#magazine")).toHaveText("12");
+  await expect(page.locator("#reloading")).toBeHidden();
   await page.evaluate(() =>
     window.dispatchEvent(new MouseEvent("mousemove", { buttons: 1, movementX: 100 })),
   );
@@ -186,6 +195,26 @@ test("two browsers start together, move both ways, pause and recover a disconnec
         .toBeLessThan(initial.z - 0.3);
       await client.keyboard.up("w");
     }
+    // A peer pause must stop prediction even while a pointer request is pending.
+    await page.evaluate(() => {
+      HTMLCanvasElement.prototype.requestPointerLock = () => new Promise<void>(() => {});
+    });
+    // Turn the host's shoulder camera toward station A using the drag fallback.
+    await page.evaluate(() =>
+      window.dispatchEvent(new MouseEvent("mousemove", { buttons: 1, movementX: 85 })),
+    );
+    await page.locator("#game canvas").click();
+    await Promise.all([
+      expect(page.locator("#hitmarker")).toBeVisible(),
+      expect(guest.locator(".damage:visible")).toHaveText("20"),
+      ...both.map((client) =>
+        expect(client.locator(".station").first()).toHaveText(/Training target A · 80/),
+      ),
+    ]);
+    await expect(page.locator("#magazine")).toHaveText("11");
+    await expect(guest.locator("#magazine")).toHaveText("12");
+    await page.keyboard.press("r");
+    await expect(page.locator("#reloading")).toBeVisible();
     if (process.env.GAME_CAPTURE) {
       await expect(page.locator("#count")).toBeHidden();
       await expect(page.locator(".marker")).toBeVisible();
@@ -195,11 +224,8 @@ test("two browsers start together, move both ways, pause and recover a disconnec
       await page.setViewportSize({ width: 720, height: 480 });
     }
     await move(guest, page);
+    await expect(page.locator("#reserve")).toHaveText("95");
     await move(page, guest);
-    // A peer pause must stop prediction even while a pointer request is pending.
-    await page.evaluate(() => {
-      HTMLCanvasElement.prototype.requestPointerLock = () => new Promise<void>(() => {});
-    });
     await page.locator("#game canvas").click();
     await guest.keyboard.press("Escape");
     await Promise.all(both.map((client) => expect(client.locator("#paused")).toBeVisible()));
