@@ -67,7 +67,7 @@ Open the same address, confirm the status and switch languages. This serves comp
 | npm run lint      | Biome lint and formatting checks                                        |
 | npm run format    | Apply formatting and safe fixes                                         |
 | npm run test      | Vitest unit checks and real loopback server tests                       |
-| npm run test:e2e  | Playwright starts and checks the production build on loopback port 4179 |
+| npm run test:e2e  | Playwright checks the production build on a fresh local server per test |
 
 For browser tests, run the following after installation. On Linux, add --with-deps to the install command if browser system libraries are missing.
 

@@ -35,6 +35,7 @@ export function startGame(
   const actors = participants(scene, container);
   let player: ReturnType<typeof actors.sync>;
   const prediction = new Prediction();
+  let confirmed = spawn();
   let local = "",
     sessionId = "",
     round = 0,
@@ -70,6 +71,7 @@ export function startGame(
   Object.defineProperty(canvas, "snapshot", {
     get: () => ({
       tick: prediction.state.tick,
+      confirmed: { x: confirmed.x, z: confirmed.z },
       x: prediction.state.x,
       z: prediction.state.z,
       mode: prediction.state.mode,
@@ -166,7 +168,9 @@ export function startGame(
     round = frame.round;
     training.apply(frame, local);
     player = actors.sync(view.members, id, frame);
-    prediction.reset(frame.players[id] ?? { state: spawn(), ack: 0 });
+    const sample = frame.players[id] ?? { state: spawn(), ack: 0 };
+    confirmed = sample.state;
+    prediction.reset(sample);
     remainder = 0;
     if (view.phase === "running") {
       paused = false;
@@ -188,6 +192,7 @@ export function startGame(
       return;
     serverTick = frame.tick;
     training.apply(frame, local);
+    confirmed = sample.state;
     prediction.reconcile(sample);
     actors.push(frame, performance.now());
   }

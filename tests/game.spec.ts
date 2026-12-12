@@ -1,4 +1,5 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
+import { test } from "./fixtures.ts";
 
 test.use({ viewport: { width: 720, height: 480 } });
 
@@ -10,6 +11,7 @@ async function snapshot(page: Page) {
           snapshot: {
             playerId: string;
             characters: { id: string; x: number; z: number }[];
+            confirmed: { x: number; z: number };
             tick: number;
             x: number;
             z: number;
@@ -50,6 +52,13 @@ test("prototype draws, moves, sprints, aims and freezes on pause", async ({ page
   await page.keyboard.down("w");
   await expect.poll(async () => (await snapshot(page)).mode).toBe("sprint");
   await expect(page.locator("#energy")).not.toHaveJSProperty("value", 100);
+  // Sprint and the stamina bar are predicted. Pause discards inputs still awaiting a server tick.
+  await expect
+    .poll(async () => {
+      const { confirmed } = await snapshot(page);
+      return Math.hypot(confirmed.x - initial.x, confirmed.z - initial.z);
+    })
+    .toBeGreaterThan(0.1);
   await page.keyboard.press("Escape");
   await expect(page.locator("#paused")).toBeVisible();
   const stopped = await snapshot(page);
