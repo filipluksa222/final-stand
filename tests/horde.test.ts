@@ -186,7 +186,7 @@ test.each([1, 2])(
     expect(w.active).toHaveLength(1);
   },
 );
-test("co-op death blocks controls, respawns for free and requires both separate votes", () => {
+test("co-op downing blocks controls, respawns for free and requires both separate votes", () => {
   const sim = new Simulation(
     { ...encounter, spawnDelay: 0, locations: [{ x: 0.8, z: 7 }] },
     () => 0,
@@ -214,7 +214,8 @@ test("co-op death blocks controls, respawns for free and requires both separate 
     ),
   ).toBe(false);
   step();
-  expect(sim.snapshot("s").players.b).toEqual(before);
+  expect(before).toMatchObject({ life: "downed", bleed: 900 });
+  expect(sim.snapshot("s").players.b).toEqual({ ...before, bleed: 899 });
   const e = sim.waves.active[0];
   if (!e) throw Error("Walker missing");
   e.health = 0;

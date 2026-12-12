@@ -1,5 +1,6 @@
 import { config } from "../../shared/config.ts";
-import type { Frame, Member } from "../../shared/protocol.ts";
+import { difficultyFactors, enemies, toxicZone } from "../../shared/enemies.ts";
+import { type Frame, type Member, rescue } from "../../shared/protocol.ts";
 import { element } from "./element.ts";
 import { translate } from "./language.ts";
 import type { Preferences } from "./settings.ts";
@@ -16,8 +17,32 @@ export function showRun(frame: Frame, id: string, members: Member[], settings: P
   const t = translate(settings.language);
   const other = Object.entries(players).find(([key]) => key !== id)?.[1];
   element("team").hidden = !other;
-  if (other) text("team", `${t.team} · ${other.combat.health} ${t.hp}`);
-  text("wave", `${t.wave} ${run.wave}`);
+  const secondsLeft = (ticks: number) => Math.ceil(ticks / config.targetHz);
+  if (other) {
+    const status = other.alive
+      ? `${t.alive} · ${other.combat.health} ${t.hp}`
+      : other.life === "downed"
+        ? `${t.downed} · ${secondsLeft(other.bleed)} s`
+        : t.fallen;
+    text("team", `${t.team} · ${status}`);
+  }
+  text("wave", `${run.bossWave ? t.bossWave : t.wave} ${run.wave}`);
+  const boss = frame.enemies.find((e) => e[1] === "boss");
+  element("bossBar").hidden = !boss;
+  if (boss) {
+    const bar = element<HTMLMeterElement>("bossHealth");
+    bar.max = Math.round(enemies.boss.health * difficultyFactors[run.difficulty].health);
+    bar.value = boss[5];
+    const warning = frame.bossWindup
+      ? ` · ${boss[6] === "area" ? t.slam : t.strike} ${(frame.bossWindup / config.targetHz).toFixed(1)} s`
+      : "";
+    text("bossTitle", `${t.boss} · ${boss[5]}${warning}`);
+  }
+  const danger = frame.hazards.some(
+    (h) => Math.hypot(me.state.x - h.x, me.state.z - h.z) <= toxicZone.radius,
+  );
+  element("danger").hidden = !me.alive || (!danger && !me.protection);
+  text("danger", me.protection ? t.protected : t.poison);
   text("remaining", `${t.remaining} ${run.total - run.killed}`);
   text("kills", `${t.kills} ${me.score.kills}`);
   element("transition").hidden = run.phase !== "intermission";
@@ -27,8 +52,13 @@ export function showRun(frame: Frame, id: string, members: Member[], settings: P
     element<HTMLButtonElement>("skip").disabled = ready;
     text("skip", ready ? t.waitingReady : t.skip);
   }
-  text("dead", t.dead);
-  element("dead").hidden = me.alive || run.phase === "over";
+  element("dead").hidden = (me.alive && !me.canRevive) || run.phase === "over";
+  const progress = element<HTMLMeterElement>("revival");
+  progress.max = rescue.hold;
+  progress.value = me.canRevive ? (other?.revive ?? 0) : me.revive;
+  progress.hidden = !me.canRevive && !me.revive;
+  const timer = `${me.revive ? t.reviving : t.downed} · ${secondsLeft(me.bleed)} s`;
+  text("lifeMessage", me.canRevive ? t.revive : me.life === "downed" ? timer : t.dead);
   element("crosshair").hidden = element("weapon").hidden = !me.alive;
   if (run.phase !== "over") return;
   text("outcome", t.over);
@@ -53,6 +83,7 @@ export function showRun(frame: Frame, id: string, members: Member[], settings: P
     [t.total, "kills"],
     [t.heads, "headshots"],
     [t.damage, "damage"],
+    [t.revives, "revives"],
   ] as const)
     row(
       label,

@@ -1,9 +1,16 @@
 import { config } from "../shared/config.ts";
-import { activeCaps } from "../shared/enemies.ts";
-import type { Run } from "../shared/protocol.ts";
+import {
+  activeCaps,
+  difficultyFactors,
+  type Enemy,
+  enemies,
+  type Hazard,
+  toxicZone,
+} from "../shared/enemies.ts";
+import type { Difficulty, Run } from "../shared/protocol.ts";
 import { arena, type Position } from "../shared/world.ts";
-import { distance, navigation } from "./navigation.ts";
-import { advanceWalkers, createWalker, type Survivor, type Walker } from "./walkers.ts";
+import { distance, grid, visible } from "./navigation.ts";
+import { advanceWalkers, createWalker, hurt, type Survivor, type Walker } from "./walkers.ts";
 
 const perimeter: Position[] = [];
 const edge = arena.halfSize - 1;
@@ -11,13 +18,29 @@ for (let i = -edge + 1; i < edge; i += 2)
   for (const side of [-edge, edge]) perimeter.push({ x: i, z: side }, { x: side, z: i });
 
 export const balance = {
+  firstWave: 1,
+  bossInterval: 10,
+  // Repeat a short pattern instead of allocating an unbounded spawn queue.
+  pattern: [
+    "walker",
+    "runner",
+    "walker",
+    "brute",
+    "walker",
+    "runner",
+    "toxic",
+    "walker",
+    "walker",
+    "walker",
+  ] as Exclude<Enemy["type"], "boss">[],
+  introduction: { walker: 1, runner: 3, brute: 5, toxic: 7 },
   counts: [12, 18, 25, 33, 42, 52, 63, 75, 88, 100],
   growth: 13,
   solo: 0.65,
   speedStep: 0.025,
   maxSpeedFactor: 1.35,
   caps: activeCaps,
-  spawnInterval: 18,
+  spawnInterval: 30,
   spawnDelay: 9,
   safeDistance: 8,
   locations: perimeter,
@@ -25,20 +48,46 @@ export const balance = {
 };
 export type Rules = typeof balance;
 
-export function count(wave: number, solo: boolean, rules = balance) {
+export function count(
+  wave: number,
+  solo: boolean,
+  rules = balance,
+  difficulty: Difficulty = "normal",
+) {
   const { counts, growth } = rules;
   const total = counts[wave - 1] ?? (counts.at(-1) ?? 0) + (wave - counts.length) * growth;
-  return Math.max(1, Math.round(total * (solo ? rules.solo : 1)));
+  return Math.max(
+    1,
+    Math.round(total * difficultyFactors[difficulty].count * (solo ? rules.solo : 1)),
+  );
 }
-export function spawnPoint(start: number, players: Survivor[], active: Walker[], rules = balance) {
+export function scheduled(wave: number, index: number, rules = balance): Enemy["type"] {
+  if (index === 0 && wave % rules.bossInterval === 0) return "boss";
+  const type = rules.pattern[index % rules.pattern.length] ?? "walker";
+  return wave >= rules.introduction[type] ? type : "walker";
+}
+export function spawnPoint(
+  start: number,
+  players: Survivor[],
+  active: Walker[],
+  rules = balance,
+  type: Enemy["type"] = "walker",
+) {
+  const navigation = grid(type);
+  const goals = players.flatMap((s) => {
+    const goal = s.combat.state.health && navigation.approach(s.state, enemies[type].attack.reach);
+    return goal ? [goal] : [];
+  });
   const sites = rules.locations;
   for (let i = 0; i < sites.length; i++) {
     const p = sites[(start + i) % sites.length];
     if (
       p &&
       players.every((s) => distance(p, s.state) >= rules.safeDistance) &&
-      active.every((e) => distance(p, e) > 1) &&
-      players.some((s) => s.combat.state.health && navigation.reachable(p, s.state))
+      active.every(
+        (e) => distance(p, e) > Math.max(1, enemies[e.type].radius + enemies[type].radius),
+      ) &&
+      goals.some((goal) => navigation.reachable(p, goal))
     )
       return p;
   }
@@ -48,6 +97,8 @@ export class Waves {
   run: Run = {
     phase: "preparing",
     wave: 0,
+    difficulty: "normal",
+    bossWave: false,
     completed: 0,
     total: 0,
     pending: 0,
@@ -57,6 +108,7 @@ export class Waves {
     ticks: 0,
   };
   active: Walker[] = [];
+  hazards: Hazard[] = [];
   private nextId = 1;
   private spawnIn = 0;
   private rules: Rules;
@@ -68,9 +120,10 @@ export class Waves {
   begin(players: ReadonlyMap<string, Survivor>) {
     const r = this.run;
     if (r.phase !== "preparing" && r.phase !== "intermission") return;
+    r.wave = r.phase === "preparing" ? this.rules.firstWave : r.wave + 1;
     r.phase = "active";
-    r.wave++;
-    r.pending = r.total = count(r.wave, players.size === 1, this.rules);
+    r.bossWave = r.wave % this.rules.bossInterval === 0;
+    r.pending = r.total = count(r.wave, players.size === 1, this.rules, r.difficulty);
     r.ready = [];
     r.intermission = r.killed = this.spawnIn = 0;
     this.spawn(players);
@@ -80,15 +133,25 @@ export class Waves {
     if (!this.run.pending || this.active.length >= (players.size === 1 ? caps.solo : caps.coop))
       return;
     if (this.spawnIn > 0 && --this.spawnIn) return;
+    const type = scheduled(this.run.wave, this.run.total - this.run.pending, this.rules);
     const p = spawnPoint(
       Math.floor(this.random() * locations.length),
       [...players.values()],
       this.active,
       this.rules,
+      type,
     );
     this.spawnIn = spawnInterval;
     if (!p) return;
-    this.active.push(createWalker(this.nextId++, p, spawnDelay));
+    this.active.push(
+      createWalker(
+        this.nextId++,
+        p,
+        spawnDelay,
+        type,
+        difficultyFactors[this.run.difficulty].health,
+      ),
+    );
     this.run.pending--;
   }
   ready(id: string, wave: number) {
@@ -106,21 +169,42 @@ export class Waves {
       if (!--r.intermission || living().every(([id]) => r.ready.includes(id))) this.begin(players);
       return;
     }
+    const factor = difficultyFactors[r.difficulty].damage;
+    for (const zone of this.hazards) {
+      zone.remaining--;
+      if (zone.remaining % (toxicZone.interval * config.targetHz) === 0)
+        for (const p of players.values())
+          if (distance(p.state, zone) <= toxicZone.radius && visible(zone, p.state))
+            hurt(p, toxicZone.damage * factor);
+    }
+    while (this.hazards[0]?.remaining === 0) this.hazards.shift();
     for (let i = this.active.length - 1; i >= 0; i--) {
-      if (this.active[i]?.health === 0) {
+      const e = this.active[i];
+      if (e?.health === 0) {
+        if (e.type === "toxic") {
+          if (this.hazards.length === toxicZone.limit) this.hazards.shift();
+          this.hazards.push({
+            id: e.id,
+            x: e.x,
+            z: e.z,
+            remaining: toxicZone.seconds * config.targetHz,
+          });
+        }
         this.active.splice(i, 1);
         r.killed++;
       }
     }
     const speed = Math.min(this.rules.maxSpeedFactor, 1 + (r.wave - 1) * this.rules.speedStep);
-    advanceWalkers(this.active, players, r.ticks, speed);
+    advanceWalkers(this.active, players, r.ticks, speed, factor);
     if (!living().length) {
       r.phase = "over";
       this.active = [];
+      this.hazards = [];
     } else if (!r.pending && !this.active.length && r.killed === r.total) {
       r.phase = "intermission";
       r.completed = r.wave;
       r.intermission = this.rules.intermission;
+      this.hazards = [];
       supply();
     } else this.spawn(players);
   }

@@ -3,7 +3,14 @@ import "@fontsource/barlow-condensed/900.css";
 import "./ui/style.css";
 import { config } from "../shared/config.ts";
 import { movement } from "../shared/movement.ts";
-import type { Action, Failure, Mode, SessionView } from "../shared/protocol.ts";
+import {
+  type Action,
+  type Difficulty,
+  difficulties,
+  type Failure,
+  type Mode,
+  type SessionView,
+} from "../shared/protocol.ts";
 import { connect, remember, type Status, savedTicket } from "./network/status.ts";
 import { element } from "./ui/element.ts";
 import { translate } from "./ui/language.ts";
@@ -34,6 +41,7 @@ const results = element<HTMLDialogElement>("results");
 results.oncancel = (event) => event.preventDefault();
 const paused = element<HTMLDialogElement>("paused");
 const preferencesDialog = element<HTMLDialogElement>("preferences");
+const soloLevel = element<HTMLSelectElement>("soloLevel");
 const locale = element<HTMLSelectElement>("locale");
 const speed = element<HTMLInputElement>("speed");
 const field = element<HTMLInputElement>("field");
@@ -67,6 +75,7 @@ function render() {
     "build",
     "notice",
     "difficulty",
+    "soloDifficulty",
     "leave",
     "displayName",
     "map",
@@ -89,6 +98,9 @@ function render() {
     "back",
   ] as const)
     element(key).textContent = labels[key];
+  const selected = soloLevel.value || "normal";
+  soloLevel.replaceChildren(...difficulties.map((d) => new Option(labels[d], d)));
+  soloLevel.value = selected;
   element("controls").replaceChildren(
     ...labels.controls.map((label) => {
       const hint = document.createElement("span");
@@ -291,6 +303,8 @@ function scene(mode: Mode) {
     combat: (intent) => {
       if (socket.connected) socket.emit("combat", intent);
     },
+    revive: (sessionId, round, wave, held) =>
+      action({ type: "revive", sessionId, round, wave, held }),
     ready: (sessionId, round, wave) => action({ type: "nextWave", sessionId, round, wave }),
     pause: () => action({ type: "pause" }),
     dragHint: (show) => {
@@ -314,7 +328,12 @@ function join(mode: Mode) {
     scene(mode);
     if (mode === "singleplayer") session?.lock();
     renderSession();
-    socket.emit("join", mode, settings.name || translate(settings.language).player);
+    socket.emit(
+      "join",
+      mode,
+      settings.name || translate(settings.language).player,
+      mode === "singleplayer" ? (soloLevel.value as Difficulty) : "normal",
+    );
   } catch {
     sceneError();
   }

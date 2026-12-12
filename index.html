@@ -16,11 +16,19 @@
         <div id="progress">
           <b id="wave"></b><span id="remaining"></span><span id="kills"></span>
         </div>
+        <div id="bossBar" hidden>
+          <span id="bossTitle"></span>
+          <meter id="bossHealth" min="0" aria-labelledby="bossTitle"></meter>
+        </div>
+        <div id="danger" hidden></div>
         <div id="team" hidden></div>
         <div id="transition" hidden>
           <span id="next"></span><button id="skip" type="button"></button>
         </div>
-        <div id="dead" hidden></div>
+        <div id="dead" hidden>
+          <span id="lifeMessage"></span>
+          <meter id="revival" min="0" aria-labelledby="lifeMessage"></meter>
+        </div>
         <span id="ping"></span>
         <div id="count" hidden></div>
         <div id="drag" hidden></div>
@@ -105,6 +113,9 @@
     </header>
     <main>
       <h1>FINAL <span>STAND</span></h1>
+      <label id="soloChoice" for="soloLevel"
+        ><span id="soloDifficulty">Solo difficulty</span><select id="soloLevel"></select></label
+      >
       <div id="menu"></div>
       <p id="notice"></p>
       <p id="message" aria-live="polite" hidden></p>

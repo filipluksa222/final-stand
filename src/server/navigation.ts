@@ -1,4 +1,5 @@
-import { enemies } from "../shared/enemies.ts";
+import { trace } from "../shared/aim.ts";
+import { type Enemy, enemies } from "../shared/enemies.ts";
 import { arena, type Position, type Solid, world } from "../shared/world.ts";
 
 interface Cell extends Position {
@@ -86,6 +87,25 @@ export class Navigation {
       }
     return best;
   }
+  // Large enemies cannot occupy a player's exact position against a wall.
+  // Route to a legal melee position with a clear strike instead.
+  approach(p: Position, reach: number): Position | undefined {
+    if (this.clear(p, p)) return p;
+    if (!navigation.clear(p, p)) return;
+    let best: Cell | undefined;
+    let limit = reach;
+    for (let x = Math.ceil((p.x - reach) / spacing); x <= (p.x + reach) / spacing; x++)
+      for (let z = Math.ceil((p.z - reach) / spacing); z <= (p.z + reach) / spacing; z++) {
+        const c = this.cells.get(key(x, z));
+        if (!c) continue;
+        const d = distance(c, p);
+        if (d <= limit && visible(c, p)) {
+          best = c;
+          limit = d;
+        }
+      }
+    return best;
+  }
   reachable(a: Position, b: Position) {
     if (this.clear(a, b)) return true;
     const start = this.nearest(a);
@@ -132,3 +152,32 @@ export class Navigation {
   }
 }
 export const navigation = new Navigation(world, enemies.walker.radius);
+
+export function visible(a: Position, b: Position) {
+  return (
+    trace({ x: a.x, y: 0.5, z: a.z }, { x: b.x - a.x, y: 0, z: b.z - a.z }, 1, []).distance === 1
+  );
+}
+
+const grids = new Map([[enemies.walker.radius, navigation]]);
+export function grid(type: Enemy["type"]) {
+  const { radius } = enemies[type];
+  let nav = grids.get(radius);
+  if (!nav) {
+    nav = new Navigation(world, radius);
+    grids.set(radius, nav);
+  }
+  return nav;
+}
+// Pay for distinct grids at startup rather than on a special's first spawn tick.
+for (const type of Object.keys(enemies) as Enemy["type"][]) grid(type);
+
+export function searchStats() {
+  let searches = 0,
+    expanded = 0;
+  for (const nav of grids.values()) {
+    searches += nav.searches;
+    expanded += nav.expanded;
+  }
+  return { searches, expanded };
+}

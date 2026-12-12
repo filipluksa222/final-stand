@@ -37,7 +37,7 @@ const maxObservationAge = Math.ceil(
 );
 export class Combat {
   state = equip();
-  score: Score = { kills: 0, headshots: 0, damage: 0 };
+  score: Score = { revives: 0, kills: 0, headshots: 0, damage: 0 };
   private latest = 0;
   private pending: { intent: Intent; received: number }[] = [];
 

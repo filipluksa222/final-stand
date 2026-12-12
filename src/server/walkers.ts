@@ -2,12 +2,11 @@ import { type CombatState, resolveDamage } from "../shared/combat.ts";
 import { config } from "../shared/config.ts";
 import { type Enemy, enemies } from "../shared/enemies.ts";
 import { move, type Position, world } from "../shared/world.ts";
-import { distance, navigation } from "./navigation.ts";
+import { distance, grid, visible } from "./navigation.ts";
 
-const walker = enemies.walker;
-const { attack } = walker;
 export interface Survivor {
   state: Position;
+  protection?: number;
   combat: { state: CombatState };
 }
 export interface Walker extends Enemy {
@@ -15,23 +14,31 @@ export interface Walker extends Enemy {
   rethink: number;
   windup: number;
   cooldown: number;
+  areaCooldown: number;
   delay: number;
   route: Position[];
   repath: number;
 }
-export function createWalker(id: number, p: Position, delay = 0): Walker {
+export function createWalker(
+  id: number,
+  p: Position,
+  delay = 0,
+  type: Enemy["type"] = "walker",
+  healthFactor = 1,
+): Walker {
   return {
     id,
     x: p.x,
     z: p.z,
-    type: "walker",
-    health: walker.health,
+    type,
+    health: Math.round(enemies[type].health * healthFactor),
     yaw: 0,
     behavior: "spawn",
     target: "",
     rethink: 0,
     windup: 0,
     cooldown: 0,
+    areaCooldown: 0,
     delay,
     route: [],
     repath: 0,
@@ -41,12 +48,15 @@ export function createWalker(id: number, p: Position, delay = 0): Walker {
 type Players = ReadonlyMap<string, Survivor>;
 
 export function selectTarget(e: Walker, players: Players) {
+  const navigation = grid(e.type);
   let best = "",
     score = Infinity;
   for (const [id, p] of players) {
     if (!p.combat.state.health) continue;
     const d = distance(e, p.state) - (e.target === id ? 0.8 : 0);
-    if (d < score && navigation.reachable(e, p.state)) {
+    if (d >= score) continue;
+    const goal = navigation.approach(p.state, enemies[e.type].attack.reach);
+    if (goal && navigation.reachable(e, goal)) {
       best = id;
       score = d;
     }
@@ -58,9 +68,10 @@ function steer(e: Walker, goal: Position, horde: Walker[], speed: number) {
   const length = distance(e, goal);
   let dx = (goal.x - e.x) / Math.max(speed, length),
     dz = (goal.z - e.z) / Math.max(speed, length);
-  const gap = 2 * walker.radius;
+  const { radius } = enemies[e.type];
   for (const other of horde) {
     if (other === e) continue;
+    const gap = radius + enemies[other.type].radius;
     const x = e.x - other.x,
       z = e.z - other.z;
     if (Math.abs(x) >= gap || Math.abs(z) >= gap) continue;
@@ -76,10 +87,23 @@ function steer(e: Walker, goal: Position, horde: Walker[], speed: number) {
   }
   const scale = speed / Math.max(1, Math.hypot(dx, dz));
   e.yaw = Math.atan2(dx, -dz);
-  move(e, dx * scale, dz * scale, walker.radius, world);
+  move(e, dx * scale, dz * scale, radius, world);
 }
 
-export function advanceWalkers(horde: Walker[], players: Players, tick: number, scale: number) {
+export function hurt(p: Survivor, damage: number) {
+  if (!p.protection && p.combat.state.health)
+    Object.assign(p.combat.state, resolveDamage(p.combat.state, damage));
+}
+
+const ticks = (seconds: number) => Math.ceil(seconds * config.targetHz);
+
+export function advanceWalkers(
+  horde: Walker[],
+  players: Players,
+  tick: number,
+  scale: number,
+  damageFactor = 1,
+) {
   let budget = 2;
   for (const e of horde) {
     if (!e.health) continue;
@@ -87,7 +111,23 @@ export function advanceWalkers(horde: Walker[], players: Players, tick: number, 
       e.delay--;
       continue;
     }
+    const { attack, speed } = enemies[e.type];
+    const navigation = grid(e.type);
     if (e.cooldown) e.cooldown--;
+    if (e.areaCooldown) e.areaCooldown--;
+    // A ground slam commits at the boss's feet. Recheck each survivor only at impact.
+    const { area } = enemies.boss;
+    if (e.behavior === "area") {
+      if (!--e.windup) {
+        for (const player of players.values())
+          if (distance(e, player.state) <= area.reach && visible(e, player.state))
+            hurt(player, area.damage * damageFactor);
+        e.areaCooldown = ticks(area.cooldown);
+        e.cooldown = ticks(area.recovery);
+        e.behavior = "recover";
+      }
+      continue;
+    }
     if (tick >= e.rethink || !players.get(e.target)?.combat.state.health) {
       const target = selectTarget(e, players);
       if (target !== e.target) {
@@ -103,25 +143,41 @@ export function advanceWalkers(horde: Walker[], players: Players, tick: number, 
       e.behavior = "idle";
       continue;
     }
-    const direct = navigation.clear(e, p.state);
-    if (direct && distance(e, p.state) <= attack.reach) {
+    const range = distance(e, p.state);
+    if (
+      e.type === "boss" &&
+      !e.cooldown &&
+      !e.areaCooldown &&
+      range <= area.reach &&
+      visible(e, p.state)
+    ) {
+      e.behavior = "area";
+      e.windup = ticks(area.windup);
+      continue;
+    }
+    if (range <= attack.reach && visible(e, p.state)) {
       e.yaw = Math.atan2(p.state.x - e.x, e.z - p.state.z);
       if (e.cooldown) {
         e.behavior = "recover";
         continue;
       }
       e.behavior = "attack";
-      if (!e.windup) e.windup = Math.ceil(attack.windup * config.targetHz);
+      if (!e.windup) e.windup = ticks(attack.windup);
       else if (!--e.windup) {
-        Object.assign(p.combat.state, resolveDamage(p.combat.state, attack.damage));
-        e.cooldown = Math.ceil(attack.cooldown * config.targetHz);
+        hurt(p, attack.damage * damageFactor);
+        e.cooldown = ticks(attack.cooldown);
         e.behavior = "recover";
       }
       continue;
     }
     e.windup = 0;
-    let goal: Position = p.state;
-    if (direct) {
+    let goal = navigation.approach(p.state, attack.reach);
+    if (!goal) {
+      e.behavior = "idle";
+      e.rethink = 0;
+      continue;
+    }
+    if (navigation.clear(e, goal)) {
       e.route = [];
       e.repath = 0;
     } else {
@@ -131,7 +187,7 @@ export function advanceWalkers(horde: Walker[], players: Players, tick: number, 
       }
       if (tick >= e.repath && budget > 0) {
         budget--;
-        e.route = navigation.path(e, p.state);
+        e.route = navigation.path(e, goal);
         e.repath = tick + 23 + (e.id % 13);
       }
       // Skip redundant grid corners only with full footprint clearance.
@@ -144,6 +200,6 @@ export function advanceWalkers(horde: Walker[], players: Players, tick: number, 
       goal = e.route[0];
     }
     e.behavior = "chase";
-    steer(e, goal, horde, (walker.speed * scale) / config.targetHz);
+    steer(e, goal, horde, (speed * scale) / config.targetHz);
   }
 }

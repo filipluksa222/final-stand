@@ -8,6 +8,7 @@ interface Actor {
   accent: number;
   model: ReturnType<typeof character>;
   marker?: HTMLElement;
+  downed?: boolean;
   buffer: RemoteBuffer;
 }
 
@@ -48,22 +49,25 @@ export function participants(scene: Scene, container: HTMLElement) {
     return actors.get(local)?.model;
   }
   function push(frame: Frame, now: number) {
-    for (const [id, { state, combat }] of Object.entries(frame.players)) {
+    for (const [id, { state, combat, life }] of Object.entries(frame.players)) {
       const actor = actors.get(id);
       actor?.model.updateWeapon(
         combat,
         frame.shots?.find((s) => s.shooter === id),
       );
       if (actor?.marker) {
-        if (!actor.model.root.visible && combat.health) actor.buffer = new RemoteBuffer();
-        actor.model.root.visible = combat.health > 0;
+        if (!actor.model.root.visible || actor.downed !== (life === "downed"))
+          actor.buffer = new RemoteBuffer();
+        actor.downed = life === "downed";
+        actor.marker.classList.toggle("downed", actor.downed);
+        actor.model.root.visible = life !== "dead";
         actor.buffer.push(state, now);
       }
     }
   }
   function draw(camera: PerspectiveCamera, dt: number, now: number) {
     camera.updateMatrixWorld();
-    for (const { model, marker, buffer } of actors.values()) {
+    for (const { model, marker, buffer, downed } of actors.values()) {
       if (!marker) continue;
       const p = buffer.sample(now);
       if (!p || !model.root.visible) {
@@ -72,8 +76,8 @@ export function participants(scene: Scene, container: HTMLElement) {
       }
       model.root.position.set(p.x, 0, p.z);
       model.root.rotation.y = -p.yaw;
-      model.pose(p, dt, 0, 1);
-      point.set(p.x, 2.1, p.z).project(camera);
+      model.pose(p, dt, 0, 1, downed);
+      point.set(p.x, downed ? 1.4 : 2.1, p.z).project(camera);
       marker.hidden = Math.abs(point.z) > 1 || Math.abs(point.x) > 1 || Math.abs(point.y) > 1;
       marker.style.left = `${(1 + point.x) * 50}%`;
       marker.style.top = `${(1 - point.y) * 50}%`;
