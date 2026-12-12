@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import type { Storage } from "./storage.ts";
+import { type Storage, storageDiagnostic } from "./storage.ts";
 
 function profileId(secret: string) {
   return createHash("sha256").update(secret).digest("hex");
@@ -54,8 +54,8 @@ export async function bootstrap(
         "Set-Cookie",
         `${cookieName(secure)}=${secret}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Strict${secure ? "; Secure" : ""}`,
       );
-    } catch {
-      console.error("Profile creation failed");
+    } catch (error) {
+      console.error("Profile creation failed", storageDiagnostic(error));
       res.writeHead(503).end();
       return;
     }

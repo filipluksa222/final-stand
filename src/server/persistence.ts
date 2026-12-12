@@ -2,14 +2,14 @@ import type { Result, SaveStatus } from "../shared/protocol.ts";
 import type { Checkpoint } from "./checkpoint.ts";
 import { finalize, InvalidProfile, type Profile, saveWave } from "./profiles.ts";
 import type { RunEvents } from "./sessions.ts";
-import type { Storage } from "./storage.ts";
+import { type Storage, storageDiagnostic } from "./storage.ts";
 
 export function failure(error: unknown) {
   if (error instanceof InvalidProfile || (error as NodeJS.ErrnoException)?.code === "ENOENT") {
     console.error("Profile missing, invalid or incompatible");
     return "invalidSave";
   }
-  console.error("Profile storage unavailable");
+  console.error("Profile storage unavailable", storageDiagnostic(error));
   return "saveFailed";
 }
 

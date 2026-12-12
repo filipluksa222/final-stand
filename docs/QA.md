@@ -7,21 +7,21 @@ Target system is a Ryzen 5 7600X, RTX 4060 Ti and 32 GB DDR5. Install Git for Wi
 In PowerShell, start in the parent folder where you want the checkout. For a fresh clone run
 
 ```powershell
-git clone --branch feat/audio-optimization-qa https://github.com/filipluksa222/final-stand.git
+git clone --branch fix/windows-storage-compatibility https://github.com/filipluksa222/final-stand.git
 Set-Location .\final-stand
 ```
 
-For an existing clean checkout, use this instead. Keep any local edits separately.
+For an existing clean checkout, stop the old server with Ctrl+C and use this instead. Keep any local edits separately.
 
 ```powershell
 Set-Location .\final-stand
 git status --short
 git fetch origin
-git switch feat/audio-optimization-qa
-git pull --ff-only origin feat/audio-optimization-qa
+git switch fix/windows-storage-compatibility
+git pull --ff-only origin fix/windows-storage-compatibility
 ```
 
-Then run the following in the repository. Stop on any error. The dedicated local data directory keeps test runs separate from normal saves. Use a fresh browser profile for these runs.
+Then run the following in the repository. Stop on any error. The dedicated local data directory keeps test runs separate from normal saves. Use the same browser profile and URL throughout the restart check.
 
 ```powershell
 git rev-parse HEAD
@@ -42,6 +42,14 @@ Start-Process "http://127.0.0.1:3000/?perf=1"
 ```
 
 Wait for **Server online**. Stop the server with Ctrl+C when finished. No Playwright install is needed for human tests. Use the plain URL without `?perf=1` for normal play.
+
+### Windows storage check (007B)
+
+Keep existing JSON files in `data\qa` and retain browser cookies. Earlier failed first visits may have left files without issuing a cookie. A new first visit can create its own profile alongside them. Reload the page and check that the storage warning clears. If it persists, record only the server operation and error code. Do not share cookies, filenames or file contents.
+
+Clear a solo wave and wait for **Saved**. Stop the server with Ctrl+C, run `npm.cmd start` in the same PowerShell window and reload the same URL. Choose **Continue Game** and verify the completed wave, equipment and balance in the shopping break.
+
+The Windows CI job runs `npm.cmd run test -- tests/persistence.test.ts tests/ownership.test.ts` after installation. It includes a real server restart and Continue with the original cookie. Linux runs the full suite including Chromium.
 
 ### Capture a sample
 
@@ -130,7 +138,7 @@ The 20 production client files total 899,942 bytes, including notices and fonts.
 ### V1 checklist
 
 - [x] **Implemented** — Approved single-session V1 play, persistence, two languages, three graphics presets and configurable sound. Development labels remain for 0.9.0.
-- [x] **Automatically verified** — Typecheck, lint, production build, 198 unit/integration checks and 16 Chromium scenarios. The merged automatic-fire correction raised the starting count from 180 to 185. Coverage includes four difficulties, all six firearms and melee, five enemies, ten upgrade categories, three grenades, drops, wallets, purchases, transfers, rescue and wave respawn. Browser flows cover real WebGL, camera and movement, synchronized co-op, pause/recovery, solo shock and self-revive, checkpoint restart, read-only observation, preferences and real audio source lifecycle. Lighting math, saved time and records also have deterministic coverage. These are complementary checks across suites.
+- [x] **Automatically verified** — Typecheck, lint, production build, 203 unit/integration checks and 16 Chromium scenarios. The merged automatic-fire correction raised the starting count from 180 to 185. Coverage includes four difficulties, all six firearms and melee, five enemies, ten upgrade categories, three grenades, drops, wallets, purchases, transfers, rescue and wave respawn. Browser flows cover real WebGL, camera and movement, synchronized co-op, pause/recovery, solo shock and self-revive, checkpoint restart, read-only observation, preferences and real audio source lifecycle. Lighting math, saved time and records also have deterministic coverage. These are complementary checks across suites.
 - [x] **Manually verified** — Reviewed approved scope against code and regression cases, package and protocol versions, asset origin, balance calculations and probe results. No human listening or full human playthrough was performed.
 - [ ] **Owner hardware testing pending** — Record the matrix above, review audio quality, pacing, accessibility and repeat-session behavior, and resolve any release-blocking findings.
 - [ ] **Production deployment pending** — Task 008 owns owner approval, production configuration, backups, rollback, deployment and smoke testing.
