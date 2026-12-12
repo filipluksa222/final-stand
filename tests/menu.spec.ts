@@ -4,7 +4,7 @@ test("development menu and language selection", async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveTitle("FINAL STAND");
   await expect(page.getByRole("heading")).toHaveText("FINAL STAND");
-  await expect(page.locator("#version")).toHaveText("v0.1.0");
+  await expect(page.locator("#version")).toHaveText("v0.2.0");
   const menu = page.locator("#menu button");
   await expect(menu).toHaveText([
     "Singleplayer",
@@ -13,8 +13,10 @@ test("development menu and language selection", async ({ page }) => {
     "Statistics",
     "Settings",
   ]);
-  await expect(page.locator("#menu button:disabled")).toHaveCount(5);
-  await expect(page.getByText(/All options are unavailable/)).toBeVisible();
+  await expect(menu.first()).toBeEnabled();
+  await expect(menu.last()).toBeEnabled();
+  await expect(page.locator("#menu button:disabled")).toHaveCount(3);
+  await expect(page.getByText(/Singleplayer is a movement prototype/)).toBeVisible();
   await expect(page.getByRole("status")).toHaveText("Server online");
   await page.getByTitle("Hrvatski").click();
   await expect(page.locator("html")).toHaveAttribute("lang", "hr");

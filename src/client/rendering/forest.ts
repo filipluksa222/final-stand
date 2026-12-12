@@ -1,5 +1,5 @@
 import * as T from "three";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { batch } from "./batch.ts";
 
 function texture(width: number, height: number, paint: (ctx: CanvasRenderingContext2D) => void) {
   const canvas = document.createElement("canvas");
@@ -68,33 +68,7 @@ export function forest(container: HTMLElement, unavailable: () => void) {
   Object.assign(moon.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14 });
   moon.shadow.normalBias = 0.035;
   scene.add(ambient, moon);
-  const shapes: T.BufferGeometry[] = [];
-  const cube = new T.BoxGeometry();
-  const pine = new T.ConeGeometry(1, 1, 7);
-  const rock = new T.DodecahedronGeometry();
-  const color = new T.Color();
-  // Bake static shapes into one vertex-coloured mesh.
-  function shape(
-    base: T.BufferGeometry,
-    tint: number,
-    x: number,
-    y: number,
-    z: number,
-    w: number,
-    h: number,
-    d: number,
-    angle = 0,
-    tilt = 0,
-  ) {
-    const geo = base.index ? base.toNonIndexed() : base.clone();
-    geo.deleteAttribute("uv");
-    geo.scale(w, h, d).rotateZ(tilt).rotateY(angle).translate(x, y, z);
-    color.setHex(tint);
-    const colors = new Float32Array(geo.getAttribute("position").count * 3);
-    for (let i = 0; i < colors.length; i += 3) color.toArray(colors, i);
-    geo.setAttribute("color", new T.BufferAttribute(colors, 3));
-    shapes.push(geo);
-  }
+  const { shape, cube, pine, rock, bake } = batch();
   shape(cube, 0x263e40, 0, -0.16, 0, 110, 0.3, 110);
   function tree(x: number, z: number, h: number) {
     shape(cube, 0x29232a, x, h * 0.34, z, h * 0.045, h * 0.7, h * 0.045);
@@ -169,6 +143,7 @@ export function forest(container: HTMLElement, unavailable: () => void) {
     c.fillStyle = g;
     c.fillRect(0, 0, 128, 128);
   });
+  const paneGeometry = new T.BoxGeometry();
   const gold = new T.MeshBasicMaterial({ color: 0xffd77e, fog: false });
   const haze = new T.SpriteMaterial({
     map: glow,
@@ -178,7 +153,7 @@ export function forest(container: HTMLElement, unavailable: () => void) {
     depthWrite: false,
   });
   function windowLight(x: number, y: number, z: number, size: number) {
-    const pane = new T.Mesh(cube, gold);
+    const pane = new T.Mesh(paneGeometry, gold);
     pane.scale.set(size, size, 0.08);
     pane.rotation.y = yaw;
     pane.position.set(
@@ -228,15 +203,8 @@ export function forest(container: HTMLElement, unavailable: () => void) {
         );
     }
   }
-  const terrain = new T.Mesh(
-    mergeGeometries(shapes),
-    new T.MeshStandardMaterial({ vertexColors: true, flatShading: true }),
-  );
-  terrain.castShadow = true;
-  terrain.receiveShadow = true;
+  const terrain = bake();
   scene.add(terrain);
-  for (const geometry of [...shapes, pine, rock]) geometry.dispose();
-  shapes.length = 0;
   const motes = new T.Points(
     new T.BufferGeometry().setAttribute(
       "position",
@@ -281,7 +249,7 @@ export function forest(container: HTMLElement, unavailable: () => void) {
       motes.material,
       sky,
       glow,
-      cube,
+      paneGeometry,
       gold,
       haze,
       moon.shadow,

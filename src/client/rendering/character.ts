@@ -1,0 +1,133 @@
+import * as T from "three";
+import { movement, type PlayerState } from "../../shared/movement.ts";
+
+export function character(scene: T.Scene) {
+  const root = new T.Group();
+  scene.add(root);
+  const cube = new T.BoxGeometry();
+  const cap = new T.SphereGeometry(0.5, 9, 6);
+  const materials = new Map<number, T.MeshStandardMaterial>();
+  const jacket = 0xb44624,
+    trim = 0xf5af48,
+    leather = 0x513328,
+    pants = 0x31434b,
+    boot = 0x221f23;
+  function joint(parent: T.Group, x: number, y: number, z: number) {
+    const group = new T.Group();
+    group.position.set(x, y, z);
+    parent.add(group);
+    return group;
+  }
+  function part(
+    parent: T.Group,
+    color: number,
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    d: number,
+    geometry: T.BufferGeometry = cube,
+  ) {
+    let material = materials.get(color);
+    if (!material) {
+      material = new T.MeshStandardMaterial({ color, flatShading: true });
+      materials.set(color, material);
+    }
+    const mesh = new T.Mesh(geometry, material);
+    mesh.position.set(x, y, z);
+    mesh.scale.set(w, h, d);
+    parent.add(mesh);
+    return mesh;
+  }
+  const hips = joint(root, 0, 0.84, 0);
+  const chest = joint(hips, 0, 0, 0);
+  part(hips, pants, 0, 0.015, 0, 0.41, 0.19, 0.28);
+  part(chest, jacket, 0, 0.34, 0, 0.47, 0.55, 0.32);
+  part(chest, leather, 0, 0.105, 0, 0.49, 0.08, 0.34);
+  part(chest, 0x542a24, 0, 0.61, 0, 0.41, 0.13, 0.38, cap);
+  const head = joint(chest, 0, 0.65, 0);
+  part(head, 0xb87b51, 0, 0.12, -0.01, 0.29, 0.31, 0.3);
+  part(head, 0x382820, 0, 0.16, 0.08, 0.31, 0.2, 0.18);
+  part(head, 0x382820, 0, 0.025, -0.065, 0.3, 0.11, 0.235);
+  part(head, 0x21353a, 0, 0.265, 0, 0.38, 0.35, 0.405, cap);
+  part(head, 0x172b32, 0, 0.225, 0, 0.345, 0.09, 0.36);
+  part(head, trim, 0.087, 0.22, 0.183, 0.06, 0.046, 0.01);
+  part(chest, 0x22302f, 0, 0.355, 0.226, 0.39, 0.49, 0.22);
+  part(chest, 0x53624b, 0, 0.37, 0.255, 0.36, 0.445, 0.22);
+  part(chest, 0x384437, 0, 0.27, 0.36, 0.31, 0.18, 0.08);
+  part(chest, 0x788460, 0, 0.51, 0.35, 0.38, 0.14, 0.075);
+  part(chest, trim, 0, 0.28, 0.403, 0.1, 0.04, 0.01);
+  const limbs = [-1, 1].map((side) => {
+    part(head, boot, side * 0.067, 0.14, -0.165, 0.04, 0.025, 0.015);
+    part(chest, leather, side * 0.16, 0.4, 0, 0.055, 0.46, 0.354);
+    part(chest, leather, side * 0.11, 0.415, 0.39, 0.04, 0.265, 0.02);
+    const arm = joint(chest, side * 0.315, 0.525, 0);
+    part(arm, jacket, 0, -0.105, 0, 0.166, 0.335, 0.2);
+    part(arm, trim, 0, -0.085, 0, 0.17, 0.046, 0.205);
+    const elbow = joint(arm, 0, -0.255, 0);
+    part(elbow, 0x8c3622, 0, -0.118, 0, 0.15, 0.27, 0.175);
+    part(elbow, boot, 0, -0.296, 0, 0.14, 0.13, 0.16);
+    const thigh = joint(hips, side * 0.119, 0, 0);
+    part(thigh, pants, 0, -0.195, 0, 0.184, 0.415, 0.24);
+    part(thigh, 0x25353b, side * 0.088, -0.2, 0, 0.08, 0.16, 0.18);
+    const knee = joint(thigh, 0, -0.39, 0);
+    part(knee, 0x2a373f, 0, -0.158, 0, 0.167, 0.37, 0.197);
+    part(knee, boot, 0, -0.34, -0.035, 0.19, 0.2, 0.28);
+    part(knee, leather, 0, -0.25, 0, 0.2, 0.05, 0.23);
+    return { side, arm, elbow, thigh, knee };
+  });
+  const shadow = new T.Mesh(
+    new T.CircleGeometry(0.42, 14),
+    new T.MeshBasicMaterial({
+      color: 0x101924,
+      transparent: true,
+      opacity: 0.31,
+      depthWrite: false,
+    }),
+  );
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.y = 0.018;
+  root.add(shadow);
+  let phase = 0,
+    time = 0;
+  function pose(p: PlayerState, dt: number, pitch: number, alpha: number) {
+    const dodge = p.mode === "dodge";
+    const sprint = p.mode === "sprint";
+    const moving = sprint || p.mode === "walk";
+    time += dt;
+    phase += dt * (sprint ? 15 : 10);
+    const stride = moving ? Math.sin(phase) : 0;
+    const roll = dodge ? 1 - (p.dodgeLeft + 1 - alpha) / movement.dodgeTicks : 0;
+    const tuck = Math.sin(roll * Math.PI);
+    hips.position.y = 0.84 + 0.009 * Math.sin(time * 3) + 0.04 * Math.abs(stride) - 0.2 * tuck;
+    hips.rotation.x = -2 * Math.PI * roll;
+    chest.rotation.x = -(sprint ? 0.31 : 0.065) - tuck * 0.78;
+    if (dodge) {
+      // Keep the head above the floor as the torso passes through the inverted pose.
+      hips.position.y = Math.max(
+        hips.position.y,
+        0.2 - 0.91 * Math.cos(hips.rotation.x + chest.rotation.x),
+      );
+    }
+    chest.rotation.y = p.aiming ? 0.27 : stride * 0.085;
+    head.rotation.x = p.aiming ? pitch : 0;
+    for (const { side, arm, elbow, thigh, knee } of limbs) {
+      const swing = side * stride;
+      thigh.rotation.x = swing * (sprint ? 0.88 : 0.55) + tuck * 1.35;
+      knee.rotation.x =
+        -Math.max(0, -side * Math.cos(phase)) * (moving ? (sprint ? 1.12 : 0.58) : 0) - tuck * 1.55;
+      arm.rotation.x = p.aiming ? 1.14 + pitch : -swing * (sprint ? 0.86 : 0.44) + tuck * 1.1;
+      arm.rotation.y = p.aiming ? side * 0.32 : 0;
+      elbow.rotation.x = p.aiming ? 0.72 : (sprint ? 1.22 : 0.32) + tuck;
+    }
+  }
+  function dispose() {
+    cube.dispose();
+    cap.dispose();
+    shadow.geometry.dispose();
+    shadow.material.dispose();
+    for (const material of materials.values()) material.dispose();
+  }
+  return { root, pose, dispose };
+}

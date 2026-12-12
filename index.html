@@ -8,6 +8,57 @@
     <script type="module" src="/src/client/main.ts"></script>
   </head>
   <body>
+    <div id="game" hidden>
+      <div id="hud">
+        <div id="badge">
+          <img width="28" src="/src/client/ui/forest.svg" alt=""><span id="prototype"></span>
+        </div>
+        <div id="drag" hidden></div>
+        <div id="crosshair"></div>
+        <div id="bars">
+          <div>
+            <span id="hp"></span
+            ><meter min="0" max="100" value="100" aria-labelledby="hp"></meter>100 / 100
+          </div>
+          <div>
+            <span id="armor"></span
+            ><meter min="0" max="50" value="50" aria-labelledby="armor"></meter>50 / 50
+          </div>
+          <div>
+            <span id="stamina"></span
+            ><meter id="energy" min="0" max="100" value="100" aria-labelledby="stamina"></meter
+            ><span id="amount"></span>
+          </div>
+        </div>
+        <div id="controls"></div>
+      </div>
+    </div>
+    <dialog id="paused" aria-labelledby="pause">
+      <h2 id="pause">Paused</h2>
+      <button type="button" id="resume"></button>
+      <button type="button" id="openSettings"></button>
+      <button type="button" id="returnMenu"></button>
+    </dialog>
+    <dialog id="preferences" aria-labelledby="settings">
+      <h2 id="settings">Settings</h2>
+      <label for="speed"
+        ><span id="sensitivity">Mouse sensitivity</span><output id="factor" for="speed"></output>
+        <input type="range" min="0.2" max="3" step="0.1" id="speed">
+      </label>
+      <label for="field"
+        ><span id="fov">Field of view</span><output id="degrees" for="field"></output>
+        <input type="range" min="50" max="90" id="field">
+      </label>
+      <label
+        ><span id="language"></span
+        ><select id="locale">
+          <option value="en" lang="en">English</option>
+          <option value="hr" lang="hr">Hrvatski</option>
+        </select></label
+      >
+      <button type="button" id="fullscreen"></button>
+      <button type="button" id="back"></button>
+    </dialog>
     <div id="scene" aria-hidden="true"></div>
     <header>
       <div>

@@ -1,0 +1,30 @@
+import type { Language } from "../../shared/config.ts";
+
+export interface Preferences {
+  language: Language;
+  sensitivity: number;
+  fov: number;
+}
+const key = "final-stand:preferences";
+
+export function preferences(): Preferences {
+  const defaults: Preferences = { language: "en", sensitivity: 1, fov: 65 };
+  try {
+    const value = JSON.parse(localStorage.getItem(key) ?? "{}");
+    if (value.language === "hr") defaults.language = "hr";
+    if (Number.isFinite(value.sensitivity) && value.sensitivity >= 0.2 && value.sensitivity <= 3)
+      defaults.sensitivity = value.sensitivity;
+    if (Number.isInteger(value.fov) && value.fov >= 50 && value.fov <= 90) defaults.fov = value.fov;
+  } catch {
+    /* Blocked storage or invalid data leaves usable defaults. */
+  }
+  return defaults;
+}
+
+export function save(value: Preferences) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    /* Keep session settings in memory. */
+  }
+}
