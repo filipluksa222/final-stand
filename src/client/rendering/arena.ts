@@ -71,6 +71,21 @@ export function landscape(scene: T.Scene) {
   for (let i = 0; i < 25; i++)
     shape(cube, i % 2 ? 0x98633e : 0x885532, -w + 0.2 + i * 0.4, -0.05, 0, 0.398, 0.1, 2 * d + 0.3);
   shape(cube, 0x42281b, 0, height, 0, w * 2, 0.14, d * 2);
+  // Flush wall kiosk, paired supply lockers and a striped purchase mat.
+  shape(cube, 0x172b32, -4.81, 1.22, 0, 0.13, 2.38, 3.4);
+  for (const side of [-1, 1]) {
+    shape(cube, 0x367670, -4.73, 1.13, side * 1.05, 0.11, 1.95, 0.96);
+    for (let i = 0; i < 5; i++)
+      shape(cube, 0x192f38, -4.66, 1.47 + 0.09 * i, side * 1.05, 0.03, 0.046, 0.64);
+    shape(cube, 0xffbb4e, -4.65, 0.96, side * 0.77, 0.04, 0.32, 0.06);
+  }
+  shape(cube, 0x73ddc6, -4.7, 1.38, 0, 0.1, 0.54, 0.79);
+  shape(cube, 0x102e38, -4.63, 1.38, 0, 0.05, 0.41, 0.13);
+  shape(cube, 0x102e38, -4.63, 1.38, 0, 0.05, 0.13, 0.41);
+  shape(cube, 0xffbb4e, -4.7, 2.25, 0, 0.16, 0.13, 3.4);
+  shape(cube, 0x223739, -2.36, 0.008, 0, 4.4, 0.015, 3.1);
+  for (let i = -6; i <= 6; i++)
+    shape(cube, 0xf6b44b, -0.32, 0.018, i * 0.23, 0.26, 0.007, 0.12, 0.38);
   const lightMaterial = new T.MeshBasicMaterial({ color: 0xffdb82 });
   const pane = new T.BoxGeometry();
   function glow(x: number, y: number, z: number, size: number) {

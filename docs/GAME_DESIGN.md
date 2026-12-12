@@ -4,7 +4,7 @@
 
 A lightweight, visually appealing browser-based 3D third-person horde survival shooter for two friends on desktop. Survival play draws inspiration from Killing Floor and the shoulder camera from Fortnite. Aim for quick launch, enjoyable repeat runs and easy maintenance. Use original or properly licensed content.
 
-This document defines the **approved V1 destination**. Version 0.4.0 implements server-authoritative endless solo and co-op waves with all five enemy types, four difficulties, pistol combat, cooperative rescues, intermissions, run results, pause and reconnect. Supplies, one-second spawn spacing and free wave-boundary respawns are provisional until Task 005.
+This document defines the **approved V1 destination**. Version 0.5.0-alpha.1 implements endless solo and co-op waves, five enemy types, four difficulties, rescues, intermissions, results, pause and reconnect. Task 005A adds the firearm roster, melee, cabin purchases, cooperative transfers and run earnings. Upgrades, grenades, drops and purchasable self-revive remain in 005B. Persistence belongs to 006.
 
 Eventually self-host on an existing Linux VPS with CloudPanel and NGINX. Keep infrastructure small. No paid services or assets, AI APIs, external databases, generative AI, LLM integrations, machine learning or external inference. Use ordinary programmed behaviors, state machines and navigation. Later asset and sound work will use GLB/glTF and the Web Audio API.
 
@@ -80,6 +80,27 @@ Track highest wave, kills, headshots, damage dealt, accuracy, active playtime, m
 ### Presentation
 
 Stylized low-poly 3D action with horror ambience, animated players and enemies, attractive lighting and shadows, abundant stylized blood and hit effects. Bound particle counts, decals and persistent effects. Show damage numbers, enemy health bars when aimed at or damaged, and a teammate marker. No minimap. Environmental audio and action music with configurable volume. Low, Medium and High graphics presets, fullscreen support and English and Croatian localization.
+
+## Task 005A rules
+
+All six weapons use 3× headshots, a tighter aimed spread and a sprint penalty. A primary comes fully loaded with a full reserve. Buying another immediately replaces it without resale. The pistol is permanent. Reloads start automatically on empty with reserves. Switching cancels an unfinished reload without transferring rounds. V strikes one visible enemy in the forward arc within 1.5 m for 35 damage and imposes a 0.8 s attack cooldown.
+
+| Weapon        | Damage | Loaded / reserve | RPM | Trigger | Reload s | Range m | Price | Per round |
+| ------------- | -----: | ---------------: | --: | ------- | -------: | ------: | ----: | --------: |
+| Pistol        |     20 |          12 / 96 | 300 | Semi    |      1.5 |      65 |     0 |         1 |
+| SMG           |     14 |         35 / 175 | 900 | Auto    |      1.8 |      48 |   750 |         2 |
+| Shotgun       | 8 × 12 |           8 / 40 |  90 | Semi    |      2.6 |      30 |  1200 |         7 |
+| Assault rifle |     30 |         30 / 150 | 600 | Auto    |      2.1 |      76 |  1500 |         3 |
+| LMG           |     24 |        100 / 300 | 700 | Auto    |      3.8 |      70 |  2800 |         2 |
+| Sniper        |    110 |           5 / 25 |  60 | Semi    |      2.9 |      90 |  3500 |        12 |
+
+B opens the live store in the marked cabin zone. E prioritizes a reachable revive, then the store, then Ready. A store button also votes Ready. Buy up to one magazine of reserve per order, limited by missing capacity. Buy all missing health at 3 per HP or armor at 4 per point. A full slot costs nothing and cannot be purchased. Orders require sufficient funds. Living teammates may transfer positive whole amounts. No cash value or external purchases.
+
+Everyone starts with 500. Walker, Runner, Brute, Toxic and Boss kills pay 50, 65, 180, 100 and 1000 respectively. Effective damage stops at remaining HP. A non-killer who contributed at least 10 HP earns one assist worth 30% of base, rounded down, even if subsequently downed or dead. Kill and assist credits resolve first. Every participant then earns 200 + 25 × completed wave on success. A wipe earns no wave bonus.
+
+After the bonus, each downed or dead player pays floor(balance × 20 / 100) once and returns at 75 HP and 15 armor with weapons and remaining ammo intact. A player with 101 before the first bonus keeps 261. Surviving players retain current vitals and inventory. No wave refills or emergency rounds. Earnings count rewards credited this run, excluding the starting grant and transfers. Spending and penalties leave earnings unchanged. Each counter caps at 999,999,999.
+
+Keep one-second spawn spacing configurable. A Normal solo player needs 40 pistol body hits to clear the first eight Walkers, including three reloads. The 500 start cannot buy a primary alone, and supplies now cost money. Revisit later-wave pacing after playtesting.
 
 ## Provisional tuning
 

@@ -160,7 +160,7 @@ export class Waves {
     r.ready.push(id);
     return true;
   }
-  step(players: ReadonlyMap<string, Survivor>, supply: () => void) {
+  step(players: ReadonlyMap<string, Survivor>, complete: () => void) {
     const r = this.run;
     if (r.phase === "over" || r.phase === "preparing") return;
     r.ticks++;
@@ -205,7 +205,7 @@ export class Waves {
       r.completed = r.wave;
       r.intermission = this.rules.intermission;
       this.hazards = [];
-      supply();
+      complete();
     } else this.spawn(players);
   }
 }

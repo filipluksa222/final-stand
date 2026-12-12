@@ -1,4 +1,5 @@
 import { config } from "../../shared/config.ts";
+import { inShop } from "../../shared/economy.ts";
 import { difficultyFactors, enemies, toxicZone } from "../../shared/enemies.ts";
 import { type Frame, type Member, rescue } from "../../shared/protocol.ts";
 import { element } from "./element.ts";
@@ -50,7 +51,7 @@ export function showRun(frame: Frame, id: string, members: Member[], settings: P
     text("next", `${t.next} ${run.wave + 1} · ${Math.ceil(run.intermission / config.targetHz)} s`);
     const ready = run.ready.includes(id);
     element<HTMLButtonElement>("skip").disabled = ready;
-    text("skip", ready ? t.waitingReady : t.skip);
+    text("skip", ready ? t.waitingReady : inShop(me.state) ? t.ready : t.skip);
   }
   element("dead").hidden = (me.alive && !me.canRevive) || run.phase === "over";
   const progress = element<HTMLMeterElement>("revival");

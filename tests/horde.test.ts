@@ -1,7 +1,6 @@
 import { expect, test } from "vitest";
 import { distance, Navigation, navigation } from "../src/server/navigation.ts";
 import { Simulation } from "../src/server/simulation.ts";
-import { Supplies, supplies } from "../src/server/supplies.ts";
 import { advanceWalkers, createWalker, selectTarget } from "../src/server/walkers.ts";
 import { balance, count, spawnPoint, Waves } from "../src/server/waves.ts";
 import { equip } from "../src/shared/combat.ts";
@@ -186,7 +185,7 @@ test.each([1, 2])(
     expect(w.active).toHaveLength(1);
   },
 );
-test("co-op downing blocks controls, respawns for free and requires both separate votes", () => {
+test("co-op downing blocks controls, pays once on respawn and requires both separate votes", () => {
   const sim = new Simulation(
     { ...encounter, spawnDelay: 0, locations: [{ x: 0.8, z: 7 }] },
     () => 0,
@@ -221,7 +220,11 @@ test("co-op downing blocks controls, respawns for free and requires both separat
   e.health = 0;
   step();
   const respawn = sim.snapshot("s").players.b;
-  expect(respawn).toMatchObject({ alive: true, combat: equip() });
+  expect(respawn).toMatchObject({
+    alive: true,
+    balance: 580,
+    combat: { ...equip(), health: 75, armor: 15 },
+  });
   expect(respawn && navigation.clear(respawn.state, respawn.state)).toBe(true);
   expect(sim.ready("a", 1, 1)).toBe(true);
   expect(sim.ready("a", 1, 1)).toBe(false);
@@ -248,15 +251,22 @@ test.each([["a"], ["a", "b"]].map((ids) => ({ ids })))(
     expect(sim.snapshot("s")).toEqual(final);
   },
 );
-test("dry supply requires a continuous delay, grants one reload and never stacks", () => {
-  const s = new Supplies(),
-    state = { ...equip(), magazine: 0, reserve: 0 };
-  for (let i = 1; i < supplies.delay; i++) s.step(state);
-  expect(state.reserve).toBe(0);
-  s.step(state);
-  expect(state).toMatchObject({ reserve: 12, reload: 45 });
-  for (let i = 0; i < 200; i++) s.step(state);
-  expect(state.reserve).toBe(12);
-  s.refill(state);
-  expect(state).toEqual(equip());
+test("fully dry pistol stays dry through prolonged play and wave completion", () => {
+  const sim = new Simulation({ ...encounter, spawnDelay: 3000 });
+  sim.start(["a"], 0);
+  for (let i = 1; i <= 1500; i++) {
+    sim.combat(
+      "a",
+      { sessionId: "s", round: 1, tick: sim.tick, seq: i, yaw: 2, pitch: 0, type: "fire" },
+      "s",
+      (i * 1000) / 30,
+    );
+    sim.update((i * 1000) / 30);
+  }
+  const dry = { magazine: 0, reserve: 0, reload: 0 };
+  expect(sim.snapshot("s").players.a?.combat).toMatchObject(dry);
+  for (const e of sim.waves.active) e.health = 0;
+  sim.update(50035);
+  expect(sim.waves.run.phase).toBe("intermission");
+  expect(sim.snapshot("s").players.a?.combat).toMatchObject(dry);
 });

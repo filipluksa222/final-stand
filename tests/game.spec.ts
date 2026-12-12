@@ -188,7 +188,7 @@ async function exit(page: Page) {
 
 test.describe("Cooperative combat", () => {
   // Two simultaneous software renderers. Keep the CSS viewport and native capture resolution.
-  const deviceScaleFactor = process.env.GAME_CAPTURE ? 1 : 0.75;
+  const deviceScaleFactor = process.env.GAME_CAPTURE ? 1 : 0.625;
   test.use({ rules: encounter, deviceScaleFactor });
   test("two browsers start together, move both ways, pause and recover a disconnected seat", async ({
     page,
@@ -302,7 +302,10 @@ test.describe("Cooperative combat", () => {
 });
 
 test.describe("Survival", () => {
-  test.use({ rules: { ...encounter, counts: [1, 8], bossInterval: 2, spawnDelay: 0 } });
+  test.use({
+    deviceScaleFactor: 0.75,
+    rules: { ...encounter, counts: [1, 8], bossInterval: 2, spawnDelay: 0 },
+  });
   test("Walker attacks, wave clearance, Ready, defeat and fresh run", async ({ page }) => {
     await page.addInitScript(() => {
       HTMLCanvasElement.prototype.requestPointerLock = async () => {
@@ -335,7 +338,9 @@ test.describe("Survival", () => {
     const cleared = (await snapshot(page)).confirmed;
     expect(cleared.enemies).toEqual([]);
     expect(cleared.run).toMatchObject({ completed: 1, killed: 1, pending: 0 });
-    expect(cleared.combat).toMatchObject({ health: 100, armor: 50, magazine: 12, reserve: 96 });
+    expect(cleared.combat).toMatchObject({ magazine: 7, reserve: 96 });
+    expect(cleared.combat.health).toBeLessThan(100);
+    expect(cleared.combat.armor).toBeLessThan(50);
     await expect(page.locator("#kills")).toHaveText("Kills 1");
     await expect(page.locator("#next")).toHaveText(/Next wave 2 · \d+ s/);
     await page.keyboard.press("e");
@@ -406,6 +411,84 @@ test.describe("Rescue", () => {
         combat: { health: 50 },
       });
       expect((await snapshot(page)).confirmed.players[before.playerId]?.score.revives).toBe(1);
+      await exit(page);
+    } finally {
+      peer.close();
+    }
+  });
+});
+
+test.describe("Cabin store", () => {
+  test.use({ rules: { ...encounter, spawnDelay: 1500 }, deviceScaleFactor: 0.75 });
+  test("co-op funds, a primary purchase and held fire agree with the peer", async ({
+    page,
+    baseURL,
+  }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Co-op Survival" }).click();
+    const peer = io(baseURL, {
+      auth: { protocol: config.protocol },
+      transports: ["websocket"],
+      reconnection: false,
+    });
+    try {
+      const admitted = new Promise<Ticket>((resolve) => peer.once("admitted", resolve));
+      peer.on("welcome", () => peer.emit("join", "cooperative", "Ivan"));
+      const seat = await admitted;
+      peer.emit("action", { type: "loaded" });
+      peer.emit("action", { type: "ready", value: true });
+      await page.locator("#ready").click();
+      await running(page);
+      const { playerId } = await snapshot(page);
+      let observed: Snapshot | undefined;
+      peer.on("snapshot", (frame: Snapshot) => {
+        observed = frame;
+      });
+      const panel = page.locator("#shop");
+      await page.keyboard.press("b");
+      await expect(panel).toBeHidden();
+      peer.emit("transact", {
+        sessionId: seat.sessionId,
+        round: 1,
+        seq: 1,
+        type: "send",
+        recipient: playerId,
+        amount: 350,
+      });
+      await expect(page.locator("#funds")).toContainText("850");
+      await page.keyboard.down("w");
+      await expect(page.locator("#shopHint")).toBeVisible();
+      await page.keyboard.up("w");
+      await page.keyboard.press("e");
+      await expect(panel).toBeVisible();
+      const start = (await snapshot(page)).confirmed.run.ticks;
+      await page.locator("#amountSent").fill("50");
+      await page.locator("#send").click();
+      await expect(page.locator("#receipt")).toHaveText("Transfer complete");
+      await expect.poll(() => observed?.players[seat.playerId]?.balance).toBe(200);
+      await panel.locator('[data-item="smg"]').click();
+      await expect(page.locator("#receipt")).toHaveText("Purchased");
+      await expect(panel.locator('[data-item="ar"]')).toContainText("Replaces SMG");
+      await expect
+        .poll(() => observed?.players[playerId])
+        .toMatchObject({ balance: 50, combat: { weapon: "smg", magazine: 35 } });
+      expect((await snapshot(page)).confirmed.run.ticks).toBeGreaterThan(start);
+      await page.keyboard.press("b");
+      await page.keyboard.press("2");
+      await expect(page.locator("#activeWeapon")).toHaveText("Pistol");
+      await page.keyboard.press("1");
+      await expect(page.locator("#activeWeapon")).toHaveText("SMG");
+      await page.mouse.move(350, 240);
+      await page.mouse.down();
+      await expect.poll(() => observed?.players[playerId]?.combat.magazine).toBeLessThan(32);
+      await page.mouse.up();
+      await expect
+        .poll(async () => (await snapshot(page)).confirmed.combat.magazine)
+        .toBeLessThan(32);
+      await page.keyboard.down("Tab");
+      await expect(page.locator("#statistics")).toContainText("Earnings");
+      await expect(page.locator("#statistics")).toContainText("Ivan");
+      await page.keyboard.up("Tab");
       await exit(page);
     } finally {
       peer.close();

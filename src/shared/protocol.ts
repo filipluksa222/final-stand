@@ -1,6 +1,7 @@
 import type { Hit, Point } from "./aim.ts";
 import type { CombatState } from "./combat.ts";
 import { config } from "./config.ts";
+import type { Receipt, Transaction } from "./economy.ts";
 import type { EnemySample, Hazard } from "./enemies.ts";
 import type { PlayerInput, PlayerState } from "./movement.ts";
 
@@ -28,13 +29,14 @@ export interface Intent {
   round: number;
   seq: number;
   tick: number;
-  type: "fire" | "reload";
+  type: "fire" | "hold" | "release" | "reload" | "primary" | "pistol" | "melee";
   yaw: number;
   pitch: number;
 }
 
 export interface Shot {
   shooter: string;
+  melee?: boolean;
   origin: Point;
   point: Point;
   hit?: Hit & { damage: number };
@@ -55,6 +57,8 @@ export const rescue = {
 };
 
 export interface Score {
+  assists: number;
+  earnings: number;
   revives: number;
   kills: number;
   headshots: number;
@@ -84,6 +88,7 @@ export interface Snapshot {
       state: PlayerState;
       combat: CombatState;
       score: Score;
+      balance: number;
       alive: boolean;
       life: Life;
       bleed: number;
@@ -127,6 +132,7 @@ export type Action =
   | { type: "difficulty"; value: Difficulty };
 
 export interface ClientEvents {
+  transact: (request: Transaction) => void;
   join: (mode: Mode, name: string, difficulty?: Difficulty) => void;
   restore: (ticket: Ticket) => void;
   action: (action: Action) => void;
@@ -136,6 +142,7 @@ export interface ClientEvents {
 }
 export type Failure = "full" | "invalidName" | "expired" | "occupied" | "ended";
 export interface ServerEvents {
+  receipt: (result: Receipt) => void;
   welcome: (hello: { protocol: number }) => void;
   admitted: (ticket: Ticket) => void;
   session: (view: SessionView) => void;

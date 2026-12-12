@@ -61,7 +61,35 @@ export function character(scene: T.Scene, accent = 0) {
   part(chest, 0x384437, 0, 0.27, 0.36, 0.31, 0.18, 0.08);
   part(chest, 0x788460, 0, 0.51, 0.35, 0.38, 0.14, 0.075);
   part(chest, trim, 0, 0.28, 0.403, 0.1, 0.04, 0.01);
-  const pistol = new T.Group();
+  const grip = new T.Group();
+  const pistol = joint(grip, 0, 0, 0);
+  const models = new Map<CombatState["weapon"], T.Group>([["pistol", pistol]]);
+  // Per-character silhouettes share the existing cube, cap and material palette.
+  for (const [id, length, color] of [
+    ["smg", 0.48, 0x498e91],
+    ["shotgun", 0.84, 0xc57739],
+    ["ar", 0.73, 0x879a68],
+    ["lmg", 0.9, 0x787585],
+    ["sniper", 1.04, 0xa7bacc],
+  ] as const) {
+    const model = joint(grip, 0, 0, 0);
+    models.set(id, model);
+    model.visible = false;
+    part(model, boot, 0, 0.03, 0, 0.1, 0.22, 0.11);
+    part(model, 0x27323b, 0, 0.13, -length * 0.42, 0.12, 0.12, length);
+    part(model, color, 0, 0.14, -0.12, 0.14, 0.14, 0.38);
+    part(model, trim, 0, 0.21, -0.18, 0.06, 0.02, 0.1);
+    if (id !== "smg") part(model, leather, 0, 0.085, 0.185, 0.115, 0.14, 0.26);
+    if (id === "shotgun") part(model, color, 0, 0.06, -0.49, 0.145, 0.09, 0.21);
+    if (id === "sniper") {
+      part(model, boot, 0, 0.258, -0.14, 0.095, 0.095, 0.36);
+      part(model, 0x71d8ed, 0, 0.258, 0.04, 0.08, 0.08, 0.015, cap);
+    }
+    if (id === "lmg") part(model, color, 0, -0.01, -0.19, 0.25, 0.23, 0.22);
+    if (id === "ar" || id === "smg")
+      part(model, boot, 0, -0.02, -0.16, 0.09, 0.25, 0.1).rotation.x = id === "ar" ? 0.29 : 0;
+  }
+
   const limbs = [-1, 1].map((side) => {
     part(head, boot, side * 0.067, 0.14, -0.165, 0.04, 0.025, 0.015);
     part(chest, leather, side * 0.16, 0.4, 0, 0.055, 0.46, 0.354);
@@ -73,8 +101,8 @@ export function character(scene: T.Scene, accent = 0) {
     part(elbow, accent % 2 ? 0x13586d : 0x8c3622, 0, -0.118, 0, 0.15, 0.27, 0.175);
     part(elbow, boot, 0, -0.296, 0, 0.14, 0.13, 0.16);
     if (side === 1) {
-      elbow.add(pistol);
-      pistol.position.set(0, -0.305, -0.045);
+      elbow.add(grip);
+      grip.position.set(0, -0.305, -0.045);
       part(pistol, 0x263238, 0, 0, 0, 0.094, 0.21, 0.103).rotation.x = -0.18;
       part(pistol, 0x182028, 0, 0.095, -0.09, 0.1, 0.09, 0.34);
       part(pistol, 0x718189, 0, 0.143, -0.09, 0.11, 0.058, 0.36);
@@ -108,9 +136,21 @@ export function character(scene: T.Scene, accent = 0) {
   let kick = 0,
     shotYaw = 0,
     shotPitch = 0;
-  let reloadLeft = 0;
+  let reloadLeft = 0,
+    swap = 0,
+    swingLeft = 0;
+  let current: CombatState["weapon"] = "pistol";
   function updateWeapon(state: CombatState, shot?: Shot) {
+    if (current !== state.weapon) {
+      current = state.weapon;
+      for (const [id, model] of models) model.visible = id === current;
+      swap = 0.3;
+    }
     reloadLeft = state.reload;
+    if (shot?.melee) {
+      swingLeft = 0.4;
+      return;
+    }
     if (shot) {
       kick = weapons[state.weapon].recoil;
       const delta = new T.Vector3().subVectors(shot.point, shot.origin);
@@ -119,7 +159,13 @@ export function character(scene: T.Scene, accent = 0) {
     }
   }
   function pose(p: PlayerState, dt: number, pitch: number, alpha: number, downed = false) {
-    const dip = Math.sin((Math.PI * reloadLeft) / (config.targetHz * weapons.pistol.reloadSeconds));
+    const dip = Math.max(
+      Math.sin((Math.PI * swap) / 0.3),
+      Math.sin((Math.PI * reloadLeft) / (config.targetHz * weapons[current].reloadSeconds)),
+    );
+    const strike = Math.sin((Math.PI * swingLeft) / 0.4);
+    swingLeft = Math.max(0, swingLeft - dt);
+    swap = Math.max(0, swap - dt);
     const dodge = p.mode === "dodge";
     if (kick && !dodge) {
       root.rotation.y = -shotYaw;
@@ -154,10 +200,10 @@ export function character(scene: T.Scene, accent = 0) {
       elbow.rotation.x = p.aiming ? 0.72 : (sprint ? 1.22 : 0.32) + tuck;
       if (side === 1 && !dodge) {
         arm.rotation.x = 1.12 + pitch + kick - 0.58 * dip;
-        arm.rotation.y = p.aiming ? 0.08 : 0;
-        elbow.rotation.x = 0.52 + kick + 0.32 * dip;
-        pistol.rotation.x = -0.07 + kick;
-        pistol.rotation.z = 0.85 * dip;
+        arm.rotation.y = (p.aiming ? 0.08 : 0) + strike * 1.15;
+        elbow.rotation.x = 0.52 + kick + 0.32 * dip - strike * 0.5;
+        grip.rotation.x = -0.07 + kick;
+        grip.rotation.z = 0.85 * dip;
       }
     }
     if (downed) {

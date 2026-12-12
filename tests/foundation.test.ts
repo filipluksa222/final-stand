@@ -17,7 +17,7 @@ test("public defaults match the release", () => {
   expect(config.version).toBe(JSON.parse(readFileSync("package.json", "utf8")).version);
   expect(config.targetHz).toBe(30);
   expect(config.languages).toEqual(["en", "hr"]);
-  expect(config.protocol).toBe(5);
+  expect(config.protocol).toBe(6);
 });
 test("V1 limits active and participating users", () => {
   expect(config.capacity).toEqual({ singleplayer: 1, cooperative: 2, participants: 2 });
@@ -30,6 +30,7 @@ test("only the current numeric protocol is compatible", () => {
     1,
     {},
     { protocol: "4" },
+    { protocol: 5 },
     { protocol: 4 },
     { protocol: 3 },
     { protocol: 2 },
@@ -307,12 +308,16 @@ test("two sockets receive one authoritative shot from a flood and restore the sa
   expect(cleared.enemies).toEqual([]);
   expect(cleared.run).toMatchObject({ phase: "intermission", killed: 1, completed: 1, ready: [] });
   expect(cleared.players[b.playerId]?.score).toEqual({
+    assists: 0,
+    earnings: 275,
     revives: 0,
     kills: 1,
     headshots: 1,
     damage: 80,
   });
   expect(cleared.players[a.playerId]?.score).toEqual({
+    assists: 1,
+    earnings: 240,
     revives: 0,
     kills: 0,
     headshots: 0,
@@ -325,6 +330,7 @@ test("two sockets receive one authoritative shot from a flood and restore the sa
   const paused = phase(guest, "paused");
   guest.emit("action", { type: "pause" });
   expect((await paused).run).toEqual(waiting.run);
+
   now += 25000;
   const away = phase(guest, "reconnecting");
   replacement.disconnect();
@@ -339,6 +345,7 @@ test("two sockets receive one authoritative shot from a flood and restore the sa
   expect(await recovery).toEqual(intermission);
   const back = await resume();
   expect(back.run).toEqual(intermission.run);
+
   replacement.emit("action", vote);
   expect((await advanceBoth(67)).run.phase).toBe("intermission");
   replacement.emit("action", { ...vote, round: back.round });
@@ -353,9 +360,15 @@ test("two sockets receive one authoritative shot from a flood and restore the sa
   guest.emit("action", { type: "loaded" });
   const next = await fresh;
   expect(next.sessionId).not.toBe(a.sessionId);
+  expect(Object.values(next.players)[0]).toMatchObject({
+    balance: 500,
+    combat: { weapon: "pistol", reserve: 96 },
+  });
   expect(next.enemies[0]?.[5]).toBe(100);
   expect(next.run).toMatchObject({ wave: 1, completed: 0, killed: 0, ticks: 0 });
   expect(Object.values(next.players)[0]?.score).toEqual({
+    assists: 0,
+    earnings: 0,
     revives: 0,
     kills: 0,
     headshots: 0,
@@ -459,4 +472,102 @@ test("two sockets agree on Brute damage and one revive across pause and seat rec
   await advance();
   expect(frame.players[owner.playerId]?.score.revives).toBe(1);
   expect(frame.players[guest.playerId]?.protection).toBe(56);
+});
+
+test("real sockets transfer once, buy in the cabin and restore authoritative inventory", async ({
+  onTestFinished,
+}) => {
+  let now = 0;
+  const app = await setup(() => now, encounter);
+  const { client, receive, phase } = clients(app.url);
+  const owner = client(),
+    guest = client(),
+    replacement = client();
+  onTestFinished(async () => {
+    for (const s of [owner, guest, replacement]) s.close();
+    await app.close();
+  });
+  await Promise.all(
+    [owner, guest, replacement].map((s) => {
+      const hello = receive(s, "welcome");
+      s.connect();
+      return hello;
+    }),
+  );
+  async function join(s: typeof owner, name: string) {
+    const reply = receive(s, "admitted");
+    s.emit("join", "cooperative", name);
+    const [ticket] = await reply;
+    s.emit("action", { type: "loaded" });
+    s.emit("action", { type: "ready", value: true });
+    return ticket;
+  }
+  const countdown = phase(owner, "countdown");
+  const a = await join(owner, "Ana");
+  const b = await join(guest, "Ivan");
+  await countdown;
+  const ready = Promise.all([phase(owner, "running"), phase(guest, "running")]);
+  now += 3000;
+  const barrier = (s: typeof owner) => new Promise<void>((resolve) => s.emit("latency", resolve));
+  async function advanceBoth(ms: number) {
+    await Promise.all([barrier(guest), barrier(owner)]);
+    const pair = Promise.all([receive(guest, "snapshot"), receive(owner, "snapshot")]);
+    now += ms;
+    const [[left], [right]] = await pair;
+    expect(left).toEqual(right);
+    return left;
+  }
+  // Walk to the actual cabin using controlled clock barriers on both transports.
+  let cabin = (await ready)[0];
+  for (let seq = 1; seq <= 14 && (cabin.players[a.playerId]?.state.z ?? 0) > 1.5; seq++) {
+    owner.emit("input", {
+      round: 1,
+      seq,
+      forward: 1,
+      right: 0,
+      yaw: 0,
+      sprint: true,
+      aim: false,
+      dodge: seq === 1,
+    });
+    cabin = await advanceBoth(133);
+  }
+  const transfer = {
+    sessionId: a.sessionId,
+    round: 1,
+    seq: 1,
+    type: "send",
+    recipient: a.playerId,
+    amount: 300,
+  };
+  const buy = { sessionId: a.sessionId, round: 1, seq: 1, type: "buy", item: "smg" };
+  async function order(socket: typeof guest, request: object) {
+    const reply = receive(socket, "receipt");
+    socket.emit("transact", request);
+    return (await reply)[0];
+  }
+  expect(await order(guest, transfer)).toBe("sent");
+  expect(await order(guest, transfer)).toBe("invalid");
+  expect(await order(owner, buy)).toBe("bought");
+  expect(await order(owner, buy)).toBe("invalid");
+  const purchased = await advanceBoth(67);
+  expect(purchased.players[a.playerId]).toMatchObject({
+    balance: 50,
+    combat: { weapon: "smg", magazine: 35, stowed: { weapon: "pistol", reserve: 96 } },
+  });
+  expect(purchased.players[b.playerId]?.balance).toBe(200);
+
+  const away = phase(guest, "reconnecting");
+  owner.close();
+  const saved = await away;
+  expect(await order(guest, { ...transfer, seq: 2 })).toBe("unavailable");
+  const restored = phase(replacement, "paused");
+  replacement.emit("restore", a);
+  expect(await restored).toEqual(saved);
+  const running = phase(guest, "running");
+  replacement.emit("action", { type: "loaded" });
+  for (const s of [replacement, guest]) s.emit("action", { type: "resume" });
+  const back = await running;
+  expect(back.players[a.playerId]?.combat).toEqual(purchased.players[a.playerId]?.combat);
+  expect(await order(guest, transfer)).toBe("invalid");
 });

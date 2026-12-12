@@ -1,5 +1,6 @@
 import { vitals } from "../shared/combat.ts";
 import { config } from "../shared/config.ts";
+import { economy, type Receipt } from "../shared/economy.ts";
 import { pack } from "../shared/enemies.ts";
 import { advance, simulate, spawn } from "../shared/movement.ts";
 import {
@@ -12,8 +13,8 @@ import {
   type Snapshot,
 } from "../shared/protocol.ts";
 import { Combat } from "./combat.ts";
+import { reward, transact } from "./economy.ts";
 import { distance, visible } from "./navigation.ts";
-import { Supplies } from "./supplies.ts";
 import { type Rules, Waves } from "./waves.ts";
 
 const neutral = { forward: 0, right: 0, yaw: 0, aim: false, sprint: false, dodge: false };
@@ -46,7 +47,7 @@ class Body {
   protection = 0;
   holding = false;
   combat = new Combat();
-  supplies = new Supplies();
+
   ack = 0;
   latest = 0;
   received = -Infinity;
@@ -94,7 +95,7 @@ export class Simulation {
   ready(id: string, round: number, wave: number) {
     return this.round === round && this.alive(id) && this.waves.ready(id, wave);
   }
-  private shots = new Map<string, Shot>();
+  private shots = new Map<string, Shot[]>();
   private last = 0;
   private fraction = 0;
   tick = 0;
@@ -137,6 +138,13 @@ export class Simulation {
       (this.bodies.get(id)?.combat.accept(value, sessionId, this.round, this.tick, now) ?? false)
     );
   }
+  transact(id: string, value: unknown, sessionId: string): Receipt {
+    const body = this.bodies.get(id);
+    if (!body || !this.alive(id)) return "unavailable";
+    return transact(body.combat, body.state, value, sessionId, this.round, (other) =>
+      this.alive(other) ? this.bodies.get(other)?.combat : undefined,
+    );
+  }
   private canReach(helper: Body, target: Body) {
     return (
       helper.life === "alive" &&
@@ -169,6 +177,7 @@ export class Simulation {
     // All incoming damage resolves before rescue. Bleed-out wins a tie.
     for (const body of this.bodies.values()) {
       if (body.protection) body.protection--;
+      if (this.over || !body.combat.state.health) body.combat.stop();
       if (body.combat.state.health) continue;
       if (this.over || (body.life === "downed" && !--body.bleed)) {
         body.life = "dead";
@@ -220,13 +229,30 @@ export class Simulation {
       for (const [id, body] of this.bodies) {
         if (!this.alive(id)) continue;
         body.tick(now);
-        const shot = body.combat.step(id, body.state, this.waves.active, now, this.random);
-        if (shot) this.shots.set(id, shot);
-        body.supplies.step(body.combat.state);
+        const shot = body.combat.step(
+          id,
+          body.state,
+          this.waves.active,
+          now,
+          this.random,
+          (enemy) => reward(enemy, id, this.bodies),
+        );
+        if (shot) {
+          const shots = this.shots.get(id) ?? [];
+          // Preserve hits across catch-up ticks. Coalesce consecutive misses.
+          if (shots.length && !shots.at(-1)?.hit) shots.pop();
+          if (shots.length < config.catchUpTicks) shots.push(shot);
+          this.shots.set(id, shots);
+        }
       }
       this.waves.step(this.bodies, () => {
         for (const [id, body] of this.bodies) {
-          if (!this.alive(id)) {
+          const respawn = !this.alive(id) || !body.combat.state.health;
+          body.combat.wallet.complete(this.waves.run.completed, respawn);
+          if (respawn) {
+            body.combat.stop();
+            body.clear();
+            Object.assign(body.combat.state, economy.respawn);
             body.life = "alive";
             body.state = spawn();
             // The cabin approach is clear. Choose the side away from the survivor.
@@ -235,7 +261,6 @@ export class Simulation {
               : 0.8;
           }
           body.bleed = body.revive = body.protection = 0;
-          body.supplies.refill(body.combat.state);
         }
       });
       this.resolveLives();
@@ -244,7 +269,7 @@ export class Simulation {
   frame(sessionId: string): Frame {
     const frame: Frame = this.snapshot(sessionId);
     if (this.shots.size) {
-      frame.shots = [...this.shots.values()];
+      frame.shots = [...this.shots.values()].flat();
       this.shots.clear();
     }
     return frame;
@@ -255,7 +280,11 @@ export class Simulation {
       players[id] = {
         state: { ...body.state },
         ack: body.ack,
-        combat: { ...body.combat.state },
+        combat: {
+          ...body.combat.state,
+          ...(body.combat.state.stowed ? { stowed: { ...body.combat.state.stowed } } : {}),
+        },
+        balance: body.combat.wallet.balance,
         score: { ...body.combat.score },
         alive: this.alive(id),
         life: body.life,

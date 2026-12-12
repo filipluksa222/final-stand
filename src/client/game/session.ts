@@ -1,4 +1,6 @@
 import * as T from "three";
+import { weapons } from "../../shared/combat.ts";
+import type { Transaction } from "../../shared/economy.ts";
 import { advance, angleDelta, spawn } from "../../shared/movement.ts";
 import type { Command, Frame, Intent, Member, Run, SessionView } from "../../shared/protocol.ts";
 import { landscape } from "../rendering/arena.ts";
@@ -6,6 +8,7 @@ import { combatView } from "../rendering/combat.ts";
 import { participants } from "../rendering/participants.ts";
 import { showRun } from "../ui/run.ts";
 import type { Preferences } from "../ui/settings.ts";
+import { store } from "../ui/shop.ts";
 import { followCamera } from "./camera.ts";
 import { controls } from "./input.ts";
 import { Prediction } from "./sync.ts";
@@ -15,6 +18,7 @@ export function startGame(
   settings: Preferences,
   solo: boolean,
   ui: {
+    transact: (order: Transaction) => void;
     combat: (intent: Intent) => void;
     send: (command: Command) => void;
     pause: () => void;
@@ -56,6 +60,7 @@ export function startGame(
     }
     if (!sample.canRevive) reviveHeld = false;
     combat.apply(frame, local, reset);
+    shop.update(frame, local, members);
     if (run.phase === "over") suspend();
     showRun(frame, local, members, settings);
   }
@@ -68,6 +73,29 @@ export function startGame(
     round = 0,
     serverTick = 0,
     combatSeq = 0;
+  let orderSeq = 0;
+  const shop = store(
+    settings,
+    (order) => {
+      if (!paused && alive && shop.open)
+        ui.transact({ ...order, sessionId, round, seq: ++orderSeq });
+    },
+    closeStore,
+    ready,
+  );
+  function closeStore() {
+    shop.hide();
+    lock();
+  }
+  function openStore() {
+    if (!shop.available || !latest) return;
+    resetInput();
+    shop.show();
+    locked = awaitingLock = false;
+    if (document.pointerLockElement === canvas) document.exitPointerLock();
+    ui.dragHint(false);
+    shop.update(latest, local, members);
+  }
   function press(type: Intent["type"]) {
     if (alive && !paused && !disposed)
       ui.combat({
@@ -171,12 +199,29 @@ export function startGame(
     draw(0);
   }
   let pendingClick = false;
+  let trigger: number | undefined;
+  function releaseTrigger() {
+    if (trigger === undefined) return;
+    clearInterval(trigger);
+    trigger = undefined;
+    press("release");
+  }
+  function pull() {
+    if (trigger !== undefined) return;
+    press("fire");
+    const weapon = latest?.players[local]?.combat.weapon;
+    if (weapon && weapons[weapon].trigger === "auto") {
+      trigger = window.setInterval(() => press("hold"), 75);
+    }
+  }
   function rescue(held: boolean) {
     reviveHeld = held;
     if (!paused && !disposed && alive && run?.phase === "active")
       ui.revive(sessionId, round, run.wave, held);
   }
   function resetInput() {
+    releaseTrigger();
+    shop.stats(false);
     pendingClick = false;
     if (reviveHeld) rescue(false);
     keys.reset();
@@ -188,6 +233,7 @@ export function startGame(
     resetInput();
     // Keyup remains active while suspended. Require fresh samples in the new round.
     reviveHeld = held && !!latest?.players[local]?.canRevive;
+    shop.reset();
     combat.clear();
     locked = false;
     awaitingLock = false;
@@ -223,7 +269,7 @@ export function startGame(
     local = id;
     sessionId = frame.sessionId;
     serverTick = frame.tick;
-    if (round !== frame.round) combatSeq = 0;
+    if (round !== frame.round) orderSeq = combatSeq = 0;
     round = frame.round;
     members = view.members;
     apply(frame, true);
@@ -262,6 +308,7 @@ export function startGame(
     disposed = true;
     events.abort();
     release();
+    shop.dispose();
     disposeWorld();
     combat.dispose();
     actors.dispose();
@@ -273,7 +320,7 @@ export function startGame(
     "pointerlockchange",
     () => {
       if (document.pointerLockElement === canvas) {
-        if (paused && !awaitingLock) document.exitPointerLock();
+        if (shop.open || (paused && !awaitingLock)) document.exitPointerLock();
         else {
           awaitingLock = false;
           locked = true;
@@ -302,14 +349,32 @@ export function startGame(
           reviveHeld = true;
         return;
       }
+      if (event.code === "Tab") {
+        event.preventDefault();
+        if (!event.repeat && latest) {
+          shop.stats(true);
+          shop.update(latest, local, members);
+        }
+        return;
+      }
+      if (shop.open) {
+        if (!event.repeat && (event.code === "Escape" || event.code === "KeyB")) closeStore();
+        return;
+      }
       if (event.code === "Escape") return pause();
-      if (event.code === "Space" || event.code === "Tab") event.preventDefault();
+      if (event.code === "Space") event.preventDefault();
       if (event.repeat) return;
       if (!alive) return;
       if (event.code === "KeyE") {
         // Ready is a fresh press only. A held rescue never votes across a wave boundary.
-        if (run?.phase === "intermission") ready();
-        else if (latest?.players[local]?.canRevive) rescue(true);
+        if (latest?.players[local]?.canRevive) rescue(true);
+        else if (shop.available) return openStore();
+        else ready();
+      }
+      if (event.code === "KeyB") return openStore();
+      if (["KeyV", "Digit1", "Digit2"].includes(event.code)) {
+        releaseTrigger();
+        press(event.code === "KeyV" ? "melee" : event.code === "Digit1" ? "primary" : "pistol");
       }
       if (event.code === "KeyR") press("reload");
       if (event.code === "KeyF") light.intensity = light.intensity ? 0 : 80;
@@ -321,6 +386,7 @@ export function startGame(
     "keyup",
     (event) => {
       if (event.code === "KeyE" && reviveHeld) rescue(false);
+      if (event.code === "Tab") shop.stats(false);
       keys.key(event.code, false);
     },
     options,
@@ -329,9 +395,13 @@ export function startGame(
   canvas.addEventListener(
     "click",
     () => {
+      if (!paused && !shop.open && !pendingClick && !locked && latest) {
+        const weapon = latest.players[local]?.combat.weapon;
+        if (weapon && weapons[weapon].trigger === "auto") lock();
+      }
       if (pendingClick && !paused && !locked) {
         pendingClick = false;
-        press("fire");
+        pull();
         lock();
       }
     },
@@ -340,10 +410,11 @@ export function startGame(
   canvas.addEventListener(
     "mousedown",
     (event) => {
-      if (!alive) return;
+      if (!alive || paused || shop.open) return;
       if (event.button === 0) {
-        pendingClick = !paused && !locked;
-        if (locked) press("fire");
+        const weapon = latest?.players[local]?.combat.weapon;
+        pendingClick = !locked && (!weapon || weapons[weapon].trigger === "semi");
+        if (!pendingClick) pull();
       }
       if (!paused && event.button === 2) input.aim = true;
     },
@@ -352,6 +423,7 @@ export function startGame(
   window.addEventListener(
     "mouseup",
     (event) => {
+      if (event.button === 0) releaseTrigger();
       if (event.button === 2) input.aim = false;
     },
     options,
@@ -360,7 +432,7 @@ export function startGame(
     "mousemove",
     (event) => {
       if (event.buttons & 1) pendingClick = false;
-      if (!paused && (locked || event.buttons & 1))
+      if (!paused && !shop.open && (locked || event.buttons & 1))
         keys.look(event.movementX, event.movementY, settings.sensitivity);
     },
     options,
@@ -370,7 +442,7 @@ export function startGame(
   try {
     container.append(canvas);
     resize();
-    return { lock, sync, snapshot, suspend, dispose, ready };
+    return { lock, sync, snapshot, suspend, dispose, ready, receipt: shop.receipt };
   } catch (error) {
     dispose();
     throw error;

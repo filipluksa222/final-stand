@@ -566,7 +566,7 @@ dialog :is(button, select):disabled {
   font-size: 20px;
   text-align: right;
 }
-#pistol {
+#activeWeapon {
   color: var(--gold);
   font-size: 16px;
   margin-right: 12px;
@@ -719,6 +719,8 @@ dialog :is(button, select):disabled {
     font-size: 12px;
     max-width: 31vw;
     top: 20vh;
+    bottom: calc(5vh + 86px);
+    align-content: flex-start;
   }
   #weapon {
     bottom: 5vh;
@@ -799,4 +801,144 @@ dialog :is(button, select):disabled {
 .marker.downed {
   color: #ff8869;
   border-color: currentColor;
+}
+#funds {
+  color: #92ffe4;
+  font-size: 16px;
+}
+#shop,
+#statistics,
+#shopHint {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  background: #091823f7;
+  border-top: 3px solid var(--gold);
+  padding: 18px;
+  width: min(94vw, 850px);
+  max-height: 94vh;
+  overflow: auto;
+  box-shadow: 0 12px 48px #02070b99;
+}
+#shopHint {
+  width: auto;
+  top: 68%;
+  padding: 8px 18px;
+  font-size: 18px;
+}
+#shop {
+  pointer-events: auto;
+}
+.storeHead,
+#shop :is(button) {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.storeHead {
+  font-size: clamp(16px, 2vw, 24px);
+}
+#shop b,
+#receipt,
+#statistics h2 {
+  color: var(--gold);
+}
+.storeGrid {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: 16px;
+}
+#shop h3 {
+  margin: 12px 0 6px;
+  color: #98e6d7;
+}
+#shop :is(button):not([hidden]) {
+  display: flex;
+}
+#shop :is(button)[hidden] {
+  display: none;
+}
+#shop :is(button) {
+  background: #203745;
+  padding: 9px 12px;
+  text-align: left;
+  font-size: 17px;
+  cursor: pointer;
+  width: 100%;
+  margin-bottom: 4px;
+}
+#shop small {
+  display: block;
+  text-transform: none;
+  letter-spacing: 0.3px;
+  font-size: 14px;
+  color: #bcd3de;
+}
+#shop :is(button):disabled {
+  background: #122733;
+  color: #adc1cc;
+  cursor: default;
+}
+#shop :is(button):enabled:hover,
+#shop :is(button):focus-visible {
+  background: #345561;
+  box-shadow: inset 3px 0 var(--gold);
+}
+#shop #closeStore,
+#shop #send {
+  width: auto;
+  font-size: 15px;
+  margin: 0;
+}
+#transfer:not([hidden]) {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 5px;
+  margin: 12px 0;
+}
+#recipient {
+  grid-column: span 2;
+  overflow-wrap: anywhere;
+}
+#amountSent {
+  background: #07121b;
+  color: white;
+  border: 1px solid #55737d;
+  font: inherit;
+  min-width: 0;
+  padding: 5px;
+}
+#statistics {
+  z-index: 2;
+}
+#statistics table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: right;
+  font-size: clamp(14px, 2vw, 20px);
+}
+#statistics td {
+  padding: 9px;
+  border-bottom: 1px solid #405764;
+  overflow-wrap: anywhere;
+}
+#statistics td:first-child {
+  text-align: left;
+}
+#statistics tr:first-child {
+  color: #99e6d7;
+}
+@media (max-height: 600px) {
+  #shop {
+    padding: 12px;
+  }
+  #shop :is(button) {
+    padding: 6px 9px;
+  }
+  #controls {
+    font-size: 12px;
+    line-height: 1.3;
+  }
 }
