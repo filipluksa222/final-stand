@@ -1,0 +1,259 @@
+import { describe, expect, it, vi } from "vitest";
+import { soundtrack } from "../src/client/audio/events.ts";
+import { defaults, levels, Mixer, voiceLimit } from "../src/client/audio/mixer.ts";
+import { patches, synth } from "../src/client/audio/synthesis.ts";
+import { monitor } from "../src/client/game/performance.ts";
+import { preferences, save } from "../src/client/ui/settings.ts";
+import { Simulation } from "../src/server/simulation.ts";
+import type { Frame } from "../src/shared/protocol.ts";
+
+function graph() {
+  const param = () => ({ value: 0, setTargetAtTime: vi.fn() });
+  const node = () => ({ connect: (other: unknown) => other, disconnect: vi.fn() });
+  const gain = () => ({ ...node(), gain: param() });
+  const source = () => ({
+    ...node(),
+    playbackRate: param(),
+    start: vi.fn(),
+    stop: vi.fn(),
+    onended: null as null | (() => void),
+  });
+  const sources: ReturnType<typeof source>[] = [];
+  const gains: ReturnType<typeof gain>[] = [];
+  const pans: ReturnType<typeof param>[] = [];
+  const context = {
+    state: "running",
+    currentTime: 0,
+    onstatechange: () => {},
+    resume: vi.fn(async () => {
+      context.state = "running";
+    }),
+    createBuffer: vi.fn((_: number, size: number) => {
+      const samples = new Float32Array(size);
+      return { getChannelData: () => samples };
+    }),
+    createGain: () => {
+      const n = gain();
+      gains.push(n);
+      return n;
+    },
+    createStereoPanner: () => {
+      const pan = param();
+      pans.push(pan);
+      return { ...node(), pan };
+    },
+    createBufferSource: () => {
+      const n = source();
+      sources.push(n);
+      return n;
+    },
+    createWaveShaper: node,
+  };
+  const factory = vi.fn(() => context as unknown as AudioContext);
+  const mixer = new Mixer(factory);
+  mixer.unlock();
+  return {
+    context,
+    mixer,
+    sources,
+    gains,
+    pans,
+    factory,
+    live: () => sources.filter((s) => !s.disconnect.mock.calls.length).length,
+  };
+}
+
+describe("audio", () => {
+  it("validates channels independently, including mute and zero", () => {
+    expect(
+      levels({
+        master: 0,
+        weapons: -1,
+        music: 101,
+        enemies: NaN,
+        interface: "2",
+        muted: "true",
+        environment: 1.5,
+      }),
+    ).toEqual({ ...defaults, master: 0 });
+    expect(levels(null)).toEqual(defaults);
+  });
+  it("round trips the existing local preferences without losing camera or language", () => {
+    let stored = JSON.stringify({ language: "hr", fov: 73 });
+    vi.stubGlobal("localStorage", {
+      setItem: (_: string, value: string) => {
+        stored = value;
+      },
+      getItem: () => stored,
+    });
+    try {
+      const settings = preferences();
+      expect(settings.audio).toEqual(defaults);
+      settings.audio.music = 0;
+      settings.audio.muted = true;
+      save(settings);
+      expect(preferences()).toMatchObject({
+        language: "hr",
+        fov: 73,
+        audio: { music: 0, muted: true },
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+  it("sets bus gains immediately and does not play muted events later", () => {
+    const { mixer, gains, sources } = graph();
+    mixer.configure({ ...defaults, master: 100, weapons: 0, interface: 9 });
+    expect(gains.map((g) => g.gain.value)).toEqual([1, 0, 0.8, 0.48, 0.68, 0.09]);
+    mixer.play("ar", "weapons");
+    mixer.configure({ ...defaults, muted: true });
+    expect(gains[0]?.gain.value).toBe(0);
+    mixer.play("count", "interface");
+    mixer.configure({ ...defaults, master: 0 });
+    mixer.play("count", "interface");
+    mixer.configure(defaults);
+    expect(sources).toHaveLength(0);
+  });
+  it("produces finite, non-silent reusable patches", () => {
+    const { factory } = graph();
+    for (const name of Object.keys(patches) as (keyof typeof patches)[]) {
+      const samples = synth(factory(), name).getChannelData(0);
+      expect(samples.every(Number.isFinite) && samples.some((x) => Math.abs(x) > 0.01), name).toBe(
+        true,
+      );
+    }
+  });
+  it("limits simultaneous voices per bus and globally and gives priority to warnings", () => {
+    const { mixer, live, sources, context } = graph();
+    for (let i = 0; i < 60; i++) mixer.play("shuffle", "enemies");
+    expect(live()).toBe(5);
+    expect(context.createBuffer).toHaveBeenCalledTimes(1);
+    for (let i = 0; i < 12; i++) {
+      mixer.play("ar", "weapons");
+      mixer.play("step", "environment");
+      mixer.play("count", "interface");
+    }
+    expect(live()).toBe(voiceLimit);
+    mixer.play("warning", "enemies", undefined, 5);
+    expect(sources[0]?.stop).toHaveBeenCalledOnce();
+    expect(live()).toBe(voiceLimit);
+    mixer.mix(0.5, true, true);
+    mixer.mix(0.5, true, true);
+    expect(live()).toBe(voiceLimit + 4);
+    mixer.stop();
+    mixer.stop();
+    expect(live()).toBe(0);
+    expect(sources.every((s) => s.onended === null && s.stop.mock.calls.length === 1)).toBe(true);
+  });
+  it("uses camera orientation, distance and natural end cleanup", () => {
+    const { mixer, pans, gains, live, sources } = graph();
+    mixer.play("death", "enemies", { x: 90, z: 0 });
+    mixer.play("death", "enemies", { x: 9, z: 0 });
+    expect(live()).toBe(1);
+    expect(pans[0]?.value).toBe(1);
+    expect(gains.at(-1)?.gain.value).toBe(0.5);
+    mixer.listen({ x: 0, z: 0 }, Math.PI);
+    expect(pans[0]?.value).toBe(-1);
+    sources[0]?.onended?.();
+    expect(live()).toBe(0);
+  });
+  it("clears loops and drops shots during suspension, then resumes once", async () => {
+    const { mixer, context, live, factory } = graph();
+    mixer.mix(1, true, false);
+    context.state = "suspended";
+    context.onstatechange();
+    mixer.play("ar", "weapons");
+    expect(live()).toBe(0);
+    mixer.unlock();
+    await Promise.resolve();
+    mixer.mix(1, true, false);
+    expect(live()).toBe(2);
+    expect(factory).toHaveBeenCalledOnce();
+    expect(context.resume).toHaveBeenCalledOnce();
+  });
+  it("tolerates unavailable Web Audio and failed source creation", () => {
+    const absent = new Mixer(() => {
+      throw Error("unsupported");
+    });
+    absent.unlock();
+    absent.play("ar", "weapons");
+    const { mixer, context, live } = graph();
+    context.createBufferSource = () => {
+      throw Error("unavailable");
+    };
+    mixer.mix(1, true, false);
+    mixer.play("ar", "weapons");
+    expect(live()).toBe(0);
+  });
+});
+
+function frames() {
+  const sim = new Simulation();
+  sim.start(["a"], 0);
+  const frame: Frame = sim.frame("test");
+  const mixer = { play: vi.fn(), mix: vi.fn(), stop: vi.fn() };
+  const sound = soundtrack(mixer);
+  sound.reset(frame);
+  const origin = { x: 1, y: 1, z: 1 };
+  const shot = { shooter: "a", origin, point: origin };
+  return { sound, frame, mixer, shot };
+}
+it("accepts distinct same-tick shots once and ignores old frames across recovery", () => {
+  const { sound, frame, mixer, shot } = frames();
+  const next = { ...frame, tick: 2, shots: [shot, shot] };
+  sound.apply(next, "a");
+  for (let i = 0; i < 500; i++) sound.apply(next, "a");
+  sound.apply({ ...next, tick: 1 }, "a");
+  expect(mixer.play).toHaveBeenCalledTimes(2);
+  sound.reset({ ...next, round: 2 });
+  sound.apply({ ...next, round: 2 }, "a");
+  sound.apply({ ...frame, round: 2, tick: 3 }, "a");
+  expect(mixer.play).toHaveBeenCalledTimes(2);
+});
+it("derives effects from confirmed transitions and skips expired or cleared loot", () => {
+  const { sound, frame, mixer } = frames();
+  const zone = { id: 1, x: 0, z: 11, remaining: 2 };
+  sound.reset({
+    ...frame,
+    loot: [{ ...zone, type: "ammo" }],
+    projectiles: [{ ...zone, type: "frag", y: 0 }],
+  });
+  sound.apply({ ...frame, tick: 2, hazards: [zone], fires: [zone] }, "a");
+  expect(mixer.play.mock.calls.map((c) => c[0])).toEqual(["frag", "incendiary", "toxic"]);
+});
+it("keeps a bounded performance window and resets across pauses", () => {
+  const meter = monitor();
+  meter.record(1);
+  for (let i = 1; i <= 650; i++) meter.record(1 + i * 20);
+  const report = () =>
+    meter.report(undefined, "high", { width: 1920, height: 1080 } as HTMLCanvasElement);
+  expect(report()).toMatchObject({ samples: 600, fps: 50, p95Ms: 20 });
+  meter.reset();
+  expect(report().fps).toBeNull();
+});
+it("plays boss windup and impact once, then reduces music across the wave boundary", () => {
+  const { sound, frame, mixer } = frames();
+  frame.enemies = [[1, "boss", 100, 500, 0, 100, "chase"]];
+  frame.run.bossWave = true;
+  sound.reset(frame);
+  for (const [index, behavior] of (["area", "area", "recover"] as const).entries()) {
+    sound.apply(
+      { ...frame, tick: index + 1, enemies: [[1, "boss", 100, 500, 0, 100, behavior]] },
+      "a",
+    );
+  }
+  sound.apply(
+    { ...frame, tick: 4, enemies: [], run: { ...frame.run, phase: "intermission" } },
+    "a",
+  );
+  expect(mixer.play.mock.calls.map((c) => c[0])).toEqual(["warning", "slam", "complete", "death"]);
+  expect(mixer.mix).toHaveBeenLastCalledWith(1, false, true);
+});
+
+it("drops combat backlog and stops the mix on game over", () => {
+  const { sound, frame, mixer, shot } = frames();
+  sound.apply({ ...frame, tick: 50, shots: [shot] }, "a");
+  sound.apply({ ...frame, tick: 51, run: { ...frame.run, phase: "over" } }, "a");
+  expect(mixer.play.mock.calls.map((c) => c[0])).toEqual(["over"]);
+  expect(mixer.stop).toHaveBeenCalledOnce();
+});

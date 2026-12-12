@@ -82,8 +82,10 @@ export function participants(scene: Scene, container: HTMLElement) {
       model.root.rotation.y = -p.yaw;
       model.pose(p, dt, 0, 1, downed);
       point.set(p.x, downed ? 1.4 : 2.1, p.z).project(camera);
-      marker.hidden =
+      const hidden =
         !!dead || Math.abs(point.z) > 1 || Math.abs(point.x) > 1 || Math.abs(point.y) > 1;
+      if (marker.hidden !== hidden) marker.hidden = hidden;
+      if (hidden) continue;
       marker.style.left = `${(1 + point.x) * 50}%`;
       marker.style.top = `${(1 - point.y) * 50}%`;
     }

@@ -166,7 +166,7 @@ export function combatView(scene: T.Scene, container: HTMLElement, settings: Pre
     }
     shards.instanceMatrix.needsUpdate = true;
     if (shards.instanceColor) shards.instanceColor.needsUpdate = true;
-    marker.hidden = markerTime <= 0;
+    if (marker.hidden !== markerTime <= 0) marker.hidden = markerTime <= 0;
     markerTime = Math.max(0, markerTime - dt);
   }
   function clear() {

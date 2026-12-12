@@ -52,7 +52,27 @@ async function snapshot(page: Page) {
 }
 
 test("prototype draws, moves, sprints, aims and freezes on pause", async ({ page }) => {
-  await page.goto("/");
+  await page.addInitScript(() => {
+    const contexts = new Set<BaseAudioContext>();
+    const loops = new Set<AudioBufferSourceNode>();
+    const start = AudioBufferSourceNode.prototype.start;
+    const stop = AudioBufferSourceNode.prototype.stop;
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      start.apply(this, args);
+      contexts.add(this.context);
+      if (this.loop) loops.add(this);
+    };
+    AudioBufferSourceNode.prototype.stop = function (...args) {
+      loops.delete(this);
+      stop.apply(this, args);
+    };
+    Object.defineProperty(window, "soundCheck", {
+      get: () => [contexts.size, [...contexts][0]?.state, loops.size],
+    });
+  });
+  const audio = () => page.evaluate(() => Reflect.get(window, "soundCheck"));
+  await page.goto("/?perf=1");
+  expect(await audio()).toEqual([0, undefined, 0]);
   await page.getByRole("button", { name: "Singleplayer" }).click();
   await page.locator("#newGame").click();
   await running(page);
@@ -68,6 +88,10 @@ test("prototype draws, moves, sprints, aims and freezes on pause", async ({ page
     return new Set(new Uint32Array(pixels.buffer)).size;
   });
   expect(colors).toBeGreaterThan(10);
+  await expect.poll(audio).toEqual([1, "running", 2]);
+  await expect
+    .poll(() => canvas.evaluate((el) => Reflect.get(el, "metrics").p95Ms))
+    .toBeGreaterThan(0);
   const initial = await snapshot(page);
   await page.mouse.move(350, 240);
   await page.mouse.down({ button: "right" });
@@ -88,6 +112,7 @@ test("prototype draws, moves, sprints, aims and freezes on pause", async ({ page
     .toBeGreaterThan(0.1);
   await page.keyboard.press("Escape");
   await expect(page.locator("#paused")).toBeVisible();
+  expect(await audio()).toEqual([1, "running", 0]);
   const stopped = await snapshot(page);
   expect(Math.hypot(stopped.x - initial.x, stopped.z - initial.z)).toBeGreaterThan(0.1);
   await page.keyboard.up("Shift");
@@ -99,7 +124,9 @@ test("prototype draws, moves, sprints, aims and freezes on pause", async ({ page
   await running(page);
   await expect.poll(async () => (await snapshot(page)).tick).toBeGreaterThan(stopped.tick);
   expect(await snapshot(page)).toMatchObject({ mode: "idle", z: stopped.z, x: stopped.x });
+  await expect.poll(audio).toEqual([1, "running", 2]);
   await exit(page);
+  expect(await audio()).toEqual([1, "running", 0]);
 });
 
 test.describe("Live combat", () => {
@@ -174,6 +201,9 @@ test.describe("Live combat", () => {
 test("Croatian and camera preferences persist across reload", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Settings" }).click();
+  await page.locator("#volume-master").fill("0");
+  await page.locator("#volume-music").fill("23");
+  await page.locator("#mute").check();
   await page.locator("#speed").fill("1.8");
   await page.locator("#field").fill("78");
   await page.locator("#quality").selectOption("medium");
@@ -181,6 +211,12 @@ test("Croatian and camera preferences persist across reload", async ({ page }) =
   await page.getByRole("button", { name: "Natrag" }).click();
   await page.reload();
   await page.getByRole("button", { name: "Postavke" }).click();
+  await expect(page.locator("#volume-master")).toHaveValue("0");
+  await expect(page.locator("#volume-music")).toHaveValue("23");
+  await expect(page.locator("#mute")).toBeChecked();
+  await page.getByRole("button", { name: "Vrati zadani zvuk" }).click();
+  await expect(page.locator("#volume-master")).toHaveValue("70");
+  await expect(page.locator("#mute")).not.toBeChecked();
   await expect(page.locator("#factor")).toHaveText("1.8×");
   await expect(page.locator("#degrees")).toHaveText("78°");
   await expect(page.locator("#quality")).toHaveValue("medium");

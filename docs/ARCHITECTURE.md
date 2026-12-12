@@ -1,4 +1,4 @@
-# Architecture · 0.9.0-alpha.1
+# Architecture · 0.9.0
 
 ## Process and transport
 
@@ -133,9 +133,19 @@ A single animation loop drives the camera and local poses. Each articulated play
 
 Remote interpolation feeds five instanced enemy torsos, two limb batches and a contact-shadow batch. The fixed pools include 60 living enemies, 12 falling bodies for up to 1.3 seconds, eight shot slots with up to 96 shared impact fragments and six grenade bursts. Two instanced ground layers retain full radius warnings. A separate bounded buffer covers throwables, pickups, embers, toxic bubbles, stuns and the boss rim. The local hitmarker requires a confirmed hit. Reconnection clears transient history. Disposal cancels the loop, drops listeners, removes DOM markers, releases scene resources and closes the WebGL context.
 
-Local storage holds language, graphics, sensitivity, FOV and display name. The private ticket lives in memory and, for active games, tab session storage when available. Clearing it or closing the tab can forfeit recovery. Never share the ticket. Origin checks, protocol negotiation, seat limits and URL access provide no account authentication or privacy guarantee. Anyone with access can take an open seat. Use trusted local access. There is no matchmaking, database or production deployment.
+Local storage holds audio, language, graphics, sensitivity, FOV and display name. The private ticket lives in memory and, for active games, tab session storage when available. Clearing it or closing the tab can forfeit recovery. Never share the ticket. Origin checks, protocol negotiation, seat limits and URL access provide no account authentication or privacy guarantee. Anyone with access can take an open seat. Use trusted local access. There is no matchmaking, database or production deployment.
+
+## Client audio
+
+A trusted pointer or keyboard event unlocks one Web Audio context. A fixed bank of original mono buffers at 22,050 Hz is generated on first use and cached for the page. Five category gains feed Master and a bounded soft clipper. Six integer percentages and a mute flag live under `audio` in the existing preferences key. Each invalid value falls back independently. Reset audio leaves camera, graphics and language alone.
+
+One-shot budgets are seven weapons, five enemies, four environmental, three interface and two music voices, subject to a shared cap of 16. Higher priority and closer sounds can replace weaker voices. Camera-relative horizontal stereo pan updates during playback. Gain falls to half at 9 m and new sources beyond 45 m are skipped. Up to four additional loops fade with the replicated daylight, wave phase and boss flag. One-shot details use active ticks without a timer. Exit, pause, recovery and browser suspension stop and disconnect sources. Missing audio leaves the game playable.
+
+The existing session and round checks plus increasing frame tick identify each batch, including multiple shots in one frame. Full views seed comparisons without playing historical events. Shooting, melee and hits use transient confirmations. Movement, combat state, enemy disappearance, field expiry and nearby loot disappearance use successive snapshots. A dry trigger can click locally against confirmed empty inventory. Purchases use private server receipts and countdown cues follow changes in server seconds. A gap over half a second discards combat deltas. A dropped snapshot can omit a short event or obscure a weapon switch. There is no network audio stream, replay queue or save migration.
 
 ## Measurement and extension points
+
+See [Task 007B QA](QA.md) for updated measurements, hardware instructions and the scope of each probe. The earlier capture below predates the added fire and toxic fields.
 
 ### Task 007A rendering probe
 
@@ -150,7 +160,7 @@ On a two-CPU cloud quota, Playwright 1.66.0 with Chromium SwiftShader at 1152 ×
 | Boss slam                  |    46 |   109,562 |         32 |        3 |
 | Two players and 60 enemies |    60 |   140,478 |         46 |        3 |
 
-The mixed scene measured 503.3 ms mean and 666.6 ms p95 between callbacks. Each of five exits returned both allocation counters to zero. The six JPEGs total 612,820 bytes outside the client build. These software-rendered measurements cannot establish performance on the Ryzen 5 7600X and RTX 4060 Ti desktop. Measure 1080p and 1440p High in 007B.
+The mixed scene measured 503.3 ms mean and 666.6 ms p95 between callbacks. Each of five exits returned both allocation counters to zero. The six JPEGs total 612,820 bytes outside the client build. These software-rendered measurements cannot establish performance on the Ryzen 5 7600X and RTX 4060 Ti desktop. Owner GPU measurements remain pending.
 
 Local Chromium wall time fell from 173.0 s for 14 scenarios on main to 99.5 s for 16 on this branch. Gameplay fixtures use Low unless capturing or explicitly testing other presets. Solo re-entry went from 25.3 to 6.6 s, two-browser recovery from 25.3 to 11.7 s and rescue from 22.5 to 15.9 s. These comparisons include all renderer and fixture changes. CI retains one production build, one worker and real WebGL checks.
 

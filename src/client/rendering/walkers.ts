@@ -212,13 +212,14 @@ export function walkers(scene: T.Scene, container: HTMLElement, settings: Prefer
     );
     root.position.set(p.x, Math.abs(stride) * 0.035 + death * 0.19, p.z);
     root.rotation.set(death * 1.52, -p.yaw, (flinch * 0.13 + stride * 0.033) * (1 - death), "YXZ");
+    root.updateWorldMatrix(false, false);
     function set(part: T.InstancedMesh, x: number, y: number, angle: number) {
       joint.position.set(x, y, 0);
       joint.rotation.x = angle;
       joint.rotation.z = part === arms ? Math.sign(x) * (0.12 + attack * 0.17 + flinch * 0.4) : 0;
       joint.rotation.y = part === bodies[p.type] ? stride * 0.12 : 0;
       joint.scale.setScalar(part === arms && p.type === "brute" ? 1.17 : 1);
-      joint.updateWorldMatrix(true, false);
+      joint.updateWorldMatrix(false, false);
       part.setMatrixAt(part.count++, joint.matrixWorld);
     }
     set(bodies[p.type], 0, 0, -lean + flinch * 0.13 + attack * 0.065 + 0.022 * Math.sin(phase));
@@ -238,24 +239,27 @@ export function walkers(scene: T.Scene, container: HTMLElement, settings: Prefer
   }
   function draw(camera: T.PerspectiveCamera, dt: number) {
     for (const part of parts) part.count = 0;
+    const now = performance.now();
     const eye = camera.position;
     const aimed = trace(eye, camera.getWorldDirection(direction), camera.far, targets).hit;
     for (const [id, a] of actors) {
-      const p = a.buffer.sample(performance.now());
+      const p = a.buffer.sample(now);
       if (!p) continue;
       a.pose = p;
       a.phase += dt * styles[p.type].tempo;
       pose(p, a.phase + id, Math.max(0, (a.recent - 1.42) / 0.18), 0);
       a.recent = Math.max(0, a.recent - dt);
-      a.label.hidden = true;
-      if (!a.recent && aimed?.id !== id) continue;
-      point.set(p.x, 1.35, p.z);
-      direction.subVectors(point, eye);
-      if (trace(eye, direction, 1, []).distance < 1) continue;
-      point.y = enemies[p.type].zones.head.top + 0.14;
-      point.project(camera);
-      if (Math.max(Math.abs(point.x), Math.abs(point.y), Math.abs(point.z)) > 1) continue;
-      a.label.hidden = false;
+      let visible = !!a.recent || aimed?.id === id;
+      if (visible) {
+        point.set(p.x, 1.35, p.z);
+        direction.subVectors(point, eye);
+        visible = trace(eye, direction, 1, []).distance >= 1;
+        point.y = enemies[p.type].zones.head.top + 0.14;
+        point.project(camera);
+        visible = visible && Math.max(Math.abs(point.x), Math.abs(point.y), Math.abs(point.z)) <= 1;
+      }
+      if (a.label.hidden === visible) a.label.hidden = !visible;
+      if (!visible) continue;
       a.label.style.left = `${(1 + point.x) * 50}%`;
       a.label.style.top = `${(1 - point.y) * 50}%`;
     }

@@ -14,7 +14,8 @@ import { config } from "../src/shared/config.ts";
 import { arena } from "../src/shared/world.ts";
 import { cookie, temporary } from "./profiles.ts";
 
-const directory = process.argv[2] ?? "test-results/visuals";
+const mixedOnly = process.argv.includes("--mixed");
+const directory = process.argv.slice(2).find((arg) => arg !== "--mixed") ?? "test-results/visuals";
 mkdirSync(directory, { recursive: true });
 const temp = temporary();
 let now = 0;
@@ -40,6 +41,15 @@ Simulation.prototype.combat = function (...args) {
   return accepted;
 };
 let stage = "day";
+const snapshot = Simulation.prototype.snapshot;
+Simulation.prototype.snapshot = function (id) {
+  const frame = snapshot.call(this, id);
+  if (stage === "horde") {
+    frame.fires.push({ id: 900, x: -3, z: 7, remaining: 90 });
+    frame.hazards.push({ id: 901, x: 4, z: 6, remaining: 90 });
+  }
+  return frame;
+};
 const original = { ...arena };
 // Seed positions only in this isolated server. Use the normal session, WebGL loop and HUD.
 Simulation.prototype.start = function (ids, ...args) {
@@ -77,11 +87,48 @@ try {
   await page.addInitScript(() =>
     localStorage.setItem("final-stand:preferences", JSON.stringify({ graphics: "high" })),
   );
+  // Sample callback work separately from intervals. Count redundant HUD writes and depth draws.
+  await page.addInitScript(() => {
+    const raf = window.requestAnimationFrame.bind(window);
+    const probe = { callbacks: [] as number[], hidden: 0, depth: 0, shadowPasses: [] as number[] };
+    Object.assign(window, { probe });
+    window.requestAnimationFrame = (fn) =>
+      raf((time) => {
+        const start = performance.now();
+        fn(time);
+        probe.callbacks.push(performance.now() - start);
+      });
+    const proto = WebGL2RenderingContext.prototype;
+    const bind = proto.bindFramebuffer;
+    const draw = proto.drawArrays;
+    let offscreen = false,
+      pass = 0;
+    proto.bindFramebuffer = function (target, buffer) {
+      if (target !== this.READ_FRAMEBUFFER) {
+        if (offscreen && !buffer && pass) {
+          probe.shadowPasses.push(pass);
+          pass = 0;
+        }
+        offscreen = !!buffer;
+      }
+      bind.call(this, target, buffer);
+    };
+    proto.drawArrays = function (...args) {
+      if (offscreen && this.canvas instanceof HTMLCanvasElement && this.canvas.closest("#game")) {
+        probe.depth++;
+        pass++;
+      }
+      draw.apply(this, args);
+    };
+    new MutationObserver((records) => {
+      probe.hidden += records.length;
+    }).observe(document, { subtree: true, attributes: true, attributeFilter: ["hidden"] });
+  });
   await page.goto(url);
   await page.waitForSelector("#scene canvas");
   await page.locator("#menu button:enabled").first().waitFor();
-  await shot("menu");
-  for (const name of ["day", "night", "cabin", "boss", "horde"]) {
+  if (!mixedOnly) await shot("menu");
+  for (const name of mixedOnly ? ["horde"] : ["day", "night", "cabin", "boss", "horde"]) {
     stage = name;
     const mixed = name === "horde";
     rules.firstWave = mixed || name === "boss" ? 10 : 1;
@@ -125,30 +172,47 @@ try {
         await page.mouse.click(576, 324);
         await page.waitForFunction(() => document.querySelector("#magazine")?.textContent === "11");
       }
-      await shot(name);
+      if (!mixedOnly) await shot(name);
       const old = await canvas.elementHandle();
       if (!old) throw Error("Missing canvas");
       const metrics = () => old.evaluate((el) => Reflect.get(el, "metrics"));
       console.log(name, await metrics());
       if (mixed) {
-        const durations = await page.evaluate(async () => {
-          const frame = () => new Promise<number>((resolve) => requestAnimationFrame(resolve));
-          const samples = [];
-          let before = await frame();
-          for (let i = 0; i < 20; i++) {
-            const after = await frame();
-            samples.push(after - before);
-            before = after;
-          }
-          return samples.sort((a, b) => a - b);
-        });
+        const { durations, callbacks, hidden, depth, shadowPasses } = await page.evaluate(
+          async () => {
+            const probe = Reflect.get(window, "probe");
+            const frame = () => new Promise<number>((resolve) => requestAnimationFrame(resolve));
+            const samples = [];
+            let before = await frame();
+            probe.depth = 0;
+            probe.hidden = 0;
+            probe.callbacks.length = 0;
+            for (let i = 0; i < 20; i++) {
+              const after = await frame();
+              samples.push(after - before);
+              before = after;
+            }
+            return { ...probe, durations: samples.sort((a, b) => a - b) } as {
+              durations: number[];
+              callbacks: number[];
+              hidden: number;
+              depth: number;
+              shadowPasses: number[];
+            };
+          },
+        );
         console.log("60 enemies, High", await metrics(), {
           mean: durations.reduce((a, b) => a + b) / durations.length,
           p95: durations[18],
+          hidden,
+          steadyDepthDraws: depth,
+          shadowPasses,
+          callbackMs: callbacks.reduce((a, b) => a + b, 0) / durations.length,
         });
       }
       await page.keyboard.press("Escape");
-      await page.locator("#returnMenu").click();
+      if (mixedOnly) await page.locator("#returnMenu").evaluate((el: HTMLElement) => el.click());
+      else await page.locator("#returnMenu").click();
       await canvas.waitFor({ state: "detached" });
       const released = await metrics();
       console.log("after exit", released);
@@ -161,6 +225,7 @@ try {
   }
 } finally {
   Object.assign(arena, original);
+  Simulation.prototype.snapshot = snapshot;
   Simulation.prototype.start = start;
   Simulation.prototype.combat = combat;
   await browser.close();

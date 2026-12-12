@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.0 — Audio, Optimization & QA (unreleased)
+
+- Added original synthesized sounds, spatial effects, day/night ambience, adaptive music and persistent English and Croatian audio controls.
+- Batched cabin lights and reduced enemy pose work and HUD mutations. Added optional local performance sampling, resource probes and a [Windows test guide](QA.md).
+- Includes the automatic-fire recovery fix from main. Retains protocol 8, schema 1, all presets, gameplay tuning and the existing dependency set.
+
 ## 0.9.0-alpha.1 — Visual Overhaul (unreleased)
 
 - Reworked the forest, cabin and station with local procedural geometry. Added a tick-driven day, sunset, night and dawn cycle.

@@ -1,3 +1,5 @@
+import { Mixer } from "./audio/mixer.ts";
+import { audioPanel } from "./ui/audio.ts";
 import "@fontsource/barlow-condensed/700.css";
 import "@fontsource/barlow-condensed/900.css";
 import "./ui/style.css";
@@ -50,6 +52,13 @@ let observer: { sessionId: string; playerId: string } | undefined;
 let localOptions = false;
 let status: Status = "connecting";
 const settings = preferences();
+const mixer = new Mixer();
+const showAudio = audioPanel(settings, mixer);
+function unlock(event: Event) {
+  if (event.isTrusted) mixer.unlock();
+}
+window.addEventListener("pointerdown", unlock, true);
+window.addEventListener("keydown", unlock, true);
 const results = element<HTMLDialogElement>("results");
 results.oncancel = (event) => event.preventDefault();
 const paused = element<HTMLDialogElement>("paused");
@@ -85,6 +94,7 @@ const languages = config.languages.map((code) => {
 });
 function render() {
   const { language } = settings;
+  showAudio();
   document.documentElement.lang = language;
   const labels = translate(language);
   for (const key of [
@@ -382,6 +392,7 @@ function scene(mode: Mode, watching = false) {
   game.hidden = false;
   session = graphics(game, settings, mode === "singleplayer" && !watching, {
     watching,
+    mixer,
     send: (command) => {
       if (socket.connected) socket.volatile.emit("input", command);
     },
@@ -471,6 +482,8 @@ socket.on("session", (next) => {
   const seat = ticket ?? observer;
   if (!seat || next.snapshot.sessionId !== seat.sessionId) return;
   if (next.phase === "ended") return finish(results.open ? undefined : "ended");
+  if (next.phase === "countdown" && (view?.phase !== "countdown" || view.seconds !== next.seconds))
+    mixer.play("count", "interface");
   const started = view?.phase === "countdown" && next.phase === "running";
   // Lobby text changes need no GPU work. Draw once when membership changes.
   const redraw =
