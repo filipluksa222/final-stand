@@ -10,6 +10,16 @@ import { encounter, rescueEncounter } from "./scenario.ts";
 
 test.use({ viewport: { width: 720, height: 480 } });
 
+// Exercise real WebGL at the gameplay preset intended for constrained renderers.
+async function useLow(page: Page) {
+  if (process.env.GAME_CAPTURE) return;
+  await page.addInitScript(() => {
+    const key = "final-stand:preferences";
+    if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ graphics: "low" }));
+  });
+}
+test.beforeEach(async ({ page }) => useLow(page));
+
 async function snapshot(page: Page) {
   return page.locator("#game canvas").evaluate(
     (canvas) =>
@@ -125,6 +135,11 @@ test.describe("Live combat", () => {
     await exit(page);
     await expect(page.locator("#game canvas")).toHaveCount(0);
     await expect(page.getByRole("status")).toHaveText("Server online");
+    expect(await old?.evaluate((el) => Reflect.get(el, "metrics"))).toMatchObject({
+      geometries: 0,
+      textures: 0,
+      disposed: true,
+    });
     const before = await old?.getProperty("snapshot").then((handle) => handle.jsonValue());
     await play.click();
     await page.locator("#newGame").click();
@@ -161,12 +176,15 @@ test("Croatian and camera preferences persist across reload", async ({ page }) =
   await page.getByRole("button", { name: "Settings" }).click();
   await page.locator("#speed").fill("1.8");
   await page.locator("#field").fill("78");
+  await page.locator("#quality").selectOption("medium");
   await page.locator("#locale").selectOption("hr");
   await page.getByRole("button", { name: "Natrag" }).click();
   await page.reload();
   await page.getByRole("button", { name: "Postavke" }).click();
   await expect(page.locator("#factor")).toHaveText("1.8×");
   await expect(page.locator("#degrees")).toHaveText("78°");
+  await expect(page.locator("#quality")).toHaveValue("medium");
+  await expect(page.locator("#quality option:checked")).toHaveText("Srednja");
   await page.locator("#back").click();
   await page.getByRole("button", { name: "Jedan igrač" }).click();
   await page.getByLabel("Težina za jednog igrača").selectOption("easy");
@@ -176,10 +194,20 @@ test("Croatian and camera preferences persist across reload", async ({ page }) =
   await expect(page.locator("#wave")).toHaveText("Val 1");
   const solo = await snapshot(page);
   expect(solo.fov).toBe(78);
+  const surface = page.locator("#game canvas");
+  await expect(surface).toHaveJSProperty("width", 648);
   expect(solo.confirmed.run).toMatchObject({ difficulty: "easy", total: 6 });
   expect(solo.confirmed.enemies[0]?.[5]).toBe(75);
   await page.keyboard.press("Escape");
   await expect(page.locator("#resume")).toHaveText("Nastavi");
+  await page.locator("#openSettings").click();
+  await page.locator("#quality").selectOption("high");
+  await expect(surface).toHaveJSProperty("width", 720);
+  expect(await surface.evaluate((el) => Reflect.get(el, "metrics").textures)).toBeGreaterThan(0);
+  await page.locator("#quality").selectOption("low");
+  await expect(surface).toHaveJSProperty("width", 518);
+  expect(await surface.evaluate((el) => Reflect.get(el, "metrics").textures)).toBe(0);
+  await page.locator("#back").click();
   await exit(page);
 });
 
@@ -207,6 +235,7 @@ test.describe("Cooperative combat", () => {
       reducedMotion: "reduce",
     });
     try {
+      await useLow(guest);
       await Promise.all([page.goto("/"), guest.goto("/")]);
       for (const [client, name] of [
         [page, "Ana"],
@@ -280,6 +309,7 @@ test.describe("Cooperative combat", () => {
       await guest.keyboard.press("Escape");
       await Promise.all(both.map((client) => expect(client.locator("#paused")).toBeVisible()));
       const frozen = await snapshot(page);
+      expect((await snapshot(guest)).confirmed.run.ticks).toBe(frozen.confirmed.run.ticks);
       await page.locator("#openSettings").click();
       await page.locator("#back").click();
       expect(await snapshot(page)).toEqual(frozen);
@@ -549,6 +579,12 @@ test.describe("Solo equipment", () => {
     await expect(page.locator("#belt")).toContainText("▸Incendiary");
     await page.keyboard.press("h");
     await expect(page.locator("#belt")).toContainText("▸Shock 1");
+    // The boss pursues during shopping. Aim a short throw at its actual slam,
+    // instead of relying on it still being at its original spawn two seconds later.
+    await page.evaluate(() =>
+      window.dispatchEvent(new MouseEvent("mousemove", { buttons: 1, movementY: 550 })),
+    );
+    await expect(page.locator("#bossBar")).toHaveAttribute("data-warning", "true");
     await page.keyboard.press("g");
     await expect
       .poll(async () => (await snapshot(page)).confirmed.projectiles[0]?.type)

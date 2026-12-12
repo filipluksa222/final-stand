@@ -4,9 +4,9 @@
 
 A lightweight, visually appealing browser-based 3D third-person horde survival shooter for two friends on desktop. Survival play draws inspiration from Killing Floor and the shoulder camera from Fortnite. Aim for quick launch, enjoyable repeat runs and easy maintenance. Use original or properly licensed content.
 
-This document defines the **approved V1 destination**. Version 0.6.0 implements endless solo and co-op waves, five enemy types, four difficulties, rescues, intermissions, results, pause and reconnect. The Weapons & Economy milestone includes the firearm roster, melee, cabin purchases, transfers, upgrades, grenades, drops and solo self-revive. Anonymous profiles now retain solo wave boundaries and personal records. A second participant can observe solo play.
+This document defines the **approved V1 destination**. Version 0.9.0-alpha.1 implements endless solo and co-op waves, five enemy types, four difficulties, rescues, intermissions, results, pause and reconnect. The Weapons & Economy milestone includes the firearm roster, melee, cabin purchases, transfers, upgrades, grenades, drops and solo self-revive. Anonymous profiles now retain solo wave boundaries and personal records. A second participant can observe solo play.
 
-Eventually self-host on an existing Linux VPS with CloudPanel and NGINX. Keep infrastructure small. No paid services or assets, AI APIs, external databases, generative AI, LLM integrations, machine learning or external inference. Use ordinary programmed behaviors, state machines and navigation. Later asset and sound work will use GLB/glTF and the Web Audio API.
+Eventually self-host on an existing Linux VPS with CloudPanel and NGINX. Keep infrastructure small. No paid services or assets, AI APIs, external databases, generative AI, LLM integrations, machine learning or external inference. Use ordinary programmed behaviors, state machines and navigation. The art is procedural. Audio belongs to Task 007B.
 
 ## Approved V1 scope
 
@@ -143,6 +143,12 @@ Choose **Singleplayer** to start a new run or continue the displayed save. The s
 
 **Spectate** follows the solo player's camera target and live HUD. Drag to look around and use Escape for local options or departure. Watching never changes the horde size, readiness, rewards or results. Observers receive no credit. The owner's pause, reconnect and end-of-session transitions apply to the observed view.
 
+## Task 007A presentation
+
+Each run starts in daylight. Sunset begins at 5 minutes, night at 7, dawn at 13 and the next day at 15. Use the same clock during combat and shopping. Stop the clock when the server pauses or reserves a disconnected seat. Resume the saved time on Continue. Lighting never changes enemy sight, spawns, movement or damage.
+
+The cabin uses amber window lights against a cool forest. Doors are pinned open. Lit window panels remain solid. Teal floor markings identify the shop. Amber and red boss warnings keep their radius, pulsing edge and HUD countdown at all qualities. Green pools and orange fire retain their rims. Presets affect only local rendering.
+
 ## Provisional tuning
 
 Keep all numerical gameplay values in configuration as their systems are introduced. Final balance follows playtesting. The mode capacities and feature boundaries above define V1 scope.
@@ -151,7 +157,6 @@ Keep all numerical gameplay values in configuration as their systems are introdu
 | ----------------------------------------- | ------------------------------------- |
 | Good Normal run                           | About 30–45 minutes                   |
 | Playable area                             | About 60 × 60 meters                  |
-| Day/night cycle                           | 15 minutes                            |
 | Starting health / armor / stamina / money | 100 / 50 / 100 / 500 in-game currency |
 | Headshot multiplier                       | 3×                                    |
 | Levels per upgrade                        | 5                                     |

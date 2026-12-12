@@ -1,10 +1,11 @@
 import * as T from "three";
-import { maximum } from "../../shared/combat.ts";
+import { maximum, weapons } from "../../shared/combat.ts";
 import { types } from "../../shared/equipment.ts";
 import type { Frame, Shot } from "../../shared/protocol.ts";
 import { element } from "../ui/element.ts";
 import { translate } from "../ui/language.ts";
 import type { Preferences } from "../ui/settings.ts";
+import { quality } from "./quality.ts";
 import { walkers } from "./walkers.ts";
 export function combatView(scene: T.Scene, container: HTMLElement, settings: Preferences) {
   const marker = element("hitmarker");
@@ -12,18 +13,24 @@ export function combatView(scene: T.Scene, container: HTMLElement, settings: Pre
   const horde = walkers(scene, container, settings);
   const cube = new T.BoxGeometry();
   const glow = new T.MeshBasicMaterial({ color: 0xffdf83 });
-  const shard = new T.MeshBasicMaterial({ color: 0xa10f21 });
-  const effects = Array.from({ length: 8 }, () => {
+  const slots = 8;
+  const shards = new T.InstancedMesh(
+    cube,
+    new T.MeshBasicMaterial(),
+    slots * quality.high.particles,
+  );
+  const chip = new T.Object3D(),
+    tint = new T.Color();
+  shards.count = 0;
+  shards.frustumCulled = false;
+  scene.add(shards);
+  const flare = new T.OctahedronGeometry(1);
+  const effects = Array.from({ length: slots }, () => {
     const group = new T.Group();
     scene.add(group);
-    const flash = new T.Mesh(cube, glow),
+    const flash = new T.Mesh(flare, glow),
       line = new T.Mesh(cube, glow);
     group.add(flash, line);
-    const chips = Array.from({ length: 6 }, () => {
-      const mesh = new T.Mesh(cube, shard);
-      group.add(mesh);
-      return mesh;
-    });
     const text = document.createElement("div");
     text.hidden = true;
     container.append(text);
@@ -32,7 +39,7 @@ export function combatView(scene: T.Scene, container: HTMLElement, settings: Pre
       group,
       flash,
       line,
-      chips,
+      impactVisible: false,
       text,
       melee: false,
       age: 1,
@@ -42,7 +49,7 @@ export function combatView(scene: T.Scene, container: HTMLElement, settings: Pre
   });
   let cursor = 0,
     markerTime = 0;
-  function show(shot: Shot, local: string) {
+  function show(shot: Shot, local: string, range: number) {
     const fx = effects[cursor];
     cursor = (cursor + 1) % effects.length;
     if (!fx) return;
@@ -53,7 +60,9 @@ export function combatView(scene: T.Scene, container: HTMLElement, settings: Pre
     fx.hit = !!hit;
     fx.impact.copy(end);
     fx.flash.position.copy(origin);
-    fx.flash.scale.setScalar(0.135);
+    fx.impactVisible =
+      !!hit || (!fx.melee && fx.flash.position.distanceTo(fx.impact) < range - 0.01);
+    fx.flash.lookAt(fx.impact);
     fx.line.position.copy(origin).lerp(fx.impact, 0.5);
     fx.line.scale.set(0.013, 0.013, fx.flash.position.distanceTo(fx.impact));
     fx.line.lookAt(fx.impact);
@@ -107,7 +116,8 @@ export function combatView(scene: T.Scene, container: HTMLElement, settings: Pre
     element("reloading").hidden = !state.reload;
     element("empty").hidden = !!(state.magazine || state.reserve);
     horde.apply(frame, reset);
-    for (const shot of frame.shots ?? []) show(shot, local);
+    for (const shot of frame.shots ?? [])
+      show(shot, local, weapons[frame.players[shot.shooter]?.combat.weapon ?? "pistol"].range);
   }
   function project(el: HTMLElement, camera: T.PerspectiveCamera) {
     point.project(camera);
@@ -117,24 +127,36 @@ export function combatView(scene: T.Scene, container: HTMLElement, settings: Pre
   }
   function draw(camera: T.PerspectiveCamera, dt: number) {
     horde.draw(camera, dt);
+    shards.count = 0;
     for (const fx of effects) {
       if (!fx.group.visible) continue;
       const t = fx.age;
       fx.age += dt;
       fx.flash.visible = !fx.melee && t < 0.08;
+      const size = Math.max(0, 1 - t / 0.08);
+      fx.flash.scale.set(0.17 * size, 0.22 * size, 0.48 * size);
       fx.line.visible = !fx.melee && t < 0.12;
       fx.group.visible = t < 0.72;
       fx.text.hidden = true;
-      fx.chips.forEach((chip, i) => {
-        chip.visible = fx.hit && t < 0.32;
-        if (!chip.visible) return;
-        chip.position.copy(fx.impact);
-        chip.position.x += Math.cos(i * 2.4) * t * 1.6;
-        chip.position.z += Math.sin(i * 2.4) * t * 1.6;
-        chip.position.y += t * (1 + i * 0.35) - 5 * t * t;
-        chip.scale.setScalar(0.046 * (1 - t / 0.32));
-        chip.rotation.x = i + t * 10;
-      });
+      if (fx.impactVisible && t < 0.44) {
+        const count = quality[settings.graphics].particles;
+        for (let i = 0; i < count; i++) {
+          const a = i * 2.4;
+          chip.position.copy(fx.impact);
+          chip.position.x += Math.cos(a) * t * (1 + (i % 3));
+          chip.position.z += Math.sin(a) * t * 1.6;
+          chip.position.y = Math.max(0.05, chip.position.y + t * (0.6 + (i % 4)) - 7 * t * t);
+          const r = (fx.hit ? 0.065 : 0.032) * (1 - t / 0.44);
+          chip.scale.set(r, r * 2.4, r);
+          chip.rotation.set(i + t * 10, a, i);
+          chip.updateMatrix();
+          shards.setMatrixAt(shards.count, chip.matrix);
+          shards.setColorAt(
+            shards.count++,
+            tint.setHex(fx.hit ? (i % 2 ? 0xd31a30 : 0x6d051b) : 0xffc767),
+          );
+        }
+      }
       if (fx.hit && fx.group.visible) {
         point.copy(fx.impact);
         point.y += 0.24 + t * 0.68;
@@ -142,6 +164,8 @@ export function combatView(scene: T.Scene, container: HTMLElement, settings: Pre
         fx.text.style.opacity = String(Math.min(1, (0.72 - t) * 4));
       }
     }
+    shards.instanceMatrix.needsUpdate = true;
+    if (shards.instanceColor) shards.instanceColor.needsUpdate = true;
     marker.hidden = markerTime <= 0;
     markerTime = Math.max(0, markerTime - dt);
   }
@@ -163,7 +187,10 @@ export function combatView(scene: T.Scene, container: HTMLElement, settings: Pre
     }
     cube.dispose();
     glow.dispose();
-    shard.dispose();
+    shards.removeFromParent();
+    shards.material.dispose();
+    shards.dispose();
+    flare.dispose();
   }
   return { rendered: horde.rendered, apply, draw, clear, dispose };
 }

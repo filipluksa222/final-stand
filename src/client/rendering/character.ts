@@ -4,12 +4,14 @@ import { config } from "../../shared/config.ts";
 import { movement, type PlayerState } from "../../shared/movement.ts";
 import type { Shot } from "../../shared/protocol.ts";
 
+import { batch } from "./batch.ts";
+
 export function character(scene: T.Scene, accent = 0) {
   const root = new T.Group();
   scene.add(root);
   const cube = new T.BoxGeometry();
   const cap = new T.SphereGeometry(0.5, 9, 6);
-  const materials = new Map<number, T.MeshStandardMaterial>();
+  const groups = new Map<T.Group, ReturnType<typeof batch>>();
   const jacket = accent % 2 ? 0x16778b : 0xb44624,
     trim = accent % 2 ? 0x7affed : 0xf5af48,
     leather = 0x513328,
@@ -31,17 +33,11 @@ export function character(scene: T.Scene, accent = 0) {
     h: number,
     d: number,
     geometry: T.BufferGeometry = cube,
+    tilt = 0,
   ) {
-    let material = materials.get(color);
-    if (!material) {
-      material = new T.MeshStandardMaterial({ color, flatShading: true });
-      materials.set(color, material);
-    }
-    const mesh = new T.Mesh(geometry, material);
-    mesh.position.set(x, y, z);
-    mesh.scale.set(w, h, d);
-    parent.add(mesh);
-    return mesh;
+    const parts = groups.get(parent) ?? batch();
+    groups.set(parent, parts);
+    parts.shape(geometry, color, x, y, z, w, h, d, 0, tilt);
   }
   const hips = joint(root, 0, 0.84, 0);
   const chest = joint(hips, 0, 0, 0);
@@ -61,6 +57,15 @@ export function character(scene: T.Scene, accent = 0) {
   part(chest, 0x384437, 0, 0.27, 0.36, 0.31, 0.18, 0.08);
   part(chest, 0x788460, 0, 0.51, 0.35, 0.38, 0.14, 0.075);
   part(chest, trim, 0, 0.28, 0.403, 0.1, 0.04, 0.01);
+  // Quilted hood, rolled canvas, webbing and rescue patch.
+  part(chest, 0x79301f, 0, 0.605, 0.095, 0.55, 0.26, 0.41, cap);
+  part(chest, jacket, 0, 0.64, 0.095, 0.51, 0.22, 0.39, cap);
+  part(chest, 0x84834e, 0, 0.59, 0.3, 0.47, 0.14, 0.16);
+  part(chest, trim, 0, 0.28, 0.406, 0.04, 0.1, 0.012);
+  part(chest, leather, -0.23, 0.25, 0.26, 0.08, 0.19, 0.15);
+  part(chest, 0x859d9c, -0.23, 0.37, 0.26, 0.074, 0.055, 0.08);
+  part(head, 0x192329, 0, 0.125, -0.16, 0.32, 0.116, 0.05);
+  part(head, 0x1d343c, 0, 0.24, -0.128, 0.34, 0.04, 0.31);
   const grip = new T.Group();
   const pistol = joint(grip, 0, 0, 0);
   const models = new Map<CombatState["weapon"], T.Group>([["pistol", pistol]]);
@@ -79,6 +84,12 @@ export function character(scene: T.Scene, accent = 0) {
     part(model, 0x27323b, 0, 0.13, -length * 0.42, 0.12, 0.12, length);
     part(model, color, 0, 0.14, -0.12, 0.14, 0.14, 0.38);
     part(model, trim, 0, 0.21, -0.18, 0.06, 0.02, 0.1);
+    part(model, 0x151f26, 0, 0.13, -length * 0.94, 0.085, 0.085, 0.15);
+    for (let i = 0; i < 3; i++)
+      part(model, 0x1a2328, 0, 0.14, -0.22 + i * 0.046, 0.15, 0.098, 0.022);
+    if (id === "smg") part(model, trim, 0, 0.024, -0.31, 0.066, 0.14, 0.06);
+    if (id === "shotgun") part(model, 0x3c3028, 0, 0.052, -0.62, 0.067, 0.065, 0.38);
+    if (id === "lmg") part(model, boot, 0, 0.255, -0.17, 0.08, 0.08, 0.22);
     if (id !== "smg") part(model, leather, 0, 0.085, 0.185, 0.115, 0.14, 0.26);
     if (id === "shotgun") part(model, color, 0, 0.06, -0.49, 0.145, 0.09, 0.21);
     if (id === "sniper") {
@@ -87,25 +98,32 @@ export function character(scene: T.Scene, accent = 0) {
     }
     if (id === "lmg") part(model, color, 0, -0.01, -0.19, 0.25, 0.23, 0.22);
     if (id === "ar" || id === "smg")
-      part(model, boot, 0, -0.02, -0.16, 0.09, 0.25, 0.1).rotation.x = id === "ar" ? 0.29 : 0;
+      part(model, boot, 0, -0.02, -0.16, 0.09, 0.25, 0.1, cube, id === "ar" ? 0.16 : 0);
   }
 
   const limbs = [-1, 1].map((side) => {
+    part(head, 0x242529, side * 0.16, 0.15, 0, 0.065, 0.155, 0.135, cap);
+    part(head, 0x83a59c, side * 0.073, 0.13, -0.19, 0.12, 0.065, 0.02);
+    part(chest, boot, side * 0.123, 0.575, 0.318, 0.04, 0.19, 0.17);
+    part(chest, 0xb6ab87, side * 0.11, 0.39, 0.408, 0.054, 0.045, 0.02);
     part(head, boot, side * 0.067, 0.14, -0.165, 0.04, 0.025, 0.015);
     part(chest, leather, side * 0.16, 0.4, 0, 0.055, 0.46, 0.354);
     part(chest, leather, side * 0.11, 0.415, 0.39, 0.04, 0.265, 0.02);
     const arm = joint(chest, side * 0.315, 0.525, 0);
+    part(arm, jacket, 0, 0.016, 0, 0.236, 0.225, 0.231, cap);
     part(arm, jacket, 0, -0.105, 0, 0.166, 0.335, 0.2);
     part(arm, trim, 0, -0.085, 0, 0.17, 0.046, 0.205);
     const elbow = joint(arm, 0, -0.255, 0);
     part(elbow, accent % 2 ? 0x13586d : 0x8c3622, 0, -0.118, 0, 0.15, 0.27, 0.175);
+    part(elbow, leather, 0, -0.206, 0, 0.18, 0.062, 0.19);
     part(elbow, boot, 0, -0.296, 0, 0.14, 0.13, 0.16);
     if (side === 1) {
       elbow.add(grip);
       grip.position.set(0, -0.305, -0.045);
-      part(pistol, 0x263238, 0, 0, 0, 0.094, 0.21, 0.103).rotation.x = -0.18;
+      part(pistol, 0x263238, 0, 0, 0, 0.094, 0.21, 0.103);
       part(pistol, 0x182028, 0, 0.095, -0.09, 0.1, 0.09, 0.34);
       part(pistol, 0x718189, 0, 0.143, -0.09, 0.11, 0.058, 0.36);
+      part(pistol, 0x182028, 0, 0.115, -0.29, 0.08, 0.08, 0.058);
       part(pistol, trim, 0, 0.183, -0.22, 0.024, 0.028, 0.032);
       part(pistol, boot, 0, 0.006, -0.102, 0.027, 0.022, 0.12);
       part(pistol, boot, 0, 0.035, -0.155, 0.027, 0.075, 0.022);
@@ -119,6 +137,15 @@ export function character(scene: T.Scene, accent = 0) {
     part(knee, leather, 0, -0.25, 0, 0.2, 0.05, 0.23);
     return { side, arm, elbow, thigh, knee };
   });
+  // One draw per articulated part, including only the equipped model.
+  const meshes = Array.from(groups, ([parent, parts]) => {
+    const mesh = parts.bake();
+    mesh.castShadow = false;
+    mesh.receiveShadow = false;
+    parent.add(mesh);
+    return mesh;
+  });
+  groups.clear();
   const shadow = new T.Mesh(
     new T.CircleGeometry(0.42, 14),
     new T.MeshBasicMaterial({
@@ -140,7 +167,17 @@ export function character(scene: T.Scene, accent = 0) {
     swap = 0,
     swingLeft = 0;
   let current: CombatState["weapon"] = "pistol";
-  function updateWeapon(state: CombatState, shot?: Shot) {
+  let health = 0,
+    hit = 0,
+    rise = 0,
+    wasDown = false,
+    rescuing = false,
+    dead = false;
+  function updateWeapon(state: CombatState, shot?: Shot, helping = false, fallen = false) {
+    if (state.health < health) hit = 1;
+    health = state.health;
+    rescuing = helping;
+    dead = fallen;
     if (current !== state.weapon) {
       current = state.weapon;
       for (const [id, model] of models) model.visible = id === current;
@@ -161,6 +198,10 @@ export function character(scene: T.Scene, accent = 0) {
     }
   }
   function pose(p: PlayerState, dt: number, pitch: number, alpha: number, downed = false) {
+    if (wasDown && !downed && !dead) rise = 1;
+    wasDown = downed;
+    rise = Math.max(0, rise - dt * 2.5);
+    hit = Math.max(0, hit - dt * 5);
     const dip = Math.max(Math.sin((Math.PI * swap) / 0.3), Math.sin(Math.PI * reloadLeft));
     const strike = Math.sin((Math.PI * swingLeft) / 0.4);
     swingLeft = Math.max(0, swingLeft - dt);
@@ -187,7 +228,10 @@ export function character(scene: T.Scene, accent = 0) {
         0.2 - 0.91 * Math.cos(hips.rotation.x + chest.rotation.x),
       );
     }
-    chest.rotation.y = p.aiming ? 0.27 : stride * 0.085;
+    chest.rotation.y = p.aiming ? 0.16 : stride * 0.12 - strike * 0.43;
+    chest.rotation.z = hit * 0.18 + stride * 0.035;
+    chest.rotation.x += hit * 0.13 + 0.013 * Math.sin(time * 2.8);
+    head.rotation.y = -chest.rotation.y * 0.7;
     head.rotation.x = p.aiming ? pitch : 0;
     for (const { side, arm, elbow, thigh, knee } of limbs) {
       const swing = side * stride;
@@ -197,22 +241,30 @@ export function character(scene: T.Scene, accent = 0) {
       arm.rotation.x = p.aiming ? 1.14 + pitch : -swing * (sprint ? 0.86 : 0.44) + tuck * 1.1;
       arm.rotation.y = p.aiming ? side * 0.32 : 0;
       elbow.rotation.x = p.aiming ? 0.72 : (sprint ? 1.22 : 0.32) + tuck;
+      if (side === -1 && !dodge && (current !== "pistol" || reloadLeft)) {
+        arm.rotation.x = 1.13 + pitch - 0.44 * dip;
+        arm.rotation.y = -0.75;
+        elbow.rotation.x = 0.68 + 0.53 * dip;
+      }
       if (side === 1 && !dodge) {
         arm.rotation.x = 1.12 + pitch + kick - 0.58 * dip;
         arm.rotation.y = (p.aiming ? 0.08 : 0) + strike * 1.15;
         elbow.rotation.x = 0.52 + kick + 0.32 * dip - strike * 0.5;
-        grip.rotation.x = -0.07 + kick;
+        grip.rotation.x = -1.58 + kick - 0.18 * dip;
+
         grip.rotation.z = 0.85 * dip;
       }
     }
-    if (downed) {
-      hips.position.y = 0.44;
-      chest.rotation.x = -0.58;
-      head.rotation.x = -0.28;
-      for (const { arm, thigh, knee } of limbs) {
-        thigh.rotation.x = 0.15;
-        knee.rotation.x = -1.65;
-        arm.rotation.x = 0.58;
+    if (downed || rescuing || rise || dead) {
+      const weight = downed || rescuing || dead ? 1 : rise;
+      hips.rotation.x = dead ? 1.5 : 0;
+      hips.position.y = dead ? 0.21 : 0.84 - weight * 0.4;
+      chest.rotation.x = dead ? 0 : -weight * (0.58 + 0.065 * Math.sin(time * 6));
+      head.rotation.x = -0.28 * weight;
+      for (const { arm, thigh, knee, side } of limbs) {
+        thigh.rotation.x = weight * (rescuing && side === 1 ? 1.28 : 0.15);
+        knee.rotation.x = -1.65 * weight;
+        arm.rotation.x = weight * (rescuing ? 1.44 + side * 0.18 * Math.sin(time * 8) : 0.58);
       }
     }
     kick = Math.max(0, kick - dt);
@@ -223,7 +275,10 @@ export function character(scene: T.Scene, accent = 0) {
     cap.dispose();
     shadow.geometry.dispose();
     shadow.material.dispose();
-    for (const material of materials.values()) material.dispose();
+    for (const mesh of meshes) {
+      mesh.material.dispose();
+      mesh.geometry.dispose();
+    }
   }
   return { root, pose, updateWeapon, dispose };
 }

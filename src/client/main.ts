@@ -15,6 +15,7 @@ import {
   type SoloChoice,
 } from "../shared/protocol.ts";
 import { connect, remember, type Status, savedTicket } from "./network/status.ts";
+import { preset, quality } from "./rendering/quality.ts";
 import { element } from "./ui/element.ts";
 import { translate } from "./ui/language.ts";
 import { lobby } from "./ui/lobby.ts";
@@ -55,6 +56,9 @@ const paused = element<HTMLDialogElement>("paused");
 const preferencesDialog = element<HTMLDialogElement>("preferences");
 const soloLevel = element<HTMLSelectElement>("soloLevel");
 const locale = element<HTMLSelectElement>("locale");
+const qualitySelect = element<HTMLSelectElement>("quality");
+let loaded = 0;
+let errorLabel: "fallback" | "loadError" | "previewError" = "fallback";
 const speed = element<HTMLInputElement>("speed");
 const field = element<HTMLInputElement>("field");
 const fullscreen = element<HTMLButtonElement>("fullscreen");
@@ -93,7 +97,8 @@ function render() {
     "leave",
     "displayName",
     "map",
-    "fallback",
+    "graphics",
+    "bindings",
     "prototype",
     "drag",
     "hp",
@@ -111,6 +116,12 @@ function render() {
     "back",
   ] as const)
     element(key).textContent = labels[key];
+  element("fallback").textContent = labels[errorLabel];
+  element("loading").textContent = loaded < 2 && !failed ? `${labels.loading} · ${loaded} / 2` : "";
+  qualitySelect.replaceChildren(
+    ...Object.keys(quality).map((key) => new Option(labels[preset(key)], key)),
+  );
+  qualitySelect.value = settings.graphics;
   const selected = soloLevel.value || "normal";
   soloLevel.replaceChildren(...difficulties.map((d) => new Option(labels[d], d)));
   soloLevel.value = selected;
@@ -144,6 +155,16 @@ element("version").textContent = `v${config.version}`;
 locale.onchange = () => {
   settings.language = locale.value === "hr" ? "hr" : "en";
   change();
+};
+qualitySelect.onchange = () => {
+  settings.graphics = preset(qualitySelect.value);
+  change();
+  if (session) session.configure();
+  else if (disposeMenu) {
+    disposeMenu();
+    disposeMenu = undefined;
+    menu();
+  }
 };
 speed.oninput = () => {
   settings.sensitivity = speed.valueAsNumber;
@@ -293,8 +314,12 @@ function renderSession() {
     if (!paused.open) paused.showModal();
   } else paused.close();
 }
-function fallback() {
-  failed = true;
+function fallback(label: typeof errorLabel = "fallback") {
+  if (failed && label === "previewError") return;
+  errorLabel = label;
+  failed = label !== "previewError";
+  element("loading").textContent = "";
+  element("fallback").textContent = translate(settings.language)[label];
   element("fallback").hidden = false;
   element("location").hidden = true;
   renderSession();
@@ -302,7 +327,7 @@ function fallback() {
 function menu() {
   if (!preview || disposeMenu || failed) return;
   try {
-    disposeMenu = preview(element("scene"), fallback);
+    disposeMenu = preview(element("scene"), () => fallback("previewError"), settings.graphics);
   } catch (error) {
     console.warn(error);
     fallback();
@@ -520,12 +545,22 @@ window.addEventListener("pagehide", (event) => {
   }
 });
 render();
-Promise.all([import("./rendering/forest.ts"), import("./game/session.ts")])
-  .then(([{ forest }, { startGame }]) => {
-    graphics = startGame;
+function progress() {
+  loaded++;
+  render();
+}
+// The menu illustration is optional and may finish after a game has started.
+import("./rendering/forest.ts")
+  .then(({ forest }) => {
     preview = forest;
-    if (ticket) restore();
-    else menu();
-    renderSession();
+    if (!ticket && !session) menu();
   })
-  .catch(fallback);
+  .catch(() => fallback("previewError"))
+  .finally(progress);
+import("./game/session.ts")
+  .then(({ startGame }) => {
+    graphics = startGame;
+    if (ticket) restore();
+  })
+  .catch(() => fallback("loadError"))
+  .finally(progress);

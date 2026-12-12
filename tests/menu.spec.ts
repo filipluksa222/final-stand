@@ -5,7 +5,7 @@ test("development menu and language selection", async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveTitle("FINAL STAND");
   await expect(page.getByRole("heading")).toHaveText("FINAL STAND");
-  await expect(page.locator("#version")).toHaveText("v0.6.0");
+  await expect(page.locator("#version")).toHaveText("v0.9.0-alpha.1");
   const menu = page.locator("#menu button");
   await expect(menu).toHaveText([
     "Singleplayer",
@@ -76,4 +76,25 @@ test("WebGL initialization failure leaves a usable localized menu", async ({ pag
   await page.getByTitle("Hrvatski").click();
   await expect(page.getByRole("alert")).toContainText("Uključite WebGL 2");
   await expect(page.getByRole("status")).toHaveText("Poslužitelj je dostupan");
+});
+
+test("failed gameplay module explains how to recover and prevents premature admission", async ({
+  page,
+}) => {
+  await page.route("**/assets/session-*.js", (route) => route.abort());
+  await page.goto("/");
+  await expect(page.getByRole("alert")).toContainText("Game files could not load");
+  await expect(page.locator("#menu button").first()).toBeDisabled();
+  await page.getByTitle("Hrvatski").click();
+  await expect(page.getByRole("alert")).toContainText("Datoteke igre");
+});
+
+test("missing optional menu art still admits a player to real WebGL", async ({ page }) => {
+  await page.route("**/assets/forest-*.js", (route) => route.abort());
+  await page.goto("/");
+  await expect(page.getByRole("alert")).toContainText("still play");
+  await page.locator("#menu button").first().click();
+  await page.locator("#newGame").click();
+  await expect(page.locator("body")).toHaveAttribute("data-phase", "running");
+  await expect(page.locator("#game canvas")).toBeVisible();
 });

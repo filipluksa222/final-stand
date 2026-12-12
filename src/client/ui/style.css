@@ -96,6 +96,7 @@ main {
   margin: auto 0 auto 2vw;
   padding: 16px 0;
   width: min(350px, 88vw);
+  max-width: 100%;
 }
 h1 {
   font-size: clamp(76px, min(14.8vh, 10vw), 162px);
@@ -110,13 +111,22 @@ h1 {
 :where(#controls) span {
   white-space: nowrap;
 }
+h1:after {
+  content: "";
+  position: absolute;
+  right: -0.24em;
+  bottom: 0.015em;
+  width: 0.17em;
+  height: 0.76em;
+  background: repeating-linear-gradient(165deg, transparent 0 0.025em, var(--gold) 0.025em 0.086em);
+}
 h1 span {
   display: block;
   color: var(--gold);
 }
 #menu {
   display: grid;
-  gap: 7px;
+  gap: 6px;
 }
 #menu button {
   height: clamp(40px, 6.35vh, 66px);
@@ -128,6 +138,7 @@ h1 span {
   border-left: 3px solid #fcb05a;
   cursor: not-allowed;
   opacity: 1;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%);
 }
 :where(#menu) svg {
   width: 22px;
@@ -206,12 +217,13 @@ footer {
 }
 #menu button:enabled {
   cursor: pointer;
-  background: #243744ef;
-  border-left: 3px solid var(--gold);
+  background: linear-gradient(100deg, #1c3038f5, #122127c9);
+  border-left: 3px solid #aec5c86b;
 }
 #menu button:enabled:first-child,
 #menu button:enabled:hover {
-  background: var(--gold);
+  background: linear-gradient(105deg, #ff9f3a, #ffca72);
+  border-color: var(--gold);
   color: #121f29;
 }
 #menu button:enabled:first-child svg,
@@ -248,7 +260,6 @@ dialog #resume:hover {
 }
 #badge,
 #bars,
-#controls,
 #drag {
   position: absolute;
   background: #0b1722dc;
@@ -263,12 +274,11 @@ dialog #resume:hover {
   gap: 12px;
   letter-spacing: 2px;
 }
-#drag,
-#controls {
+#drag {
   right: 3vw;
   white-space: pre-wrap;
   text-wrap: balance;
-  max-width: 49vw;
+  max-width: 38vw;
   text-align: right;
   line-height: 1.55;
   font-size: 14px;
@@ -276,13 +286,19 @@ dialog #resume:hover {
 #drag {
   top: 4vh;
 }
+#keyGuide {
+  margin-top: 16px;
+  color: var(--gold);
+}
+#keyGuide summary {
+  cursor: pointer;
+}
 #controls {
-  display: flex;
-  justify-content: flex-end;
-  flex-wrap: wrap;
-  column-gap: 14px;
-  bottom: 5vh;
-  border: none;
+  margin-top: 10px;
+  display: grid;
+  gap: 6px;
+  font-size: 15px;
+  color: #cee3e5;
 }
 #bars {
   left: 3vw;
@@ -349,7 +365,8 @@ meter::-moz-meter-bar {
 }
 dialog {
   width: min(390px, 94vw);
-  background: #0b1821;
+  background: linear-gradient(145deg, #172e37, #09141d 72%);
+  box-shadow: 0 20px 85px #000b;
   color: inherit;
   padding: 30px;
   border: 1px solid #536470;
@@ -385,13 +402,6 @@ dialog select {
 }
 dialog output {
   color: var(--gold);
-}
-@media (max-width: 800px) {
-  #controls {
-    bottom: auto;
-    top: 15vh;
-    max-width: 38vw;
-  }
 }
 #message,
 #waiting,
@@ -558,9 +568,9 @@ dialog :is(button, select):disabled {
 }
 #weapon {
   position: absolute;
-  bottom: calc(5vh + 98px);
+  bottom: 5vh;
   right: 3vw;
-  background: #0b1722ed;
+  background: linear-gradient(100deg, #061319ba, #0b1722f0);
   border-right: 3px solid var(--gold);
   padding: 4px 14px 7px;
   font-size: 20px;
@@ -572,7 +582,7 @@ dialog :is(button, select):disabled {
   margin-right: 12px;
 }
 #magazine {
-  font-size: 32px;
+  font-size: 40px;
 }
 #reloading,
 #empty {
@@ -715,16 +725,6 @@ dialog :is(button, select):disabled {
     gap: 10px;
     font-size: 14px;
   }
-  #controls {
-    font-size: 12px;
-    max-width: 31vw;
-    top: 20vh;
-    bottom: calc(5vh + 86px);
-    align-content: flex-start;
-  }
-  #weapon {
-    bottom: 5vh;
-  }
   #transition {
     top: 30%;
   }
@@ -789,7 +789,7 @@ dialog :is(button, select):disabled {
 @media (max-height: 680px) {
   h1 {
     margin-bottom: 12px;
-    font-size: 62px;
+    font-size: clamp(54px, 13.2vh, 88px);
   }
   main {
     padding: 5px 0;
@@ -940,10 +940,6 @@ dialog :is(button, select):disabled {
   #shop :is(button) {
     padding: 6px 9px;
   }
-  #controls {
-    font-size: 12px;
-    line-height: 1.3;
-  }
 }
 #belt,
 #insurance {
@@ -1035,6 +1031,159 @@ dialog :is(button, select):disabled {
 #personal span:last-child {
   color: var(--gold);
 }
-body.observing :is(#shopHint, #skip, #controls, #crosshair) {
+body.observing :is(#shopHint, #skip, #keyGuide, #crosshair) {
   display: none;
+}
+
+#loading {
+  color: var(--gold);
+}
+#loading:empty {
+  display: none;
+}
+#saveInfo {
+  background: #06161c91;
+  border-left: 3px solid #77c8ba;
+  padding: 12px;
+}
+#continueGame:enabled,
+#newGame:hover {
+  color: #0d2225;
+  background: var(--gold);
+}
+#records #personal > div:nth-child(odd),
+#statistics tr:nth-child(even) {
+  background: #ffffff08;
+}
+#records #personal > div:first-child,
+#statistics tr:first-child {
+  color: #87e8d6;
+}
+#bars,
+#progress {
+  background: linear-gradient(100deg, #08151ff5, #08151fb0);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%);
+}
+#bars meter {
+  height: 12px;
+  transform: skew(-12deg);
+}
+#bossBar {
+  border-top: 3px solid #f36649;
+}
+#bossBar[data-warning="true"] {
+  background: #821d16f5;
+  --fill: #ffb34d;
+}
+#shop h3 {
+  letter-spacing: 1.75px;
+  border-bottom: 1px solid #88c4c552;
+  padding-bottom: 4px;
+}
+#shop button[data-item] span {
+  flex: 1;
+}
+#shop button[data-item]:before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  flex: none;
+  transform: rotate(45deg);
+  background: #7bdacf;
+}
+#shop button:disabled:before {
+  opacity: 0.45;
+}
+#shop #guns button:before {
+  width: 38px;
+  height: 16px;
+  transform: none;
+  background: var(--gold);
+  clip-path: polygon(
+    0 10%,
+    20% 20%,
+    25% 0,
+    70% 0,
+    70% 16%,
+    100% 16%,
+    100% 31%,
+    58% 31%,
+    62% 83%,
+    49% 83%,
+    45% 37%,
+    37% 37%,
+    30% 82%,
+    21% 82%,
+    26% 40%,
+    0 60%
+  );
+}
+#shop button[data-item="frag"]:before {
+  background: #ffc958;
+}
+#shop button[data-item="incendiary"]:before {
+  background: #fa6638;
+}
+#shop button[data-item="shock"]:before {
+  background: #5dccff;
+}
+#saveStatus:not(:empty) {
+  top: calc(4vh + 117px);
+}
+@media (max-height: 520px) {
+  #menu button {
+    height: 36px;
+  }
+  #notice {
+    margin-top: 7px;
+  }
+}
+@media (max-width: 680px) {
+  #bars div {
+    grid-template-columns: 66px 11vw 52px;
+    gap: 6px;
+  }
+  #bars,
+  #weapon {
+    font-size: 13px;
+    padding: 6px;
+  }
+  #weapon {
+    max-width: 43vw;
+  }
+  #magazine {
+    font-size: 26px;
+  }
+  #badge {
+    bottom: calc(5vh + 78px);
+  }
+  #shop #guns button:before {
+    display: none;
+  }
+}
+@media (max-width: 480px) {
+  #weapon {
+    bottom: calc(5vh + 80px);
+    max-width: 70vw;
+  }
+  #badge {
+    bottom: calc(5vh + 216px);
+    font-size: 10px;
+  }
+  #drag {
+    top: calc(4vh + 55px);
+  }
+  #bossBar {
+    top: calc(4vh + 106px);
+    width: 64vw;
+  }
+  .storeGrid {
+    display: block;
+  }
+  #upgrades {
+    display: block;
+  }
+  #shopHint {
+    top: 55%;
+  }
 }

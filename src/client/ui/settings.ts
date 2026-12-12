@@ -1,7 +1,9 @@
 import type { Language } from "../../shared/config.ts";
 
 import { displayName } from "../../shared/protocol.ts";
+import { type Graphics, preset } from "../rendering/quality.ts";
 export interface Preferences {
+  graphics: Graphics;
   language: Language;
   name?: string;
   sensitivity: number;
@@ -10,9 +12,10 @@ export interface Preferences {
 const key = "final-stand:preferences";
 
 export function preferences(): Preferences {
-  const defaults: Preferences = { language: "en", sensitivity: 1, fov: 65 };
+  const defaults: Preferences = { graphics: "medium", language: "en", sensitivity: 1, fov: 65 };
   try {
     const value = JSON.parse(localStorage.getItem(key) ?? "{}");
+    defaults.graphics = preset(value.graphics);
     defaults.name = displayName(value.name);
     if (value.language === "hr") defaults.language = "hr";
     if (Number.isFinite(value.sensitivity) && value.sensitivity >= 0.2 && value.sensitivity <= 3)

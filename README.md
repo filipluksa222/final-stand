@@ -2,9 +2,13 @@
 
 Browser-based 3D third-person horde survival shooter with singleplayer and online co-op.
 
-**v0.6.0 · Singleplayer & Persistence** adds automatic solo checkpoints, personal statistics and read-only solo observation. Play solo or survive with a teammate in a 60 × 60 m clearing. The server hosts one run at a time. Both cabin entrances work for players and enemies.
+**v0.9.0-alpha.1 · Visual Overhaul** adds a 15-minute lighting cycle, new forest and cabin details, animated equipment, combat effects and three graphics presets. Play solo or survive with a teammate in a 60 × 60 m clearing. The server hosts one run at a time. Both cabin entrances work for players and enemies.
 
-![Walkers closing in during a solo wave in Chromium](docs/horde.png)
+![Co-op at sunset on wave ten](docs/visuals/horde.jpg)
+
+[Menu](docs/visuals/menu.jpg) · [Day](docs/visuals/day.jpg) · [Night](docs/visuals/night.jpg) · [Cabin store](docs/visuals/cabin.jpg) · [Boss warning](docs/visuals/boss.jpg)
+
+These Chromium captures use the production client and an isolated scenario server with staged times and encounters.
 
 | Control     | Prototype action                                                   |
 | ----------- | ------------------------------------------------------------------ |
@@ -23,6 +27,12 @@ Browser-based 3D third-person horde survival shooter with singleplayer and onlin
 | Tab         | Hold for team statistics                                           |
 | F           | Toggle flashlight                                                  |
 | Escape      | Pause, change settings, resume or return to the menu               |
+
+## Lighting and graphics
+
+The forest cycles through five minutes of daylight, two of sunset, six of night and two of dawn. The shop break counts toward the cycle. Pausing and reconnecting freeze time. Continue restores the light at your last saved wave boundary. Spectators share the player's world time.
+
+Choose **Low** for reduced resolution, fewer plants and contact shadows, **Medium** for directional shadows or **High** for native resolution up to 2× and denser vegetation. Medium is the default. Presets retain enemy counts, solid cover, paths and warning circles. All game art is generated locally. If the optional menu illustration fails to load, play remains available with WebGL 2.
 
 ## Survive the forest
 
@@ -44,7 +54,7 @@ Buy up to five levels in each [upgrade category](docs/GAME_DESIGN.md#task-005b-r
 
 Walk near drops to collect a magazine of reserve, up to 25 health from a red medical kit or 50 currency from a green bundle. Either survivor can collect. Unused drops disappear after 45 seconds or at the next wave. Hold **Tab** to see run statistics.
 
-With the mouse unlocked, click the arena to fire and request capture. Dragging only rotates the view. Losing pointer lock pauses play. Losing focus clears controls and also pauses solo play. Returning to the menu ends an active run for everyone. Settings remember English or Croatian, mouse sensitivity and vertical field of view locally when browser storage is available. Fullscreen requires browser support and a fresh user gesture.
+With the mouse unlocked, click the arena to fire and request capture. Dragging only rotates the view. Losing pointer lock pauses play. Losing focus clears controls and also pauses solo play. Returning to the menu ends an active run for everyone. Open Controls in the pause menu for the key list. Settings remember English or Croatian, graphics quality, mouse sensitivity and vertical field of view locally when browser storage is available. Fullscreen requires browser support and a fresh user gesture.
 
 ## Run locally
 
@@ -111,6 +121,8 @@ npm run test:e2e
 If the browser download is unavailable, an installed compatible Chromium can be selected on Linux with `CHROMIUM_PATH=/usr/bin/chromium npm run test:e2e`. Tests use headless software WebGL. CI uses Playwright's own browser.
 
 CI uses one job and one production build for the Chromium checks. New commits cancel superseded runs on the same PR. Keep checks focused while iterating and run the complete applicable suite before submission. See [AGENTS.md](AGENTS.md) for the efficiency policy.
+
+After building, run `node tests/visual-benchmark.ts` to capture six JPEGs under `test-results/visuals` and inspect rendering and cleanup counters. This separate probe uses a temporary profile directory. See [visual measurements](docs/ARCHITECTURE.md#task-007a-rendering-probe) for the staging and timing limits.
 
 Run `node tests/persistence-benchmark.ts` for an isolated save/load and spectator comparison. For an optional local two-client load check run `node tests/benchmark.ts`. It starts and closes its own loopback server and accelerates spawning to measure 60 active enemies across all five types with upgraded players, grenades and loot. Run `node --expose-gc tests/endurance.ts` separately for five simulated minutes of equipment churn. See [measurements and limitations](docs/ARCHITECTURE.md#measurement-and-extension-points).
 

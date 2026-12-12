@@ -241,7 +241,9 @@ test("global pause freezes timers, rejects inputs and requires every participant
   manager.action("a", { type: "resume" });
   expect(change().phase).toBe("running");
   expect(manager.input("b", walk)).toBe(false);
-  expect(step(34)?.tick).toBe(paused.tick + 1);
+  const resumed = step(34);
+  expect(resumed?.tick).toBe(paused.tick + 1);
+  expect(resumed?.run.ticks).toBe(paused.run.ticks + 1);
 });
 test("only a reserved seat and its credential can rebind, exactly once, with complete state", () => {
   const { manager, a, start, step, change } = fixture();
@@ -368,8 +370,11 @@ test("watching never reserves a seat and owner expiry ends observation", () => {
   expect(manager.spectate("watcher")?.members).toHaveLength(1);
   manager.disconnect("watcher");
   expect(manager.connections).toEqual(["a"]);
-  expect(step(67)?.tick).toBe(2);
-  expect(manager.spectate("new")?.phase).toBe("running");
+  const active = step(67);
+  expect(active?.tick).toBe(2);
+  const observed = manager.spectate("new");
+  expect(observed?.phase).toBe("running");
+  expect(observed?.snapshot.run.ticks).toBe(active?.run.ticks);
   manager.disconnect("a");
   expect(change().phase).toBe("reconnecting");
   step(config.reconnectMs);

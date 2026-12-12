@@ -20,7 +20,7 @@ const skin = 0x9ead70,
   denim = 0x273342;
 const styles = {
   walker: { coat: torn, tempo: 7, lean: 0.035, swing: 0.2 },
-  runner: { coat: 0xe75d1c, tempo: 14, lean: 0.17, swing: 0.82 },
+  runner: { coat: 0xe75d1c, tempo: 14, lean: 0.09, swing: 0.82 },
   brute: { coat: 0x516883, tempo: 4, lean: 0.06, swing: 0.32 },
   toxic: { coat: 0x8ebe21, tempo: 8, lean: 0.1, swing: 0.46 },
   boss: { coat: 0x94236b, tempo: 5, lean: 0.025, swing: 0.5 },
@@ -36,25 +36,51 @@ function torso(type: Enemy["type"]) {
   shape(cube, 0x3c4530, 0.03, 1.87, -0.05, 0.35, 0.06, 0.29, 0, 0.15);
   shape(cube, blood, 0, 1.59, -0.261, 0.2, 0.105, 0.035, 0, -0.16);
   shape(cube, 0x687d50, 0, 1.52, -0.21, 0.23, 0.07, 0.14, 0, -0.18);
+  if (type === "brute") shape(cube, 0x384353, 0, 1.79, 0, 0.41, 0.16, 0.38);
   for (const s of [-1, 1]) {
+    if (type === "walker") {
+      shape(cube, 0x56372e, s * 0.14, 1.15, -0.202, 0.061, 0.52, 0.046, 0, s * 0.15);
+      shape(cube, 0x341e25, s * 0.12, 1.58, -0.26, 0.048, 0.094, 0.05, 0, s * 0.13);
+    }
     if (type === "runner") {
+      shape(pine, 0xc63421, s * 0.15, 1.39, 0.2, 0.075, 0.42, 0.13, 0, -s * 0.28);
+      shape(cube, 0xf0cd75, s * 0.11, 1.1, -0.202, 0.055, 0.4, 0.02, 0, s * 0.42);
       shape(cube, coat, s * 0.055, 1.9, -0.05, 0.055, 0.13, 0.27, 0, s * 0.12);
       shape(cube, 0x251d1a, s * 0.1, 1.71, -0.1, 0.2, 0.08, 0.36);
     } else if (type === "brute") {
+      for (let i = 0; i < 3; i++)
+        shape(cube, 0x293340, s * 0.102, 1.05 + i * 0.11, -0.23, 0.194, 0.085, 0.08);
       shape(cube, 0x394659, s * 0.27, 1.34, 0, 0.28, 0.32, 0.48, 0, -s * 0.3);
       shape(cube, 0xc0ccd6, s * 0.27, 1.4, -0.25, 0.21, 0.05, 0.04);
     } else if (type === "toxic") {
+      shape(pine, 0xacc92c, s * 0.24, 1.56, 0.14, 0.078, 0.28, 0.087, 0, -s * 0.36);
       shape(rock, 0xa9ec2a, s * 0.21, 1.28, 0.15, 0.24, 0.34, 0.25);
-      shape(rock, 0xd4ff66, s * 0.21, 1.25, -0.19, 0.12, 0.15, 0.13);
+      shape(rock, 0xd4ff66, s * 0.21, 1.25, -0.19, 0.12, 0.15, 0.13, 0, 0, 2.4);
       shape(rock, 0x445712, s * 0.12, 1.58, -0.24, 0.09, 0.1, 0.08);
     } else if (type === "boss") {
+      for (let i = 0; i < 3; i++) {
+        shape(cube, 0x51132c, s * 0.119, 1.01 + i * 0.093, -0.21, 0.22, 0.05, 0.04, 0, s * 0.25);
+        shape(
+          pine,
+          0xd18d67,
+          s * (0.26 + i * 0.043),
+          1.44 - i * 0.064,
+          0.05,
+          0.073,
+          0.36,
+          0.091,
+          0,
+          -s * 1.03,
+        );
+      }
+      shape(cube, 0xff9d42, s * 0.118, 1.54, -0.24, 0.045, 0.24, 0.053, 0, s * 0.3);
       shape(rock, coat, s * 0.26, 1.34, 0, 0.19, 0.24, 0.26);
       shape(pine, 0xffbb60, s * 0.33, 1.59, 0, 0.09, 0.47, 0.1, 0, -s * 0.5);
       shape(pine, 0xffbb60, s * 0.17, 1.81, -0.06, 0.075, 0.28, 0.09, 0, -s * 0.48);
-      shape(cube, 0xff9035, s * 0.12, 1.22, -0.22, 0.065, 0.41, 0.035, 0, -s * 0.65);
+      shape(cube, 0xff9035, s * 0.12, 1.22, -0.22, 0.065, 0.41, 0.035, 0, -s * 0.65, 3);
     }
     shape(cube, 0x242121, s * 0.086, 1.72 + s * 0.014, -0.257, 0.13, 0.09, 0.035, 0, 0.14);
-    shape(cube, 0xffbd3c, s * 0.086, 1.72 + s * 0.014, -0.28, 0.067, 0.049, 0.018);
+    shape(cube, 0xffbd3c, s * 0.086, 1.72 + s * 0.014, -0.28, 0.067, 0.049, 0.018, 0, 0, 7);
     shape(cube, 0xddd4a6, s * 0.065, 1.61, -0.285, 0.036, 0.05, 0.015);
     shape(cube, blood, s * 0.12, 1.18, -0.198, 0.09, 0.36, 0.025, 0, s * 0.32);
     shape(cube, coat, s * 0.16, 0.85, 0, 0.16, 0.19, 0.37, 0, s * 0.18);
@@ -77,7 +103,7 @@ function limb(arm: boolean) {
 
 const corpseLimit = 12;
 export function walkers(scene: T.Scene, container: HTMLElement, settings: Preferences) {
-  const ground = groundEffects(scene);
+  const ground = groundEffects(scene, settings);
   // One torso batch per silhouette, two shared limb batches including corpses.
   function instances(mesh: ReturnType<typeof torso>, copies: number) {
     const group = new T.InstancedMesh(
@@ -99,7 +125,20 @@ export function walkers(scene: T.Scene, container: HTMLElement, settings: Prefer
     },
     legs = instances(limb(false), 2),
     arms = instances(limb(true), 2);
-  const parts = [...Object.values(bodies), legs, arms];
+  const shadows = new T.InstancedMesh(
+    new T.CircleGeometry(1, 10).rotateX(-Math.PI / 2),
+    new T.MeshBasicMaterial({
+      color: 0x101425,
+      transparent: true,
+      opacity: 0.37,
+      depthWrite: false,
+    }),
+    activeCaps.coop + corpseLimit,
+  );
+  shadows.frustumCulled = false;
+  scene.add(shadows);
+  const contact = new T.Matrix4();
+  const parts = [...Object.values(bodies), legs, arms, shadows];
   let rendered = 0;
   legs.onAfterRender = () => {
     rendered = legs.count / 2;
@@ -166,15 +205,23 @@ export function walkers(scene: T.Scene, container: HTMLElement, settings: Prefer
     const width = body.width / enemies.walker.zones.body.width;
     root.scale.set(width, head.top / enemies.walker.zones.head.top, width);
     const attack = p.behavior === "area" ? 1.75 : p.behavior === "attack" ? 1 : 0;
+    const radius = width * (0.42 + death * 0.24);
+    shadows.setMatrixAt(
+      shadows.count++,
+      contact.makeScale(radius, 1, radius).setPosition(p.x, 0.032, p.z),
+    );
     root.position.set(p.x, Math.abs(stride) * 0.035 + death * 0.19, p.z);
-    root.rotation.set(death * 1.52, -p.yaw, 0, "YXZ");
+    root.rotation.set(death * 1.52, -p.yaw, (flinch * 0.13 + stride * 0.033) * (1 - death), "YXZ");
     function set(part: T.InstancedMesh, x: number, y: number, angle: number) {
       joint.position.set(x, y, 0);
       joint.rotation.x = angle;
+      joint.rotation.z = part === arms ? Math.sign(x) * (0.12 + attack * 0.17 + flinch * 0.4) : 0;
+      joint.rotation.y = part === bodies[p.type] ? stride * 0.12 : 0;
+      joint.scale.setScalar(part === arms && p.type === "brute" ? 1.17 : 1);
       joint.updateWorldMatrix(true, false);
       part.setMatrixAt(part.count++, joint.matrixWorld);
     }
-    set(bodies[p.type], 0, 0, -lean + flinch * 0.16 + attack * 0.08);
+    set(bodies[p.type], 0, 0, -lean + flinch * 0.13 + attack * 0.065 + 0.022 * Math.sin(phase));
     for (const sign of [-1, 1]) {
       set(legs, sign * 0.125, 0.71, sign * stride * 0.46);
       set(
@@ -183,7 +230,8 @@ export function walkers(scene: T.Scene, container: HTMLElement, settings: Prefer
         1.34,
         1.14 +
           sign * (0.19 - stride * swing) +
-          attack * 0.94 -
+          attack * (0.86 + 0.19 * Math.sin(phase * 2)) +
+          death * 0.6 -
           (p.behavior === "recover" ? 0.62 : 0),
       );
     }
