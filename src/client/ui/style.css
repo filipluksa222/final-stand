@@ -727,3 +727,76 @@ dialog :is(button, select):disabled {
     top: 30%;
   }
 }
+
+#soloChoice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #0b1722dc;
+  padding: 6px 12px;
+  margin-bottom: 7px;
+  letter-spacing: 1px;
+}
+#soloLevel {
+  color: var(--gold);
+  font: inherit;
+  background: #162431;
+  padding: 4px 8px;
+  border: 1px solid #ffffff50;
+  cursor: pointer;
+}
+#bossBar,
+#danger {
+  position: absolute;
+  text-align: center;
+  background: #10171eef;
+  padding: 6px 12px;
+}
+#bossBar {
+  top: 4vh;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(30vw, 420px);
+  --fill: #f36649;
+}
+#bossHealth,
+#revival {
+  margin-top: 5px;
+}
+#danger {
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 31%;
+  color: #c0ff58;
+}
+#dead {
+  top: 61%;
+  --fill: #92ffe4;
+}
+@media (max-width: 1150px) {
+  #bossBar {
+    top: calc(4vh + 54px);
+    width: 35vw;
+    font-size: 14px;
+  }
+  #team {
+    font-size: 13px;
+  }
+}
+@media (max-height: 680px) {
+  h1 {
+    margin-bottom: 12px;
+    font-size: 62px;
+  }
+  main {
+    padding: 5px 0;
+  }
+  header,
+  footer {
+    min-height: 44px;
+  }
+}
+.marker.downed {
+  color: #ff8869;
+  border-color: currentColor;
+}

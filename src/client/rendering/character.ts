@@ -118,7 +118,7 @@ export function character(scene: T.Scene, accent = 0) {
       shotPitch = Math.atan2(delta.y, Math.hypot(delta.x, delta.z));
     }
   }
-  function pose(p: PlayerState, dt: number, pitch: number, alpha: number) {
+  function pose(p: PlayerState, dt: number, pitch: number, alpha: number, downed = false) {
     const dip = Math.sin((Math.PI * reloadLeft) / (config.targetHz * weapons.pistol.reloadSeconds));
     const dodge = p.mode === "dodge";
     if (kick && !dodge) {
@@ -158,6 +158,16 @@ export function character(scene: T.Scene, accent = 0) {
         elbow.rotation.x = 0.52 + kick + 0.32 * dip;
         pistol.rotation.x = -0.07 + kick;
         pistol.rotation.z = 0.85 * dip;
+      }
+    }
+    if (downed) {
+      hips.position.y = 0.44;
+      chest.rotation.x = -0.58;
+      head.rotation.x = -0.28;
+      for (const { arm, thigh, knee } of limbs) {
+        thigh.rotation.x = 0.15;
+        knee.rotation.x = -1.65;
+        arm.rotation.x = 0.58;
       }
     }
     kick = Math.max(0, kick - dt);

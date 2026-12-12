@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0 — Complete Horde Survival (unreleased)
+
+- Added Runners, Brutes, Toxics and recurring Bosses, with shared navigation, procedural models, attack warnings and temporary toxic pools.
+- Enabled four server-owned difficulties in both modes and slowed the temporary spawn cadence to one per second.
+- Added co-op downing, hold-to-revive, bleed-out, survivor observation, free wave-clear returns and bilingual status and result updates.
+- Protocol 5 includes the solo preset, rescue input and state, boss timing and hazards. Reconnecting restores the complete simulation.
+- Extended deterministic, Socket.IO and real Chromium coverage and the optional mixed-horde benchmark. Dependencies and CI topology are unchanged.
+
 ## 0.4.0-alpha.2 — Horde Gameplay (unreleased)
 
 - Replaced practice stations with server-owned Walkers, bounded A* navigation, attacks and authoritative kill attribution.

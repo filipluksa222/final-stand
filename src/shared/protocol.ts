@@ -1,7 +1,7 @@
 import type { Hit, Point } from "./aim.ts";
 import type { CombatState } from "./combat.ts";
 import { config } from "./config.ts";
-import type { EnemySample } from "./enemies.ts";
+import type { EnemySample, Hazard } from "./enemies.ts";
 import type { PlayerInput, PlayerState } from "./movement.ts";
 
 export function compatible(value: unknown): boolean {
@@ -45,7 +45,17 @@ export interface Frame extends Snapshot {
   shots?: Shot[];
 }
 
+export type Life = "alive" | "downed" | "dead";
+export const rescue = {
+  bleed: 30 * config.targetHz,
+  hold: 4 * config.targetHz,
+  range: 2.5,
+  protection: 2 * config.targetHz,
+  health: 0.5,
+};
+
 export interface Score {
+  revives: number;
   kills: number;
   headshots: number;
   damage: number;
@@ -53,6 +63,8 @@ export interface Score {
 export interface Run {
   phase: "preparing" | "active" | "intermission" | "over";
   wave: number;
+  bossWave: boolean;
+  difficulty: Difficulty;
   completed: number;
   total: number;
   pending: number;
@@ -67,9 +79,22 @@ export interface Snapshot {
   tick: number;
   players: Record<
     string,
-    { ack: number; state: PlayerState; combat: CombatState; score: Score; alive: boolean }
+    {
+      ack: number;
+      state: PlayerState;
+      combat: CombatState;
+      score: Score;
+      alive: boolean;
+      life: Life;
+      bleed: number;
+      revive: number;
+      protection: number;
+      canRevive: boolean;
+    }
   >;
   enemies: EnemySample[];
+  hazards: Hazard[];
+  bossWindup: number;
   run: Run;
 }
 export interface Member {
@@ -94,6 +119,7 @@ export interface Ticket {
   token: string;
 }
 export type Action =
+  | { type: "revive"; sessionId: string; round: number; wave: number; held: boolean }
   | { type: "nextWave"; sessionId: string; round: number; wave: number }
   | { type: "loaded" | "pause" | "resume" | "leave" }
   | { type: "ready"; value: boolean }
@@ -101,7 +127,7 @@ export type Action =
   | { type: "difficulty"; value: Difficulty };
 
 export interface ClientEvents {
-  join: (mode: Mode, name: string) => void;
+  join: (mode: Mode, name: string, difficulty?: Difficulty) => void;
   restore: (ticket: Ticket) => void;
   action: (action: Action) => void;
   combat: (intent: Intent) => void;

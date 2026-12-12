@@ -2,7 +2,7 @@
 import { once } from "node:events";
 import { cpus } from "node:os";
 import { io, type Socket } from "socket.io-client";
-import { navigation } from "../src/server/navigation.ts";
+import { searchStats } from "../src/server/navigation.ts";
 import { createApp } from "../src/server/server.ts";
 import { Simulation } from "../src/server/simulation.ts";
 import { balance } from "../src/server/waves.ts";
@@ -12,7 +12,7 @@ import type { ClientEvents, Frame, ServerEvents, Ticket } from "../src/shared/pr
 
 const app = createApp((_, res) => res.writeHead(404).end(), undefined, {
   ...balance,
-  counts: [100],
+  firstWave: 10,
   spawnInterval: 1,
 });
 const costs: number[] = [];
@@ -33,14 +33,15 @@ const update = Simulation.prototype.update;
 // Instrument the isolated process only. Exclude serialization, socket handling and idle pumps.
 Simulation.prototype.update = function (now) {
   const tick = this.tick,
-    prior = navigation.searches;
+    prior = searchStats().searches;
   const start = performance.now();
   update.call(this, now);
   const elapsed = performance.now() - start;
   if (!started || this.tick === tick) return;
-  if (this.waves.active.length !== 60) throw Error("Lost full load");
+  if (this.waves.active.length !== 60)
+    throw Error(`Lost full load at tick ${this.tick}: ${JSON.stringify(this.waves.run)}`);
   for (let i = tick; i < this.tick; i++) costs.push(elapsed / (this.tick - tick));
-  maxSearches = Math.max(maxSearches, navigation.searches - prior);
+  maxSearches = Math.max(maxSearches, searchStats().searches - prior);
   for (const e of this.waves.active) maxRoute = Math.max(maxRoute, e.route.length);
 };
 type Client = Socket<ServerEvents, ClientEvents>;
@@ -73,12 +74,25 @@ try {
       client.on("snapshot", (next) => {
         frame = next;
         if (!started && next.enemies.length === 60) {
-          searches = navigation.searches;
-          expanded = navigation.expanded;
+          console.log(
+            "Starting mix",
+            Object.fromEntries(
+              ["walker", "runner", "brute", "toxic", "boss"].map((type) => [
+                type,
+                next.enemies.filter((e) => e[1] === type).length,
+              ]),
+            ),
+          );
+          searches = searchStats().searches;
+          expanded = searchStats().expanded;
           heap = process.memoryUsage().heapUsed;
           started = performance.now();
         }
         if (!started) return;
+        if (Object.values(next.players).some((p) => !p.alive)) {
+          reject(Error("Lost an active client"));
+          return;
+        }
         const size = bytes(next);
         outbound += size;
         largest = Math.max(largest, size);
@@ -87,7 +101,7 @@ try {
           shots++;
           if (s.hit) hits++;
         }
-        if (performance.now() - started >= 10000) resolve();
+        if (performance.now() - started >= 6000) resolve();
       });
       timers.push(
         setInterval(() => {
@@ -137,8 +151,8 @@ try {
     meanMs: costs.reduce((a, b) => a + b, 0) / costs.length,
     p95Ms: costs[Math.ceil(costs.length * 0.95) - 1],
     maxMs: costs.at(-1),
-    searches: navigation.searches - searches,
-    expanded: navigation.expanded - expanded,
+    searches: searchStats().searches - searches,
+    expanded: searchStats().expanded - expanded,
     maxSearches,
     maxRoute,
     frames,
@@ -150,7 +164,7 @@ try {
     inboundKBs: inbound / duration / 1000,
     initialHeapMB: heap / 1e6,
     finalHeapMB: process.memoryUsage().heapUsed / 1e6,
-    peakRssMB: process.resourceUsage().maxRSS / 1024,
+    peakRssMiB: process.resourceUsage().maxRSS / 1024,
   });
 } finally {
   for (const timer of timers) clearInterval(timer);

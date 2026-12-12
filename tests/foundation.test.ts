@@ -11,13 +11,13 @@ import {
   type SessionView,
   type Snapshot,
 } from "../src/shared/protocol.ts";
-import { encounter } from "./scenario.ts";
+import { encounter, rescueEncounter } from "./scenario.ts";
 
 test("public defaults match the release", () => {
   expect(config.version).toBe(JSON.parse(readFileSync("package.json", "utf8")).version);
   expect(config.targetHz).toBe(30);
   expect(config.languages).toEqual(["en", "hr"]);
-  expect(config.protocol).toBe(4);
+  expect(config.protocol).toBe(5);
 });
 test("V1 limits active and participating users", () => {
   expect(config.capacity).toEqual({ singleplayer: 1, cooperative: 2, participants: 2 });
@@ -30,6 +30,7 @@ test("only the current numeric protocol is compatible", () => {
     1,
     {},
     { protocol: "4" },
+    { protocol: 4 },
     { protocol: 3 },
     { protocol: 2 },
     { protocol: 1 },
@@ -180,14 +181,24 @@ function clients(url: string) {
       socket.once(String(event), (...args: Parameters<ServerEvents[K]>) => resolve(args)),
     );
   }
-  return { client, receive };
+  function phase(s: ReturnType<typeof client>, expected: SessionView["phase"]) {
+    return new Promise<Snapshot>((resolve) => {
+      function check(view: SessionView) {
+        if (view.phase !== expected) return;
+        s.off("session", check);
+        resolve(view.snapshot);
+      }
+      s.on("session", check);
+    });
+  }
+  return { client, receive, phase };
 }
 test("two sockets receive one authoritative shot from a flood and restore the same frozen combat state", async ({
   onTestFinished,
 }) => {
   let now = 0;
   const app = await setup(() => now, encounter);
-  const { client, receive } = clients(app.url);
+  const { client, receive, phase } = clients(app.url);
   const owner = client(),
     guest = client(),
     replacement = client();
@@ -209,16 +220,6 @@ test("two sockets receive one authoritative shot from a flood and restore the sa
     s.emit("action", { type: "loaded" });
     s.emit("action", { type: "ready", value: true });
     return ticket;
-  }
-  function phase(s: typeof owner, expected: SessionView["phase"]) {
-    return new Promise<Snapshot>((resolve) => {
-      function check(view: SessionView) {
-        if (view.phase !== expected) return;
-        s.off("session", check);
-        resolve(view.snapshot);
-      }
-      s.on("session", check);
-    });
   }
   const countdown = phase(owner, "countdown");
   const a = await join(owner, "Ana");
@@ -305,8 +306,18 @@ test("two sockets receive one authoritative shot from a flood and restore the sa
   const cleared = await advanceBoth(67);
   expect(cleared.enemies).toEqual([]);
   expect(cleared.run).toMatchObject({ phase: "intermission", killed: 1, completed: 1, ready: [] });
-  expect(cleared.players[b.playerId]?.score).toEqual({ kills: 1, headshots: 1, damage: 80 });
-  expect(cleared.players[a.playerId]?.score).toEqual({ kills: 0, headshots: 0, damage: 20 });
+  expect(cleared.players[b.playerId]?.score).toEqual({
+    revives: 0,
+    kills: 1,
+    headshots: 1,
+    damage: 80,
+  });
+  expect(cleared.players[a.playerId]?.score).toEqual({
+    revives: 0,
+    kills: 0,
+    headshots: 0,
+    damage: 20,
+  });
   const vote = { type: "nextWave", sessionId: a.sessionId, round: resumed.round, wave: 1 };
   guest.emit("action", vote);
   const waiting = await advanceBoth(67);
@@ -344,6 +355,108 @@ test("two sockets receive one authoritative shot from a flood and restore the sa
   expect(next.sessionId).not.toBe(a.sessionId);
   expect(next.enemies[0]?.[5]).toBe(100);
   expect(next.run).toMatchObject({ wave: 1, completed: 0, killed: 0, ticks: 0 });
-  expect(Object.values(next.players)[0]?.score).toEqual({ kills: 0, headshots: 0, damage: 0 });
+  expect(Object.values(next.players)[0]?.score).toEqual({
+    revives: 0,
+    kills: 0,
+    headshots: 0,
+    damage: 0,
+  });
   expect(Object.values(next.players)[0]?.combat.magazine).toBe(12);
+});
+
+test("two sockets agree on Brute damage and one revive across pause and seat recovery", async ({
+  onTestFinished,
+}) => {
+  let now = 0;
+  const app = await setup(() => now, rescueEncounter);
+  const { client, receive, phase } = clients(app.url);
+  const a = client(),
+    b = client(),
+    replacement = client();
+  const sockets = [a, b, replacement];
+  onTestFinished(async () => {
+    for (const s of sockets) s.close();
+    await app.close();
+  });
+  await Promise.all(
+    sockets.map((s) => {
+      const hello = receive(s, "welcome");
+      s.connect();
+      return hello;
+    }),
+  );
+  async function join(s: typeof a, name: string) {
+    const admitted = receive(s, "admitted");
+    s.emit("join", "cooperative", name);
+    return (await admitted)[0];
+  }
+  const owner = await join(a, "Ana");
+  const guest = await join(b, "Ivan");
+  const countdown = phase(b, "countdown");
+  a.emit("action", { type: "difficulty", value: "hard" });
+  const barrier = (s: typeof a) => new Promise<void>((resolve) => s.emit("latency", resolve));
+  await barrier(a);
+  for (const s of [a, b]) {
+    s.emit("action", { type: "loaded" });
+    s.emit("action", { type: "ready", value: true });
+  }
+  await countdown;
+  const start = phase(a, "running");
+  now += 3000;
+  let frame = await start;
+  expect(frame.enemies[0]?.[1]).toBe("brute");
+  expect(frame.enemies[0]?.[5]).toBe(650);
+  let helper = a;
+  async function hold() {
+    helper.emit("action", {
+      type: "revive",
+      sessionId: owner.sessionId,
+      round: frame.round,
+      wave: frame.run.wave,
+      held: true,
+    });
+    await barrier(helper);
+  }
+  async function advance() {
+    const pair = Promise.all([receive(helper, "snapshot"), receive(b, "snapshot")]);
+    now += 134;
+    const [[left], [right]] = await pair;
+    expect(left).toEqual(right);
+    frame = left;
+  }
+  while (frame.players[guest.playerId]?.alive && frame.tick < 300) await advance();
+  expect(frame.players[guest.playerId]?.life).toBe("downed");
+  expect(frame.players[owner.playerId]?.canRevive).toBe(true);
+  await hold();
+  for (let i = 0; i < 15; i++) await advance();
+  expect(frame.players[guest.playerId]?.revive).toBe(60);
+  const paused = phase(b, "paused");
+  b.emit("action", { type: "pause" });
+  const saved = await paused;
+  now += 35000;
+  const away = phase(b, "reconnecting");
+  a.close();
+  expect(await away).toEqual(saved);
+  now += 30000;
+  const restored = phase(replacement, "paused");
+  replacement.emit("restore", owner);
+  expect(await restored).toEqual(saved);
+  const resume = phase(b, "running");
+  replacement.emit("action", { type: "loaded" });
+  for (const s of [replacement, b]) s.emit("action", { type: "resume" });
+  frame = await resume;
+  expect(frame.players).toEqual(saved.players);
+  helper = replacement;
+  await hold();
+  for (let i = 0; i < 15; i++) await advance();
+  expect(frame.players[guest.playerId]).toMatchObject({
+    life: "alive",
+    combat: { health: 50 },
+    protection: 60,
+    revive: 0,
+  });
+  await hold();
+  await advance();
+  expect(frame.players[owner.playerId]?.score.revives).toBe(1);
+  expect(frame.players[guest.playerId]?.protection).toBe(56);
 });

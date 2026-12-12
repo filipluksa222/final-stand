@@ -63,7 +63,7 @@ class Session {
         this.seconds = 3;
       } else {
         this.reset("running");
-        this.simulation.start([...this.players.keys()], now);
+        this.simulation.start([...this.players.keys()], now, this.difficulty);
       }
     } else if (this.phase === "countdown") {
       this.phase = "lobby";
@@ -109,7 +109,7 @@ export class SessionManager {
     this.changed = true;
     return { sessionId: s.id, playerId: p.id, token: p.token };
   }
-  join(socket: string, mode: Mode, raw: string): Admission {
+  join(socket: string, mode: Mode, raw: string, difficulty: Difficulty = "normal"): Admission {
     if (mode !== "singleplayer" && mode !== "cooperative") return "full";
     const name = displayName(raw);
     if (!name) return "invalidName";
@@ -117,6 +117,7 @@ export class SessionManager {
     const s = this.current;
     if (s.mode !== mode || s.phase !== "lobby" || s.players.size >= s.capacity || s.member(socket))
       return "full";
+    if (mode === "singleplayer" && difficulties.includes(difficulty)) s.difficulty = difficulty;
     const p = {
       id: randomUUID(),
       token: randomBytes(32).toString("base64url"),
@@ -188,6 +189,10 @@ export class SessionManager {
         p.ready = a.value;
         s.checkStart(this.clock());
         break;
+      case "revive":
+        if (s.phase === "running" && a.sessionId === s.id && Object.keys(a).length === 5)
+          s.simulation.revive(p.id, a.round, a.wave, a.held);
+        return;
       case "nextWave":
         if (s.phase === "running" && a.sessionId === s.id && Object.keys(a).length === 4)
           s.simulation.ready(p.id, a.round, a.wave);

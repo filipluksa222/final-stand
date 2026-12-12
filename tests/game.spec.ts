@@ -1,9 +1,11 @@
 import { expect, type Page } from "@playwright/test";
+import { io } from "socket.io-client";
 import type { CombatState } from "../src/shared/combat.ts";
+import { config } from "../src/shared/config.ts";
 import type { EnemySample } from "../src/shared/enemies.ts";
-import type { Run } from "../src/shared/protocol.ts";
+import type { Run, Snapshot, Ticket } from "../src/shared/protocol.ts";
 import { test } from "./fixtures.ts";
-import { encounter } from "./scenario.ts";
+import { encounter, rescueEncounter } from "./scenario.ts";
 
 test.use({ viewport: { width: 720, height: 480 } });
 
@@ -21,6 +23,7 @@ async function snapshot(page: Page) {
               run: Run;
               enemies: EnemySample[];
               combat: CombatState;
+              players: Snapshot["players"];
             };
             renderedEnemies: number;
             tick: number;
@@ -160,11 +163,15 @@ test("Croatian and camera preferences persist across reload", async ({ page }) =
   await expect(page.locator("#factor")).toHaveText("1.8×");
   await expect(page.locator("#degrees")).toHaveText("78°");
   await page.locator("#back").click();
+  await page.getByLabel("Težina za jednog igrača").selectOption("easy");
   await page.getByRole("button", { name: "Jedan igrač" }).click();
   await running(page);
   await expect(page.locator("#stamina")).toHaveText("Izdržljivost");
   await expect(page.locator("#wave")).toHaveText("Val 1");
-  expect((await snapshot(page)).fov).toBe(78);
+  const solo = await snapshot(page);
+  expect(solo.fov).toBe(78);
+  expect(solo.confirmed.run).toMatchObject({ difficulty: "easy", total: 6 });
+  expect(solo.confirmed.enemies[0]?.[5]).toBe(75);
   await page.keyboard.press("Escape");
   await expect(page.locator("#resume")).toHaveText("Nastavi");
   await exit(page);
@@ -180,13 +187,16 @@ async function exit(page: Page) {
 }
 
 test.describe("Cooperative combat", () => {
-  test.use({ rules: encounter });
+  // Two simultaneous software renderers. Keep the CSS viewport and native capture resolution.
+  const deviceScaleFactor = process.env.GAME_CAPTURE ? 1 : 0.75;
+  test.use({ rules: encounter, deviceScaleFactor });
   test("two browsers start together, move both ways, pause and recover a disconnected seat", async ({
     page,
     browser,
   }) => {
     test.setTimeout(75000);
     const guest = await browser.newPage({
+      deviceScaleFactor,
       viewport: { width: 720, height: 480 },
       reducedMotion: "reduce",
     });
@@ -238,10 +248,12 @@ test.describe("Cooperative combat", () => {
       await Promise.all([
         expect(page.locator("#hitmarker")).toBeVisible(),
         expect(guest.locator(".damage:visible")).toHaveText("20"),
-        ...both.map((client) => expect(client.locator(".enemy").first()).toHaveText(/Walker · 80/)),
+        ...both.map((client) =>
+          expect(client.locator(".enemy").first()).toHaveText(/Walker · 110/),
+        ),
       ]);
       for (const client of both)
-        expect((await snapshot(client)).confirmed.enemies[0]?.[5]).toBe(80);
+        expect((await snapshot(client)).confirmed.enemies[0]?.[5]).toBe(110);
       await expect(page.locator("#magazine")).toHaveText("11");
       await expect(guest.locator("#magazine")).toHaveText("12");
       await page.keyboard.press("r");
@@ -290,7 +302,7 @@ test.describe("Cooperative combat", () => {
 });
 
 test.describe("Survival", () => {
-  test.use({ rules: { ...encounter, counts: [1, 8], spawnDelay: 0 } });
+  test.use({ rules: { ...encounter, counts: [1, 8], bossInterval: 2, spawnDelay: 0 } });
   test("Walker attacks, wave clearance, Ready, defeat and fresh run", async ({ page }) => {
     await page.addInitScript(() => {
       HTMLCanvasElement.prototype.requestPointerLock = async () => {
@@ -329,10 +341,15 @@ test.describe("Survival", () => {
     await page.keyboard.press("e");
     await expect.poll(async () => (await snapshot(page)).confirmed.run.wave).toBe(2);
     await expect(page.locator("#remaining")).toHaveText("Remaining 5");
+    await expect(page.locator("#wave")).toHaveText("Boss wave 2");
+    await expect(page.locator("#bossHealth")).toHaveJSProperty("value", 3500);
+    await expect(page.locator("#bossTitle")).toContainText("Ground slam");
+    expect((await snapshot(page)).confirmed.enemies[0]?.[1]).toBe("boss");
     await expect(page.locator("#results")).toBeVisible();
     expect((await snapshot(page)).confirmed.run.phase).toBe("over");
     await expect(page.locator("#summary")).toContainText("Waves cleared1Wave reached2");
     await expect(page.locator("#summary")).toContainText("Total kills1");
+    await expect(page.locator("#summary")).toContainText("Revives0");
     await page.locator("#dismiss").click();
     await play.click();
     await running(page);
@@ -343,5 +360,55 @@ test.describe("Survival", () => {
     });
     await expect(page.locator("#kills")).toHaveText("Kills 0");
     await exit(page);
+  });
+});
+
+test.describe("Rescue", () => {
+  test.use({ rules: rescueEncounter });
+  test("holding E near a downed teammate restores half health on both clients", async ({
+    page,
+    baseURL,
+  }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Co-op Survival" }).click();
+    await page.locator("#level").selectOption("nightmare");
+    await expect(page.locator("#level")).toHaveValue("nightmare");
+    const peer = io(baseURL, {
+      auth: { protocol: config.protocol },
+      transports: ["websocket"],
+      reconnection: false,
+    });
+    try {
+      const seat = new Promise<Ticket>((resolve) => peer.once("admitted", resolve));
+      peer.on("welcome", () => peer.emit("join", "cooperative", "Ivan"));
+      const ticket = await seat;
+      peer.emit("action", { type: "loaded" });
+      peer.emit("action", { type: "ready", value: true });
+      await page.locator("#ready").click();
+      await running(page);
+      await expect(page.locator("#team")).toContainText("Downed");
+      await expect(page.locator("#lifeMessage")).toHaveText("Hold E to revive");
+      const before = await snapshot(page);
+      expect(before.confirmed.players[ticket.playerId]?.life).toBe("downed");
+      const revived = new Promise<Snapshot>((resolve) =>
+        peer.on("snapshot", (frame: Snapshot) => {
+          if (frame.players[before.playerId]?.score.revives === 1) resolve(frame);
+        }),
+      );
+      await page.keyboard.down("e");
+      await expect
+        .poll(async () => (await snapshot(page)).confirmed.players[ticket.playerId]?.revive)
+        .toBeGreaterThan(0);
+      await expect(page.locator("#team")).toContainText("Alive · 50 HP");
+      await page.keyboard.up("e");
+      expect((await revived).players[ticket.playerId]).toMatchObject({
+        life: "alive",
+        combat: { health: 50 },
+      });
+      expect((await snapshot(page)).confirmed.players[before.playerId]?.score.revives).toBe(1);
+      await exit(page);
+    } finally {
+      peer.close();
+    }
   });
 });

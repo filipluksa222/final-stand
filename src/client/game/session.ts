@@ -18,6 +18,7 @@ export function startGame(
     combat: (intent: Intent) => void;
     send: (command: Command) => void;
     pause: () => void;
+    revive: (sessionId: string, round: number, wave: number, held: boolean) => void;
     ready: (sessionId: string, round: number, wave: number) => void;
     dragHint: (show: boolean) => void;
     stamina: (value: number) => void;
@@ -38,6 +39,7 @@ export function startGame(
   let player: ReturnType<typeof actors.sync>;
   const prediction = new Prediction();
   let confirmed = spawn();
+  let reviveHeld = false;
   let alive = true,
     run: Run | undefined,
     members: Member[] = [];
@@ -48,10 +50,11 @@ export function startGame(
     latest = frame;
     run = frame.run;
     if (sample.alive !== alive) {
+      alive = sample.alive;
       resetInput();
       prediction.reset(sample);
     }
-    alive = sample.alive;
+    if (!sample.canRevive) reviveHeld = false;
     combat.apply(frame, local, reset);
     if (run.phase === "over") suspend();
     showRun(frame, local, members, settings);
@@ -101,6 +104,8 @@ export function startGame(
         run,
         enemies: latest?.enemies,
         combat: latest?.players[local]?.combat,
+        players: latest?.players,
+        hazards: latest?.hazards,
       },
       renderedEnemies: combat.rendered(),
       x: prediction.state.x,
@@ -125,9 +130,21 @@ export function startGame(
     const visual = prediction.visual(remainder, dt);
     root.position.set(visual.x, 0, visual.z);
     root.rotation.y = -visual.yaw;
-    player.pose(state, dt, keys.pitch, remainder);
-    const distance = follow(root.position, input.yaw, keys.pitch, state.aiming, settings.fov, dt);
-    root.visible = alive && distance > 0.63;
+    const life = latest?.players[local]?.life;
+    player.pose(state, dt, keys.pitch, remainder, life === "downed");
+    const observer =
+      life === "dead" && latest
+        ? Object.values(latest.players).find((p) => p.alive)?.state
+        : undefined;
+    const distance = follow(
+      observer ?? root.position,
+      observer?.yaw ?? input.yaw,
+      keys.pitch,
+      state.aiming,
+      settings.fov,
+      dt,
+    );
+    root.visible = life !== "dead" && distance > 0.63;
     light.position.copy(root.position);
     light.position.y = 1.48;
     camera.getWorldDirection(light.target.position).multiplyScalar(8).add(camera.position);
@@ -154,13 +171,23 @@ export function startGame(
     draw(0);
   }
   let pendingClick = false;
+  function rescue(held: boolean) {
+    reviveHeld = held;
+    if (!paused && !disposed && alive && run?.phase === "active")
+      ui.revive(sessionId, round, run.wave, held);
+  }
   function resetInput() {
     pendingClick = false;
+    if (reviveHeld) rescue(false);
     keys.reset();
+    if (!alive) light.intensity = 0;
   }
   function release() {
     renderer.setAnimationLoop(null);
+    const held = reviveHeld;
     resetInput();
+    // Keyup remains active while suspended. Require fresh samples in the new round.
+    reviveHeld = held && !!latest?.players[local]?.canRevive;
     combat.clear();
     locked = false;
     awaitingLock = false;
@@ -207,6 +234,7 @@ export function startGame(
     remainder = 0;
     if (view.phase === "running" && frame.run.phase !== "over") {
       paused = false;
+      if (reviveHeld) rescue(true);
       last = performance.now();
       ui.dragHint(!locked && !awaitingLock);
       renderer.setAnimationLoop(frameLoop);
@@ -269,19 +297,34 @@ export function startGame(
   window.addEventListener(
     "keydown",
     (event) => {
-      if (paused) return;
+      if (paused) {
+        if (event.code === "KeyE" && !event.repeat && latest?.players[local]?.canRevive)
+          reviveHeld = true;
+        return;
+      }
       if (event.code === "Escape") return pause();
       if (event.code === "Space" || event.code === "Tab") event.preventDefault();
       if (event.repeat) return;
       if (!alive) return;
-      if (event.code === "KeyE") ready();
+      if (event.code === "KeyE") {
+        // Ready is a fresh press only. A held rescue never votes across a wave boundary.
+        if (run?.phase === "intermission") ready();
+        else if (latest?.players[local]?.canRevive) rescue(true);
+      }
       if (event.code === "KeyR") press("reload");
       if (event.code === "KeyF") light.intensity = light.intensity ? 0 : 80;
       keys.key(event.code, true);
     },
     options,
   );
-  window.addEventListener("keyup", (event) => keys.key(event.code, false), options);
+  window.addEventListener(
+    "keyup",
+    (event) => {
+      if (event.code === "KeyE" && reviveHeld) rescue(false);
+      keys.key(event.code, false);
+    },
+    options,
+  );
   canvas.addEventListener("contextmenu", (event) => event.preventDefault(), options);
   canvas.addEventListener(
     "click",

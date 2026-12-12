@@ -8,3 +8,13 @@ export const encounter = {
   counts: [1],
   spawnDelay: 150,
 };
+
+// A single Brute starts in melee reach of the second seat.
+export const rescueEncounter: typeof encounter = {
+  ...encounter,
+  locations: [{ x: 0.8, z: 10 }],
+  safeDistance: 0,
+  pattern: ["brute"],
+  introduction: { ...balance.introduction, brute: 1 },
+  spawnDelay: 0,
+};

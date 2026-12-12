@@ -88,7 +88,7 @@ export function createApp(serve: RequestListener, clock?: () => number, rules?: 
     socket.on("latency", (reply) => {
       if (typeof reply === "function") reply();
     });
-    socket.on("join", (mode, name) => admit(sessions.join(id, mode, name)));
+    socket.on("join", (mode, name, difficulty) => admit(sessions.join(id, mode, name, difficulty)));
     socket.on("restore", (ticket) => admit(sessions.restore(id, ticket)));
     socket.on("action", (action) => {
       const error = sessions.action(id, action);
