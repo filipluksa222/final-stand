@@ -2,7 +2,9 @@
 
 Browser-based 3D third-person horde survival shooter with singleplayer and online co-op.
 
-**v0.2.0 · Playable Character** adds a local movement prototype. Choose **Singleplayer** to enter a 60 × 60 m clearing. Follow the path through the front door and out the other side of the cabin. Co-op, spectating and statistics are locked. Survival, combat, enemies, saves and networked movement are still in development.
+**v0.3.0 · Multiplayer Foundation** is an online movement prototype. Singleplayer and two-player Co-op Survival share one hosted session slot and the same authoritative forest simulation. Explore the 60 × 60 m clearing and both cabin entrances. Combat, enemies, waves, saves, spectating and statistics remain in development.
+
+![Two connected players at the Forest Cabin in Chromium](docs/cooperative.png)
 
 | Control     | Prototype action                                                   |
 | ----------- | ------------------------------------------------------------------ |
@@ -14,7 +16,7 @@ Browser-based 3D third-person horde survival shooter with singleplayer and onlin
 | F           | Toggle flashlight                                                  |
 | Escape      | Pause, change settings, resume or return to the menu               |
 
-The HUD tracks stamina. HP and armor are fixed. Losing focus or pointer lock pauses play and clears input. Click **Resume** to recapture the mouse. Returning to the menu discards the run. Settings remember English or Croatian, mouse sensitivity and vertical field of view locally when browser storage is available. Fullscreen requires browser support and a fresh user gesture.
+The HUD tracks stamina. HP and armor are fixed. Click the arena to capture the mouse. Losing pointer lock pauses play. Losing focus clears controls and also pauses solo play. Returning to the menu ends an active run for everyone. Settings remember English or Croatian, mouse sensitivity and vertical field of view locally when browser storage is available. Fullscreen requires browser support and a fresh user gesture.
 
 ## Run locally
 
@@ -28,7 +30,17 @@ npm run dev
 
 Open http://127.0.0.1:3000/ and look for **Server online**. GET /health returns release and protocol information. Vite updates the client during development. Restart the command for server changes. Use Ctrl+C to stop.
 
-No external services, accounts or environment file are required. To change the bind address or port, copy .env.example to .env and edit HOST and PORT. Shell variables take precedence. Keep the loopback binding for local use. Anyone who can reach the server can connect. A URL or a future user limit provides no authentication.
+No external services, accounts or environment file are required. To change the bind address or port, copy .env.example to .env and edit HOST and PORT. Shell variables take precedence. Keep the loopback binding for local use. Anyone who can reach the server can connect. Anyone with the URL can take an open seat. The URL can be shared or discovered. Names, the two-user limit and protocol checks offer no privacy or account authentication.
+
+## Try two browsers locally
+
+1. Open the same address in two independent browser windows, for example a normal and a private window. Wait for the online indicator and measured round-trip time in milliseconds. Use **Co-op Survival** in each window.
+2. Edit each display name in the lobby and click outside the field to apply it. Names are remembered locally. The first player hosts and chooses Easy, Normal, Hard or Nightmare. Changes reset both ready states. Difficulty is configuration only.
+3. Both players click **Ready**. After both scenes load, the server counts down from three. Cancel readiness to stop the countdown. Leaving before play frees the seat and passes hosting to the remaining player.
+4. Move in both windows and watch the named teammate. For a one-computer check, drag to look around without capturing the pointer. Press Escape in either window to pause. Both players must click **Resume**.
+5. Reload one active tab to test reconnection. The server freezes play on disconnect and reserves the seat for 60 seconds. The same tab can restore the player using its private session credential when session storage is available. Both players confirm resume again. On expiry the run ends. Explicitly return to the menu to free the session immediately while connected.
+
+Singleplayer starts after loading without a teammate or countdown. It requires the server connection, uses the same reconnect window and needs one resume confirmation. An occupied mode blocks the other until the run ends.
 
 ## Build and smoke test locally
 

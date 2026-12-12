@@ -3,15 +3,12 @@ import "@fontsource/barlow-condensed/900.css";
 import "./ui/style.css";
 import { config } from "../shared/config.ts";
 import { movement } from "../shared/movement.ts";
-import { connect, type Status } from "./network/status.ts";
+import type { Action, Failure, Mode, SessionView } from "../shared/protocol.ts";
+import { connect, remember, type Status, savedTicket } from "./network/status.ts";
+import { element } from "./ui/element.ts";
 import { translate } from "./ui/language.ts";
+import { lobby } from "./ui/lobby.ts";
 import { preferences, save } from "./ui/settings.ts";
-
-function element<T extends HTMLElement = HTMLElement>(id: string) {
-  const node = document.getElementById(id);
-  if (!node) throw new Error(`Missing ${id}`);
-  return node as T;
-}
 
 const paths = [
   "M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM4 21v-2a8 5 0 0 1 16 0v2Z",
@@ -26,7 +23,7 @@ function icon(path: string) {
 const options = paths.map((path, i) => {
   const button = document.createElement("button");
   button.disabled = i !== 4;
-  button.innerHTML = `${icon(path)}<span></span>${icon(i === 0 || i === 4 ? "M8 4l8 8-8 8" : "M5 10h14v11H5ZM8 10V7a4 4 0 1 1 8 0v3M12 15v2")}`;
+  button.innerHTML = `${icon(path)}<span></span>${icon(i < 2 || i === 4 ? "M8 4l8 8-8 8" : "M5 10h14v11H5ZM8 10V7a4 4 0 1 1 8 0v3M12 15v2")}`;
   element("menu").append(button);
   return button;
 });
@@ -40,6 +37,7 @@ const speed = element<HTMLInputElement>("speed");
 const field = element<HTMLInputElement>("field");
 const fullscreen = element<HTMLButtonElement>("fullscreen");
 const play = options[0] as HTMLButtonElement;
+const coop = options[1] as HTMLButtonElement;
 const energy = element<HTMLMeterElement>("energy");
 energy.max = movement.maxStamina;
 const game = element("game");
@@ -66,6 +64,9 @@ function render() {
   for (const key of [
     "build",
     "notice",
+    "difficulty",
+    "leave",
+    "displayName",
     "map",
     "fallback",
     "prototype",
@@ -101,13 +102,9 @@ function render() {
   fullscreen.textContent = document.fullscreenElement ? labels.exitScreen : labels.fullscreen;
   element("status").dataset.state = status;
   element("status").textContent = labels[status];
+  renderSession();
 }
 element("version").textContent = `v${config.version}`;
-render();
-const disconnect = connect((state) => {
-  status = state;
-  render();
-});
 locale.onchange = () => {
   settings.language = locale.value === "hr" ? "hr" : "en";
   change();
@@ -136,75 +133,246 @@ paused.oncancel = (event) => event.preventDefault();
 
 let disposeMenu: (() => void) | undefined;
 let session: ReturnType<typeof import("./game/session.ts").startGame> | undefined;
+let graphics: typeof import("./game/session.ts").startGame | undefined;
+let preview: typeof import("./rendering/forest.ts").forest | undefined;
+let ticket = savedTicket();
+let view: SessionView | undefined;
+let reason: Failure | undefined;
+let goTimer: number | undefined;
+let retry: number | undefined;
+let retryUntil = 0;
+let leaving = false;
+let restoring = false;
+let failed = false;
+const resume = element<HTMLButtonElement>("resume");
+const count = element("count");
+const room = lobby(settings, action);
+const { socket, close } = connect(
+  (state) => {
+    status = state;
+    if (state !== "online") {
+      window.clearTimeout(retry);
+      restoring = false;
+      session?.suspend();
+      if (session && !view?.snapshot.round) finish("ended");
+    } else restore();
+    render();
+  },
+  (ms) => {
+    const label = ms === undefined ? "" : `${ms} ms`;
+    element("rtt").textContent = element("ping").textContent = label;
+    element("connection").textContent = [translate(settings.language)[status], label]
+      .filter(Boolean)
+      .join(" · ");
+  },
+);
+
+function action(value: Action) {
+  if (socket.connected && ticket) socket.emit("action", value);
+}
+function restore() {
+  if (!graphics || !ticket || status !== "online" || restoring) return;
+  if (!retryUntil) retryUntil = performance.now() + config.reconnectMs;
+  restoring = true;
+  socket.emit("restore", ticket);
+}
+function renderSession() {
+  const labels = translate(settings.language);
+  play.disabled = coop.disabled =
+    failed || !graphics || !!ticket || !!session || status !== "online";
+  const message = element("message");
+  message.hidden = !reason;
+  message.textContent = reason ? labels[reason] : "";
+  element("connection").textContent = [labels[status], element("rtt").textContent]
+    .filter(Boolean)
+    .join(" · ");
+  if (!view || !ticket || !session) return;
+  const { phase, members, mode } = view;
+  const me = members.find((p) => p.id === ticket?.playerId);
+  if (!me) return;
+  document.body.dataset.phase = phase;
+  if (mode === "cooperative" && (phase === "lobby" || phase === "countdown")) {
+    room.show(view, me.id);
+    count.hidden = phase !== "countdown";
+    count.textContent = String(view.seconds);
+    return;
+  }
+  room.close();
+  if (status !== "online" || restoring || phase === "paused" || phase === "reconnecting") {
+    count.hidden = true;
+    const offline = status !== "online" || restoring;
+    resume.disabled = offline || phase !== "paused" || !me.loaded || me.ready;
+    element("pauseInfo").textContent = offline
+      ? labels.reconnecting
+      : phase === "reconnecting"
+        ? labels.reserved
+        : mode === "singleplayer"
+          ? ""
+          : me.ready
+            ? labels.waitingReady
+            : labels.both;
+    if (!paused.open) paused.showModal();
+  } else paused.close();
+}
 function fallback() {
-  play.disabled = true;
+  failed = true;
   element("fallback").hidden = false;
   element("location").hidden = true;
+  renderSession();
 }
-function leave() {
+function menu() {
+  if (!preview || disposeMenu || failed) return;
+  try {
+    disposeMenu = preview(element("scene"), fallback);
+  } catch (error) {
+    console.warn(error);
+    fallback();
+  }
+}
+function finish(error?: Failure) {
+  window.clearTimeout(goTimer);
+  window.clearTimeout(retry);
+  count.hidden = true;
   paused.close();
+  room.close();
   preferencesDialog.close();
   session?.dispose();
   session = undefined;
+  ticket = undefined;
+  view = undefined;
+  reason = error;
+  retryUntil = 0;
+  leaving = restoring = false;
+  remember();
   game.hidden = true;
+  delete document.body.dataset.phase;
   document.body.classList.remove("playing");
+  menu();
+  renderSession();
 }
+function leave() {
+  if (ticket && (!socket.connected || restoring)) {
+    leaving = true;
+    remember();
+    session?.dispose();
+    session = undefined;
+    paused.close();
+    preferencesDialog.close();
+    game.hidden = true;
+    delete document.body.dataset.phase;
+    document.body.classList.remove("playing");
+    menu();
+    return;
+  }
+  action({ type: "leave" });
+  finish();
+}
+function scene(mode: Mode) {
+  if (!graphics) return;
+  disposeMenu?.();
+  disposeMenu = undefined;
+  document.body.classList.add("playing");
+  game.hidden = false;
+  session = graphics(game, settings, mode === "singleplayer", {
+    send: (command) => {
+      if (socket.connected) socket.volatile.emit("input", command);
+    },
+    pause: () => action({ type: "pause" }),
+    dragHint: (show) => {
+      element("drag").hidden = !show;
+    },
+    stamina: (value) => {
+      energy.value = value;
+      element("amount").textContent = `${value} / ${energy.max}`;
+    },
+    lost: sceneError,
+  });
+}
+function sceneError() {
+  action({ type: "leave" });
+  fallback();
+  finish();
+}
+function join(mode: Mode) {
+  reason = undefined;
+  try {
+    scene(mode);
+    if (mode === "singleplayer") session?.lock();
+    renderSession();
+    socket.emit("join", mode, settings.name || translate(settings.language).player);
+  } catch {
+    sceneError();
+  }
+}
+socket.on("admitted", (seat) => {
+  ticket = seat;
+  retryUntil = 0;
+  restoring = false;
+  reason = undefined;
+  if (leaving) leave();
+});
+socket.on("rejected", (failure) => {
+  if (failure === "occupied" && restoring && performance.now() < retryUntil) {
+    reason = failure;
+    renderSession();
+    retry = window.setTimeout(() => {
+      restoring = false;
+      restore();
+    }, 1000);
+  } else if (failure === "invalidName" && view) {
+    element("waiting").textContent = translate(settings.language).invalidName;
+  } else finish(leaving ? undefined : failure === "occupied" ? "full" : failure);
+});
+socket.on("session", (next) => {
+  if (!ticket || next.snapshot.sessionId !== ticket.sessionId) return;
+  if (next.phase === "ended") return finish("ended");
+  const started = view?.phase === "countdown" && next.phase === "running";
+  // Lobby text changes need no GPU work. Draw once when membership changes.
+  const redraw =
+    next.snapshot.round > 0 ||
+    !view ||
+    view.members.length !== next.members.length ||
+    next.members.some((m, index) => view?.members[index]?.id !== m.id);
+  view = next;
+  if (view.snapshot.round) remember(ticket);
+  try {
+    if (!session) scene(view.mode);
+    if (redraw) session?.sync(view, ticket.playerId);
+  } catch {
+    return sceneError();
+  }
+  if (!view.members.find((m) => m.id === ticket?.playerId)?.loaded) action({ type: "loaded" });
+  renderSession();
+  if (started) {
+    count.textContent = translate(settings.language).go;
+    count.hidden = false;
+    goTimer = window.setTimeout(() => {
+      count.hidden = true;
+    }, 800);
+  }
+});
+socket.on("snapshot", (frame) => session?.snapshot(frame));
+play.onclick = () => join("singleplayer");
+coop.onclick = () => join("cooperative");
+resume.onclick = () => {
+  if (view?.mode === "singleplayer") session?.lock();
+  action({ type: "resume" });
+};
+element("returnMenu").onclick = element("leave").onclick = leave;
 window.addEventListener("pagehide", (event) => {
   if (!event.persisted) {
-    disconnect();
+    close();
     disposeMenu?.();
     session?.dispose();
   }
 });
-
+render();
 Promise.all([import("./rendering/forest.ts"), import("./game/session.ts")])
   .then(([{ forest }, { startGame }]) => {
-    function menu() {
-      try {
-        disposeMenu = forest(element("scene"), fallback);
-        play.disabled = false;
-      } catch (error) {
-        console.warn(error);
-        fallback();
-      }
-    }
-    play.onclick = () => {
-      disposeMenu?.();
-      disposeMenu = undefined;
-      document.body.classList.add("playing");
-      game.hidden = false;
-      try {
-        session = startGame(game, settings, {
-          pause: () => paused.showModal(),
-          dragHint: (show) => {
-            element("drag").hidden = !show;
-          },
-          stamina: (value) => {
-            energy.value = value;
-            element("amount").textContent = `${value} / ${energy.max}`;
-          },
-          lost: () => {
-            leave();
-            fallback();
-          },
-        });
-      } catch (error) {
-        console.warn(error);
-        leave();
-        fallback();
-      }
-    };
-    element("resume").onclick = () => {
-      paused.close();
-      session?.resume();
-    };
-    element("returnMenu").onclick = () => {
-      leave();
-      menu();
-    };
-    menu();
+    graphics = startGame;
+    preview = forest;
+    if (ticket) restore();
+    else menu();
+    renderSession();
   })
-  .catch((error) => {
-    console.warn(error);
-    fallback();
-  });
+  .catch(fallback);

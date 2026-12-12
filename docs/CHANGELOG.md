@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0 — Multiplayer Foundation (unreleased)
+
+- Enabled bilingual two-player lobbies, remembered names, host difficulty, readiness, scene loading and a synchronized countdown.
+- Moved solo and co-op onto the same authoritative 30 Hz server simulation. Protocol 2 adds sequenced inputs, acknowledgements and disposable snapshots.
+- Added local prediction, remote interpolation, teammate markers, distinct character colors and measured round-trip time.
+- Added global pause, coordinated resume, 60-second slot recovery and explicit session exit.
+- Added deterministic lifecycle and synchronization checks, real socket coverage and a two-context Chromium workflow. No new dependencies.
+
 ## 0.2.0 — Playable Character (unreleased)
 
 - Enabled a local Singleplayer prototype with an animated character, forest obstacles, a two-entrance cabin, a shoulder camera and a flashlight.

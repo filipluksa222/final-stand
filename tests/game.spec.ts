@@ -8,6 +8,8 @@ async function snapshot(page: Page) {
       (
         canvas as HTMLCanvasElement & {
           snapshot: {
+            playerId: string;
+            characters: { id: string; x: number; z: number }[];
             tick: number;
             x: number;
             z: number;
@@ -24,6 +26,7 @@ async function snapshot(page: Page) {
 test("prototype draws, moves, sprints, aims and freezes on pause", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Singleplayer" }).click();
+  await running(page);
   const canvas = page.locator("#game canvas");
   await expect(canvas).toBeVisible();
   await expect(page.locator("#prototype")).toHaveText("Development prototype");
@@ -57,8 +60,10 @@ test("prototype draws, moves, sprints, aims and freezes on pause", async ({ page
   await page.locator("#back").click();
   expect(await snapshot(page)).toEqual(stopped);
   await page.locator("#resume").click();
+  await running(page);
   await expect.poll(async () => (await snapshot(page)).tick).toBeGreaterThan(stopped.tick);
   expect(await snapshot(page)).toMatchObject({ mode: "idle", z: stopped.z, x: stopped.x });
+  await exit(page);
 });
 
 test("lock loss and denial recover, with one active session after re-entry", async ({ page }) => {
@@ -79,17 +84,21 @@ test("lock loss and denial recover, with one active session after re-entry", asy
   await page.goto("/");
   const play = page.getByRole("button", { name: "Singleplayer" });
   await play.click();
+  await running(page);
   const old = await page.locator("#game canvas").elementHandle();
   await page.evaluate(() => document.exitPointerLock());
   await expect(page.locator("#paused")).toBeVisible();
   await page.locator("#resume").click();
+  await running(page);
   await expect(page.locator("#drag")).toBeVisible();
   await page.evaluate(() => window.dispatchEvent(new Event("blur")));
-  await page.locator("#returnMenu").click();
+  await expect(page.locator("#paused")).toBeVisible();
+  await exit(page);
   await expect(page.locator("#game canvas")).toHaveCount(0);
   await expect(page.getByRole("status")).toHaveText("Server online");
   const before = await old?.getProperty("snapshot").then((handle) => handle.jsonValue());
   await play.click();
+  await running(page);
   await expect(page.locator("canvas")).toHaveCount(1);
   await expect(page.locator("#drag")).toBeVisible();
   await page.evaluate(() =>
@@ -100,7 +109,7 @@ test("lock loss and denial recover, with one active session after re-entry", asy
   await expect.poll(async () => (await snapshot(page)).x).toBeGreaterThan(0);
   expect(await old?.getProperty("snapshot").then((handle) => handle.jsonValue())).toEqual(before);
   await page.keyboard.press("Escape");
-  await page.locator("#returnMenu").click();
+  await exit(page);
   await expect(play).toBeEnabled();
 });
 
@@ -117,8 +126,106 @@ test("Croatian and camera preferences persist across reload", async ({ page }) =
   await expect(page.locator("#degrees")).toHaveText("78°");
   await page.locator("#back").click();
   await page.getByRole("button", { name: "Jedan igrač" }).click();
+  await running(page);
   await expect(page.locator("#stamina")).toHaveText("Izdržljivost");
   expect((await snapshot(page)).fov).toBe(78);
   await page.keyboard.press("Escape");
   await expect(page.locator("#resume")).toHaveText("Nastavi");
+  await exit(page);
+});
+
+async function running(page: Page) {
+  await expect(page.locator("body")).toHaveAttribute("data-phase", "running");
+}
+async function exit(page: Page) {
+  if (await page.locator("body[data-phase=running]").count()) await page.keyboard.press("Escape");
+  await page.locator("#returnMenu").click();
+  await expect(page.locator("#menu")).toBeVisible();
+}
+
+test("two browsers start together, move both ways, pause and recover a disconnected seat", async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(75000);
+  const guest = await browser.newPage({
+    viewport: { width: 720, height: 480 },
+    reducedMotion: "reduce",
+  });
+  try {
+    await Promise.all([page.goto("/"), guest.goto("/")]);
+    for (const [client, name] of [
+      [page, "Ana"],
+      [guest, "Ivan"],
+    ] as const) {
+      await client.getByRole("button", { name: "Co-op Survival" }).click();
+      await client.locator("#nickname").fill(name);
+      await client.locator("#nickname").blur();
+      await expect(client.locator(".slot b", { hasText: name })).toBeVisible();
+    }
+    await expect(guest.locator("#level")).toBeDisabled();
+    await page.locator("#level").selectOption("hard");
+    await expect(guest.locator("#level")).toHaveValue("hard");
+    await page.locator("#ready").click();
+    await guest.locator("#ready").click();
+    const both = [page, guest];
+    await Promise.all(both.map((client) => expect(client.locator("#count")).toHaveText(/^[321]$/)));
+    await Promise.all(both.map(running));
+    await expect(page.locator(".marker")).toHaveText("Ivan");
+    await expect(page.locator("#ping")).toHaveText(/^\d+ ms$/);
+    const original = await snapshot(guest);
+    expect(original.characters).toHaveLength(2);
+    async function move(client: Page, observer: Page) {
+      const initial = await snapshot(client);
+      await client.keyboard.down("w");
+      await expect
+        .poll(
+          async () =>
+            (await snapshot(observer)).characters.find((p) => p.id === initial.playerId)?.z,
+        )
+        .toBeLessThan(initial.z - 0.3);
+      await client.keyboard.up("w");
+    }
+    if (process.env.GAME_CAPTURE) {
+      await expect(page.locator("#count")).toBeHidden();
+      await expect(page.locator(".marker")).toBeVisible();
+      await page.setViewportSize({ width: 1152, height: 648 });
+      await expect(page.locator("#game canvas")).toHaveCSS("width", "1152px");
+      await page.screenshot({ path: process.env.GAME_CAPTURE });
+      await page.setViewportSize({ width: 720, height: 480 });
+    }
+    await move(guest, page);
+    await move(page, guest);
+    // A peer pause must stop prediction even while a pointer request is pending.
+    await page.evaluate(() => {
+      HTMLCanvasElement.prototype.requestPointerLock = () => new Promise<void>(() => {});
+    });
+    await page.locator("#game canvas").click();
+    await guest.keyboard.press("Escape");
+    await Promise.all(both.map((client) => expect(client.locator("#paused")).toBeVisible()));
+    const frozen = await snapshot(page);
+    await page.locator("#openSettings").click();
+    await page.locator("#back").click();
+    expect(await snapshot(page)).toEqual(frozen);
+    async function resume() {
+      await page.locator("#resume").click();
+      await expect(page.locator("#resume")).toBeDisabled();
+      await expect(guest.locator("#paused")).toBeVisible();
+      await guest.locator("#resume").click();
+      await Promise.all(both.map(running));
+    }
+    await resume();
+    await guest.goto("about:blank");
+    await expect(page.locator("#pauseInfo")).toContainText("reconnect");
+    await guest.goto("/");
+    await expect(guest.locator("#resume")).toBeEnabled();
+    expect((await snapshot(guest)).playerId).toBe(original.playerId);
+    expect((await snapshot(guest)).z).toBeLessThan(original.z);
+    await expect(page.locator(".marker")).toHaveCount(1);
+    await resume();
+    await exit(page);
+    await expect(guest.locator("#menu")).toBeVisible();
+  } finally {
+    await guest.close();
+  }
 });

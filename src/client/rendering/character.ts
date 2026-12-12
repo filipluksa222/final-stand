@@ -1,14 +1,14 @@
 import * as T from "three";
 import { movement, type PlayerState } from "../../shared/movement.ts";
 
-export function character(scene: T.Scene) {
+export function character(scene: T.Scene, accent = 0) {
   const root = new T.Group();
   scene.add(root);
   const cube = new T.BoxGeometry();
   const cap = new T.SphereGeometry(0.5, 9, 6);
   const materials = new Map<number, T.MeshStandardMaterial>();
-  const jacket = 0xb44624,
-    trim = 0xf5af48,
+  const jacket = accent % 2 ? 0x16778b : 0xb44624,
+    trim = accent % 2 ? 0x7affed : 0xf5af48,
     leather = 0x513328,
     pants = 0x31434b,
     boot = 0x221f23;
@@ -66,7 +66,7 @@ export function character(scene: T.Scene) {
     part(arm, jacket, 0, -0.105, 0, 0.166, 0.335, 0.2);
     part(arm, trim, 0, -0.085, 0, 0.17, 0.046, 0.205);
     const elbow = joint(arm, 0, -0.255, 0);
-    part(elbow, 0x8c3622, 0, -0.118, 0, 0.15, 0.27, 0.175);
+    part(elbow, accent % 2 ? 0x13586d : 0x8c3622, 0, -0.118, 0, 0.15, 0.27, 0.175);
     part(elbow, boot, 0, -0.296, 0, 0.14, 0.13, 0.16);
     const thigh = joint(hips, side * 0.119, 0, 0);
     part(thigh, pants, 0, -0.195, 0, 0.184, 0.415, 0.24);
@@ -123,6 +123,7 @@ export function character(scene: T.Scene) {
     }
   }
   function dispose() {
+    root.removeFromParent();
     cube.dispose();
     cap.dispose();
     shadow.geometry.dispose();
