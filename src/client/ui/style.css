@@ -284,7 +284,7 @@ dialog #resume:hover {
   font-size: 14px;
 }
 #drag {
-  top: 4vh;
+  top: calc(4vh + 82px);
 }
 #keyGuide {
   margin-top: 16px;
@@ -645,7 +645,10 @@ dialog :is(button, select):disabled {
   font-size: 25px;
   color: white;
 }
-#hitmarker.head,
+#hitmarker.head {
+  color: #ff3545;
+}
+
 .damage.head {
   color: #ffbf48;
 }
@@ -658,12 +661,13 @@ dialog :is(button, select):disabled {
   padding: 8px 14px;
 }
 #progress {
-  left: 3vw;
+  right: 3vw;
   top: 4vh;
   border-left: 3px solid var(--gold);
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(3, auto);
   align-items: center;
-  gap: 16px;
+  column-gap: 12px;
   font-size: 17px;
 }
 #wave {
@@ -784,12 +788,18 @@ dialog :is(button, select):disabled {
   top: 61%;
   --fill: #92ffe4;
 }
-@media (max-width: 1150px) {
+@media (max-width: 1600px) {
+  #progress {
+    max-width: 56vw;
+  }
   #bossBar {
-    top: calc(4vh + 54px);
+    left: 3vw;
+    transform: none;
     width: 35vw;
     font-size: 14px;
   }
+}
+@media (max-width: 1150px) {
   #team {
     font-size: 13px;
   }
@@ -812,8 +822,10 @@ dialog :is(button, select):disabled {
   border-color: currentColor;
 }
 #funds {
+  grid-column: 1 / -1;
+  text-align: right;
   color: #92ffe4;
-  font-size: 16px;
+  font-size: 21px;
 }
 #shop,
 #statistics,
@@ -855,15 +867,6 @@ dialog :is(button, select):disabled {
 #receipt,
 #statistics h2 {
   color: var(--gold);
-}
-.storeGrid {
-  display: grid;
-  grid-template-columns: 1.4fr 1fr;
-  gap: 16px;
-}
-#shop h3 {
-  margin: 12px 0 6px;
-  color: #98e6d7;
 }
 #shop :is(button):not([hidden]) {
   display: flex;
@@ -974,24 +977,7 @@ dialog :is(button, select):disabled {
 #shop :is(button):enabled {
   box-shadow: inset 2px 0 #92ffe4;
 }
-@media (min-width: 960px) {
-  .storeGrid {
-    grid-template-columns: 1.35fr 1fr 1fr;
-  }
-  .upgrades {
-    grid-column: 2;
-    grid-row: 1;
-  }
-}
 @media (max-width: 959px) {
-  .upgrades {
-    grid-column: span 2;
-  }
-  #upgrades {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    column-gap: 12px;
-  }
   #belt {
     font-size: 13px;
   }
@@ -1102,7 +1088,15 @@ body.observing :is(#shopHint, #skip, #keyGuide, #crosshair) {
 #shop button:disabled:before {
   opacity: 0.45;
 }
-#shop #guns button:before {
+#shop
+  button:is(
+    [data-item="pistol"],
+    [data-item="smg"],
+    [data-item="shotgun"],
+    [data-item="ar"],
+    [data-item="sniper"],
+    [data-item="lmg"]
+  ):before {
   width: 38px;
   height: 16px;
   transform: none;
@@ -1165,7 +1159,15 @@ body.observing :is(#shopHint, #skip, #keyGuide, #crosshair) {
   #badge {
     bottom: calc(5vh + 78px);
   }
-  #shop #guns button:before {
+  #shop
+    button:is(
+      [data-item="pistol"],
+      [data-item="smg"],
+      [data-item="shotgun"],
+      [data-item="ar"],
+      [data-item="sniper"],
+      [data-item="lmg"]
+    ):before {
     display: none;
   }
 }
@@ -1178,18 +1180,21 @@ body.observing :is(#shopHint, #skip, #keyGuide, #crosshair) {
     bottom: calc(5vh + 216px);
     font-size: 10px;
   }
-  #drag {
-    top: calc(4vh + 55px);
-  }
+
   #bossBar {
-    top: calc(4vh + 106px);
-    width: 64vw;
+    font-size: 12px;
+    padding: 3px;
   }
-  .storeGrid {
-    display: block;
+  #progress {
+    padding: 5px;
+    font-size: 12px;
   }
-  #upgrades {
-    display: block;
+  #wave,
+  #funds {
+    font-size: 16px;
+  }
+  #transition {
+    width: 86vw;
   }
   #shopHint {
     top: 55%;
@@ -1252,4 +1257,70 @@ body.observing :is(#shopHint, #skip, #keyGuide, #crosshair) {
 
 #adminPanel p {
   color: var(--gold);
+}
+
+#shopTabs,
+#catalog {
+  display: grid;
+  gap: 8px;
+  margin-block: 12px;
+}
+#shopTabs {
+  grid-template-columns: repeat(6, 1fr);
+}
+#shop #shopTabs button {
+  justify-content: center;
+  text-align: center;
+  font-size: 16px;
+  padding: 8px 4px;
+  margin: 0;
+  box-shadow: none;
+}
+#shop #shopTabs [aria-pressed="true"] {
+  background: #94ebd9;
+  color: #092231;
+}
+#catalog {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.offer {
+  display: flex;
+  gap: 4px;
+}
+#catalog select {
+  color: white;
+  background: #122733;
+  border: 1px solid #55737d;
+  font: inherit;
+}
+#shop #catalog button {
+  margin: 0;
+}
+#shop #catalog b {
+  white-space: nowrap;
+}
+#shopInfo,
+#waveSummary {
+  font-size: 16px;
+  color: #92ffe4;
+}
+#shopInfo:empty {
+  display: none;
+}
+@media (max-width: 850px) {
+  #shopTabs {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  #catalog {
+    grid-template-columns: 1fr;
+  }
+  #drag {
+    top: auto;
+    bottom: 30%;
+    font-size: 12px;
+  }
+  #progress {
+    column-gap: 6px;
+    row-gap: 0;
+  }
 }

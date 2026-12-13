@@ -195,7 +195,12 @@ export class SessionManager {
     if (mode !== "singleplayer" && mode !== "cooperative") return "full";
     const name = displayName(raw);
     if (!name) return "invalidName";
-    if (saved && (saved.version !== 2 || mode !== "singleplayer" || saved.profileId !== profileId))
+    if (
+      saved &&
+      ((saved.version !== 2 && saved.version !== 3) ||
+        mode !== "singleplayer" ||
+        saved.profileId !== profileId)
+    )
       return "invalidSave";
     if (!this.canJoin(socket, mode, profileId)) return "full";
     if (
@@ -232,7 +237,8 @@ export class SessionManager {
           this.events?.checkpoint(
             {
               ...boundary,
-              version: 2,
+              version: 3,
+              remaining: s.simulation.waves.run.intermission,
               profileId,
               runId: s.runId,
               difficulty: s.difficulty,

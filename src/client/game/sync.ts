@@ -172,6 +172,8 @@ export class ShotFacing {
   private target = 0;
   private shown?: number;
   fire(yaw: number, now: number) {
+    // A burst can refresh the hold without restarting the unfinished turn.
+    if (now - this.start < 100) return;
     this.from = this.shown ?? yaw;
     this.target = yaw;
     this.start = now;
@@ -188,8 +190,8 @@ export class ShotFacing {
       return t * t * (3 - 2 * t);
     };
     this.shown =
-      age < 50
-        ? this.from + angleDelta(this.from, this.target) * ease(age, 50)
+      age < 100
+        ? this.from + angleDelta(this.from, this.target) * ease(age, 100)
         : age < 300
           ? this.target + angleDelta(this.target, base) * ease(age - 180, 120)
           : base;

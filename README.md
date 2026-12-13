@@ -2,7 +2,7 @@
 
 Browser-based 3D third-person horde survival shooter with singleplayer and online co-op.
 
-**v0.9.1-alpha.1.1 · CO-OP Playtest Refinement & Stability** adds team saves, bounded automatic reconnection, smoother observation and difficulty-specific rescue rules. Play solo or survive with a teammate in a 60 × 60 m clearing. The server hosts one run at a time. Both cabin entrances work for players and enemies.
+**v0.9.1-alpha.2 · Economy, progression and movement** adds directional movement, run-long weapon ownership, two upgrade tiers and scaling boss waves. Play solo or survive with a teammate in a 60 × 60 m clearing. The server hosts one run at a time. Both cabin entrances work for players and enemies.
 
 ![Co-op at sunset on wave ten](docs/visuals/horde.jpg)
 
@@ -12,12 +12,12 @@ These Chromium captures use the production client and an isolated scenario serve
 
 | Control     | Prototype action                                                   |
 | ----------- | ------------------------------------------------------------------ |
-| WASD        | Walk relative to the camera                                        |
+| WASD        | Face camera heading, strafe with A/D or backpedal with S           |
 | Mouse       | Look around. If pointer lock fails, hold the left button and drag. |
 | Left mouse  | Press to fire or hold with SMG, assault rifle or LMG               |
 | Right mouse | Hold for a closer shoulder view and tighter spread                 |
 | R           | Reload from the limited reserve                                    |
-| Ctrl        | Hold to crouch. Release to stand.                                  |
+| Ctrl / C    | Hold either Ctrl or toggle with C. Either keeps you crouched.      |
 | Shift       | Hold to sprint while moving and out of aim                         |
 | Space       | Dodge in the movement direction or forward while stationary        |
 | E           | Revive first, then store, then intermission Ready                  |
@@ -45,21 +45,23 @@ Choose **Low** for reduced resolution, fewer plants and contact shadows, **Mediu
 
 Choose a difficulty inside Singleplayer for a new run or have the co-op host choose in the lobby. Easy, Normal, Hard and Nightmare change counts, health and damage. Solo applies its own count reduction.
 
-Watch the perimeter. Walkers track the closest reachable survivor, wind up and strike for 10 base damage. Break contact or use cover before a strike lands. The pistol starts at 14 damage with a 1.75× head multiplier. Range, spread and ±10% variation affect results. Short bursts limit climb and bloom. See the [weapon tables](docs/GAME_DESIGN.md#movement-and-gunplay). The gold marker distinguishes headshots. Friendly fire is disabled.
+Watch the perimeter. Walkers track the closest reachable survivor, wind up and strike for 10 base damage. Break contact or use cover before a strike lands. The pistol starts at 14 damage with a 1.75× head multiplier. Range, spread and ±10% variation affect results. Short bursts limit climb and bloom. See the [weapon tables](docs/GAME_DESIGN.md#movement-and-gunplay). Red marks headshots. Only Hard and Nightmare grenades can harm a teammate.
 
 The pistol starts with 12 rounds loaded and 96 in reserve (132 on Hard, 216 on Nightmare). Moving slows reloads. Stationary pistol reloads take 1.5 seconds and start automatically on empty with reserves remaining. Sprinting widens spread. Dodging and reloading block shots. When dry, use V for a 35-damage swing within 1.5 m. Look for blue ammunition boxes dropped by enemies.
 
-Fast orange Runners join on wave 3, armored Brutes on wave 5 and green Toxics on wave 7. Step out of the green pools Toxics leave behind. Every tenth wave includes a horned Boss. Watch its health bar for the countdown, back away from the amber melee warning and leave the red circle before the slam lands.
+Fast orange Runners join on wave 3, armored Brutes on wave 5 and green Toxics on wave 7. Step out of the green pools Toxics leave behind. Every tenth wave includes bosses, starting with one and adding one every other boss wave. Watch its health bar for the countdown, back away from the amber melee warning and leave the red circle before the slam lands.
 
-On Normal the first wave has 8 Walkers solo or 12 in co-op. Remaining includes enemies still to spawn. Everyone earns 225 for the first clear. Move during the 20-second break or vote Ready to start early. Supplies carry over. Dead and downed teammates return with 75% of maximum health and 30% of maximum armor, keeping weapons, ammunition, upgrades and grenades after losing 20% of their post-reward balance, rounded down.
+On Normal the first wave has 8 Walkers solo or 12 in co-op. Remaining includes enemies still to spawn. Everyone earns €169 for the first clear. Check your earnings, kills, assists and damage during the 30-second break or vote Ready to start early. Supplies carry over. Dead and downed teammates return with 75% of maximum health and 30% of maximum armor, keeping weapons, ammunition, upgrades and grenades after losing 20% of their post-reward balance, rounded down.
 
 In co-op you have 60, 45, 30 or 15 seconds on Easy, Normal, Hard or Nightmare respectively to reach a downed teammate and finish a rescue. Stay within 2.5 m with a clear path and hold **E** for four seconds. Keep holding through a pause or hold again before resuming after reconnect. A revive restores half maximum HP and grants two seconds of protection. If you bleed out, the camera follows the survivor. Solo death without self-revive or losing the last standing teammate ends the run. Then review the run results, return to the menu and choose a new run.
 
-Start with 500. Earn currency from kills, assists and waves. Look for the striped mat and teal lockers inside the cabin. Press **B** when prompted to buy a primary, replenish reserves, restore missing health or armor, or send funds to your living teammate. Buying a different primary discards the old one and its ammo without a refund. The store stays open during waves and enemies can still attack. Use the store’s Ready button during intermission or press **E** outside the store zone. A new run resets equipment and money.
+Start with €500. Check funds below the wave counter at top right. All euro amounts are fictional whole units, formatted for English or Croatian. Kills, assists and clears pay separately. Press **B** on the striped cabin mat to browse weapons, ammo, Tier I, Tier II, equipment and supplies. Check unlock waves and exact quantities before buying. The SMG unlocks in the break before wave two. You may need to save longer. During combat the shop costs 25% more, Tier II closes and enemies can still attack. Transfer funds to a living teammate. Use Ready or press **E** outside the store zone to skip the break.
 
-Buy up to five levels in each [upgrade category](docs/GAME_DESIGN.md#task-005b-rules). On Easy and Normal a max HP or armor purchase adds only the new capacity to the current amount. On Hard and Nightmare it increases only the maximum. Carry three grenades of each type. Press **H** to move the HUD selector and **G** to throw during combat. Grenades have a two-second fuse. Walls stop both throws and damage. All three grenades can hurt the other player on Hard and Nightmare. Shock also stuns. The thrower, firearms and melee keep their original friendly-fire rules. In solo, spend 1,500 to automatically survive one lethal hit at half maximum health with three seconds of protection.
+Keep your pistol and one selected primary. Choose any previously bought primary at the shop for free with its own remaining rounds and reserve upgrades. Buy multiple magazines or grenades, heal to full or buy up to 25 armor at a time. A new run resets equipment and money.
 
-Walk near drops to collect a magazine of reserve, up to 25 health from a red medical kit or 50 currency from a green bundle. Either survivor can collect. Unused drops disappear after 45 seconds or at the next wave. Hold **Tab** to see run statistics.
+Buy up to five levels in each [upgrade category](docs/GAME_DESIGN.md#upgrades). On Easy and Normal a max HP or armor purchase adds only the new capacity to the current amount. On Hard and Nightmare it increases only the maximum. Each Tier II track requires its own Tier I at level five. Across 16 global tracks, six weapon reserves and nine Tier II tracks there are 155 levels to buy. Carry three grenades of each type initially. Press **H** to move the HUD selector and **G** to throw during combat. Grenades have a two-second fuse. Walls stop both throws and damage. All three grenades can hurt the other player on Hard and Nightmare. Shock also stuns. The thrower, firearms and melee keep their original friendly-fire rules. Solo self-revive costs €1,500 / €2,500 / €7,500 / €20,000 by difficulty before combat surcharge. After three seconds down, stand with half maximum health and three seconds of protection.
+
+Walk near drops to collect a magazine of reserve, up to 25 health from a red medical kit or €50 from a green bundle. Each boss drops €250 plus ammo or health. Either survivor can collect. Unused drops disappear after 45 seconds or at the next wave. Hold **Tab** to see run statistics.
 
 With the mouse unlocked, click the arena to fire and request capture. Dragging only rotates the view. Losing pointer lock pauses play. Losing focus clears controls and also pauses solo play. Returning to the menu ends an active run for everyone. Open Controls in the pause menu for the key list. Settings remember English or Croatian, graphics quality, mouse sensitivity and vertical field of view locally when browser storage is available. Fullscreen requires browser support and a fresh user gesture.
 
@@ -79,8 +81,8 @@ No external services, accounts or environment file are required. To change the b
 
 ## Saves, statistics and spectating
 
-- Use matching protocol 10 clients and server. Version 0.9.0 checkpoints are preserved but cannot resume under these rules. Confirm New Game only when ready to replace the old save.
-- **Singleplayer** offers New Game and Continue Game. Wait for **Saved** after a wave. Continue restores the start of the shopping break with that wave paid, your equipment and the original difficulty. After leaving or a restart, only progress through the latest successful save returns. Confirming a new run replaces the save when the admitted scene loads. Personal records remain.
+- Use matching protocol 11 clients and server. Version 0.9.0 checkpoints are preserved but cannot resume under these rules. Confirm New Game only when ready to replace the old save.
+- **Singleplayer** offers New Game and Continue Game. Wait for **Saved** after a wave. Continue restores the saved time left in the shopping break with that wave paid, your equipment and the original difficulty. After leaving or a restart, only progress through the latest successful save returns. Confirming a new run replaces the save when the admitted scene loads. Personal records remain.
 - **Statistics** filters completed runs by mode and difficulty. Defeat records individual results and clears the matching save. Leaving or timing out before defeat earns no completion.
 - **Co-op Survival** looks up one team save when both original browser profiles enter the lobby. Either player may host. Choose **Continue Game** to recover each saved seat or confirm **New Game** to start over. Both players must ready up. A fresh pair can simply ready up. Both wallets, inventories and stats save together after each clear.
 - **Escape → Save Game** updates a shopping break. In combat the last completed-wave checkpoint stays unchanged. Before a first clear there is nothing to restore. Wait for **Saved** before exiting. A network reconnect preserves the actual frozen moment.
@@ -136,6 +138,6 @@ CI uses one job and one production build for the Chromium checks. New commits ca
 
 After building, run `node tests/visual-benchmark.ts` to capture six JPEGs under `test-results/visuals` and inspect rendering and cleanup counters. This separate probe uses a temporary profile directory. See [visual measurements](docs/ARCHITECTURE.md#task-007a-rendering-probe) for the staging and timing limits.
 
-Run `node tests/persistence-benchmark.ts` for an isolated save/load and spectator comparison. For an optional local two-client load check run `node tests/benchmark.ts`. It starts and closes its own loopback server and accelerates spawning to measure 60 active enemies across all five types with upgraded players, grenades and loot. Run `node --expose-gc tests/endurance.ts` separately for five simulated minutes of equipment churn. Run `node --expose-gc tests/repeat.ts` for repeated purchases, wave clears and deaths. See [measurements and limitations](docs/ARCHITECTURE.md#measurement-and-extension-points).
+See [007C.2 measurements](docs/QA.md#007c2-local-evidence) for walking, shop and opening balance probes. Run `node tests/persistence-benchmark.ts` for an isolated save/load and spectator comparison. For an optional local two-client load check run `node tests/benchmark.ts`. It starts and closes its own loopback server and accelerates spawning to measure 60 active enemies across all five types with upgraded players, grenades and loot. Run `node --expose-gc tests/endurance.ts` separately for five simulated minutes of equipment churn. Run `node --expose-gc tests/repeat.ts` for repeated purchases, wave clears and deaths. See [measurements and limitations](docs/ARCHITECTURE.md#measurement-and-extension-points).
 
 See [game design](docs/GAME_DESIGN.md), [architecture](docs/ARCHITECTURE.md), [roadmap](docs/ROADMAP.md), [changes](docs/CHANGELOG.md) and [third-party notices](THIRD_PARTY_NOTICES.md).

@@ -4,17 +4,27 @@ import {
   maximum,
   openingReserve,
   type Slot,
+  slots,
   switchTicks,
   weapons,
 } from "../shared/combat.ts";
 import { config } from "../shared/config.ts";
 import { economy } from "../shared/economy.ts";
-import { categories, levelLimit, throwing, types } from "../shared/equipment.ts";
+import {
+  carryLimit,
+  categories,
+  legacyCategories,
+  levelLimit,
+  prerequisite,
+  throwing,
+  types,
+} from "../shared/equipment.ts";
 import { movement, type PlayerState, staminaLimit } from "../shared/movement.ts";
 import { difficulties, type SavedGame, type Score } from "../shared/protocol.ts";
 import { arena, world } from "../shared/world.ts";
 
 export interface Boundary {
+  remaining?: number;
   ticks: number;
   completed: number;
   position: Pick<PlayerState, "x" | "z" | "yaw" | "stamina" | "regenDelay" | "exhausted">;
@@ -23,7 +33,7 @@ export interface Boundary {
   score: Score;
 }
 export interface Checkpoint extends Boundary, SavedGame {
-  version: 1 | 2;
+  version: 1 | 2 | 3;
   profileId: string;
   runId: string;
 }
@@ -68,7 +78,7 @@ export function validScore(s: Score, aggregate = false) {
     (aggregate || s.earnings <= economy.limit)
   );
 }
-function validInventory(c: CombatState, version: 1 | 2, difficulty: SavedGame["difficulty"]) {
+function validInventory(c: CombatState, version: 1 | 2 | 3, difficulty: SavedGame["difficulty"]) {
   const legacy = version === 1;
   const slot = ["weapon", "magazine", "reserve"];
   if (
@@ -87,11 +97,46 @@ function validInventory(c: CombatState, version: 1 | 2, difficulty: SavedGame["d
       "reload",
       ...(legacy ? [] : ["switching"]),
       ...(c?.stowed ? ["stowed"] : []),
+      ...(version === 3 && c?.locker ? ["locker"] : []),
+      ...(version === 3 && c?.reserveLevels ? ["reserveLevels"] : []),
     ]) ||
-    !exact(c.levels, categories) ||
-    !categories.every((k) => integer(c.levels[k], levelLimit)) ||
+    !c.levels ||
+    typeof c.levels !== "object" ||
+    Array.isArray(c.levels) ||
+    !legacyCategories.every((k) => integer(c.levels[k], levelLimit)) ||
+    (version < 3 && !exact(c.levels, legacyCategories)) ||
+    !Object.keys(c.levels).every((k) =>
+      categories.some((key) => {
+        if (k !== key) return false;
+        const required = prerequisite(key);
+        return (
+          integer(c.levels[key] ?? -1, levelLimit) &&
+          (!c.levels[key] || !required || c.levels[required] === levelLimit)
+        );
+      }),
+    ) ||
     !exact(c.grenades, types) ||
-    !types.every((k) => integer(c.grenades[k], throwing.carry))
+    !types.every((k) => integer(c.grenades[k], carryLimit(c.levels)))
+  )
+    return false;
+  if (
+    c.locker &&
+    (!c.stowed ||
+      !Array.isArray(c.locker) ||
+      c.locker.length > 4 ||
+      !c.locker.every((s) => exact(s, slot)))
+  )
+    return false;
+  if (c.stowed && !exact(c.stowed, slot)) return false;
+  const inventory = slots(c);
+  if (new Set(inventory.map((s) => s.weapon)).size !== inventory.length) return false;
+  if (
+    c.reserveLevels &&
+    (typeof c.reserveLevels !== "object" ||
+      Array.isArray(c.reserveLevels) ||
+      !Object.entries(c.reserveLevels).every(
+        ([key, n]) => inventory.some((s) => s.weapon === key) && integer(n, levelLimit, 1),
+      ))
   )
     return false;
   const validSlot = (s: Slot) =>
@@ -100,13 +145,14 @@ function validInventory(c: CombatState, version: 1 | 2, difficulty: SavedGame["d
     integer(s.magazine, effective(s.weapon, c.levels).capacity) &&
     integer(
       s.reserve,
-      !legacy && s.weapon === "pistol"
-        ? openingReserve[difficulty]
-        : legacy && s.weapon === "sniper"
-          ? 25
-          : weapons[s.weapon].reserve,
+      legacy && s.weapon === "sniper"
+        ? 25
+        : Math.max(
+            !legacy && s.weapon === "pistol" ? openingReserve[difficulty] : 0,
+            effective(s.weapon, c.levels, c.reserveLevels?.[s.weapon]).reserve,
+          ),
     );
-  if (!validSlot(c)) return false;
+  if (!inventory.every(validSlot)) return false;
   const caps = maximum(c.levels);
   const oldSeconds = { pistol: 1.5, smg: 1.8, shotgun: 2.6, ar: 2.1, lmg: 3.8, sniper: 2.9 };
   const seconds = legacy ? oldSeconds[c.weapon] : weapons[c.weapon].reloadSeconds;
@@ -146,6 +192,7 @@ export function validCheckpoint(
   if (
     !exact(c, [
       "version",
+      ...(c?.version === 3 && !cooperative ? ["remaining"] : []),
       "profileId",
       "runId",
       "difficulty",
@@ -158,7 +205,8 @@ export function validCheckpoint(
       "balance",
       "score",
     ]) ||
-    (c.version !== 1 && c.version !== 2) ||
+    (c.version !== 1 && c.version !== 2 && c.version !== 3) ||
+    (c.version === 3 && !cooperative && !integer(c.remaining ?? 0, config.breakTicks, 1)) ||
     c.profileId !== owner ||
     c.runId !== active ||
     !timestamp(c.savedAt) ||
@@ -168,10 +216,10 @@ export function validCheckpoint(
     !integer(c.ticks, Number.MAX_SAFE_INTEGER, 1) ||
     !integer(c.balance, economy.limit) ||
     !validScore(c.score) ||
+    !validInventory(c.combat, c.version, c.difficulty) ||
     (cooperative
       ? c.combat.selfRevive || c.score.selfRevives
-      : c.score.deaths || c.score.revives || c.score.assists) ||
-    !validInventory(c.combat, c.version, c.difficulty)
+      : c.score.deaths || c.score.revives || c.score.assists)
   )
     return false;
   const p = c.position;

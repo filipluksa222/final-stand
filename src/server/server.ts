@@ -204,7 +204,7 @@ export function createApp(
         const team = partner ? await persistence.team([partner.owner, owner]) : undefined;
         if (!socket.connected) return;
         if (partner && partner.id !== sessions.partner()?.id) return admit("full");
-        if (solo && choice === "continue" && p.checkpoint?.version !== 2)
+        if (solo && choice === "continue" && (!p.checkpoint || p.checkpoint.version === 1))
           return admit("invalidSave");
         if (solo && p.checkpoint && choice !== "continue" && choice !== "replace") {
           socket.emit("profile", summary(p));

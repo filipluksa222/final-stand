@@ -16,6 +16,7 @@
         <div id="saveStatus" aria-live="polite"></div>
         <div id="progress">
           <b id="wave"></b><span id="remaining"></span><span id="kills"></span>
+          <div id="funds"></div>
         </div>
         <div id="bossBar" hidden>
           <span id="bossTitle"></span>
@@ -24,7 +25,9 @@
         <div id="danger" hidden></div>
         <div id="team" hidden></div>
         <div id="transition" hidden>
-          <span id="next"></span><button id="skip" type="button"></button>
+          <span id="next"></span>
+          <div id="waveSummary"></div>
+          <button id="skip" type="button"></button>
         </div>
         <div id="dead" hidden>
           <span id="lifeMessage"></span>
@@ -36,7 +39,6 @@
         <div id="crosshair"></div>
         <div id="hitmarker" hidden></div>
         <div id="weapon">
-          <div id="funds"></div>
           <div id="belt"></div>
           <div id="insurance"></div>
           <span id="activeWeapon"></span>
@@ -65,32 +67,17 @@
             <strong id="shopTitle"></strong><b id="cash"></b
             ><button type="button" id="closeStore"></button>
           </div>
-          <div class="storeGrid">
-            <div>
-              <h3 id="primary">Primary</h3>
-              <div id="guns"></div>
-            </div>
-            <div>
-              <h3 id="supplies">Supplies</h3>
-              <div id="stock"></div>
-              <h3 id="ordnance">Grenades</h3>
-              <div id="grenades"></div>
-              <h3 id="soloTitle">Self-revive</h3>
-              <div id="soloStock"></div>
-              <form id="transfer">
-                <label for="amountSent" id="recipient">Teammate</label>
-                <input type="number" id="amountSent" min="1" step="1" required><button
-                  id="send"
-                  type="submit"
-                ></button>
-              </form>
-              <button id="storeReady" type="button"></button>
-            </div>
-            <div class="upgrades">
-              <h3 id="upgradeTitle">Player upgrades</h3>
-              <div id="upgrades"></div>
-            </div>
-          </div>
+          <div id="shopTabs"></div>
+          <div id="shopInfo"></div>
+          <div id="catalog"></div>
+          <form id="transfer">
+            <label for="amountSent" id="recipient">Teammate</label>
+            <input type="number" id="amountSent" min="1" step="1" required><button
+              id="send"
+              type="submit"
+            ></button>
+          </form>
+          <button id="storeReady" type="button"></button>
           <div id="receipt" role="status"></div>
         </section>
         <section id="statistics" hidden></section>

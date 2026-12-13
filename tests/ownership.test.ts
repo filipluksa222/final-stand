@@ -286,13 +286,13 @@ test("authoritative solo save, spectator restrictions, discarded progress and ow
     completed: 1,
     phase: "intermission",
     difficulty: "easy",
-    intermission: 600,
+    intermission: 900,
   });
   expect(restored.players[fresh.playerId]).toMatchObject({
     ack: 0,
-    balance: 775,
+    balance: 699,
     combat: { magazine: 6 },
-    score: { shots: 6, earnings: 275 },
+    score: { shots: 6, earnings: 199 },
   });
   const watchAgain = receive(visitor.s, "session");
   visitor.s.emit("spectate");
@@ -399,9 +399,9 @@ test("a real pair saves both wallets, resumes reversed after restart and never r
   const frozen = phase(a, "paused");
   a.emit("action", { type: "pause" });
   const before = (await frozen).snapshot;
-  expect(before.players[host.playerId]).toMatchObject({ balance: 725, combat: { magazine: 6 } });
+  expect(before.players[host.playerId]).toMatchObject({ balance: 649, combat: { magazine: 6 } });
   expect(before.players[host.playerId]?.combat.reload).toBeGreaterThan(0);
-  expect(before.players[peer.playerId]?.balance).toBe(775);
+  expect(before.players[peer.playerId]?.balance).toBe(719);
   const manual = saved(a);
   b.emit("save");
   await manual;
@@ -460,7 +460,7 @@ test("a real pair saves both wallets, resumes reversed after restart and never r
   await barrier(returning);
   const next = await tick(hostAgain);
   expect(next.run.wave).toBe(2);
-  expect(next.players[first.playerId]?.balance).toBe(775);
+  expect(next.players[first.playerId]?.balance).toBe(719);
   const paused = phase(hostAgain, "paused");
   hostAgain.emit("action", { type: "pause" });
   await paused;

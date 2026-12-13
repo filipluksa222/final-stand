@@ -24,11 +24,11 @@ test("camera yaw rotates forward and strafe", () => {
   expect(p.x).toBeCloseTo(4);
   expect(p.z).toBeCloseTo(arena.spawnZ);
   run(30, { ...forward, forward: 0, right: 1, yaw: Math.PI / 2 }, p);
-  expect(p.z).toBeCloseTo(arena.spawnZ + 4);
+  expect(p.z).toBeCloseTo(arena.spawnZ + 3.6);
 });
 test("diagonal speed is normalized", () => {
   const p = run(30, { ...forward, right: 1 });
-  expect(Math.hypot(p.x, p.z - arena.spawnZ)).toBeCloseTo(4);
+  expect(Math.hypot(p.x, p.z - arena.spawnZ)).toBeCloseTo(4 * Math.sqrt(0.905));
 });
 test("different render schedules execute the same 30 Hz commands", () => {
   for (const hz of [15, 30, 60, 144]) {
@@ -84,8 +84,8 @@ test("flat movement and dodge respect all four boundaries", () => {
 test("spawn has a walkable path through both entrances in either direction", () => {
   const p = run(135);
   expect(p.z).toBeCloseTo(-7);
-  run(135, { ...forward, forward: -1 }, p);
-  expect(p.z).toBeCloseTo(arena.spawnZ);
+  run(193, { ...forward, forward: -1 }, p);
+  expect(p.z).toBeCloseTo(-7 + (193 * 2.8) / 30);
 });
 test("walls stop forward motion while allowing sliding", () => {
   const p = spawn();

@@ -1,4 +1,5 @@
-import { effective, maximum, openingReserve } from "../shared/combat.ts";
+import { randomInt } from "node:crypto";
+import { effective, maximum, openingReserve, slots } from "../shared/combat.ts";
 import { config } from "../shared/config.ts";
 import { economy, type Receipt } from "../shared/economy.ts";
 import { pack } from "../shared/enemies.ts";
@@ -65,6 +66,9 @@ class Body {
   immunity = 0;
   burn = 0;
   combat = new Combat();
+  waveStart = { ...this.combat.score };
+  summary?: Snapshot["players"][string]["summary"];
+  selfDelay = 0;
 
   ack = 0;
   latest = 0;
@@ -103,6 +107,13 @@ class Body {
   }
 }
 
+// Park-Miller stream for gameplay rolls. Identity and session tokens use separate crypto.
+export function gameplayRandom(seed = randomInt(1, 2147483647)) {
+  return () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+}
 export class Simulation {
   private bodies = new Map<string, Body>();
   readonly waves: Waves;
@@ -111,7 +122,7 @@ export class Simulation {
   private combatRandom: () => number;
   private previousTick = 0;
   private tickIntervalMs = 0;
-  constructor(rules?: Rules, random = Math.random) {
+  constructor(rules?: Rules, random = gameplayRandom()) {
     this.waves = new Waves(rules, random);
     this.random = random;
     this.combatRandom = rules?.combatRandom ?? random;
@@ -189,7 +200,7 @@ export class Simulation {
           boundary.ticks,
           difficulty,
           ids.length === 1,
-          remaining,
+          remaining ?? saved?.remaining,
         );
       else this.waves.begin(this.bodies);
     }
@@ -240,6 +251,8 @@ export class Simulation {
       (other) => (this.alive(other) ? this.bodies.get(other)?.combat : undefined),
       this.bodies.size === 1,
       this.waves.run.difficulty,
+      this.waves.run.wave,
+      this.waves.run.phase,
     );
   }
   modify(command: AdminCommand) {
@@ -265,6 +278,9 @@ export class Simulation {
         this.field.clearCombat();
         this.field.clearLoot();
         for (const p of this.bodies.values()) {
+          p.summary = undefined;
+          p.selfDelay = 0;
+          p.waveStart = { ...p.combat.score };
           p.burn = p.stun = p.immunity = p.revive = 0;
           if (p.life !== "alive") {
             p.life = "alive";
@@ -292,12 +308,13 @@ export class Simulation {
         break;
       case "ammo":
         if (value !== 0) return false;
-        for (const slot of [state, state.stowed]) {
-          if (!slot) continue;
-          const def = effective(slot.weapon, state.levels);
+        for (const slot of slots(state)) {
+          const def = effective(slot.weapon, state.levels, state.reserveLevels?.[slot.weapon]);
           slot.magazine = def.capacity;
-          slot.reserve =
-            slot.weapon === "pistol" ? openingReserve[this.waves.run.difficulty] : def.reserve;
+          slot.reserve = Math.max(
+            slot.weapon === "pistol" ? openingReserve[this.waves.run.difficulty] : 0,
+            def.reserve,
+          );
         }
         state.reload = 0;
         break;
@@ -349,15 +366,23 @@ export class Simulation {
 
   private killed(enemy: Walker, id: string) {
     reward(enemy, id, this.bodies);
-    this.field.drop(enemy, this.random());
+    this.field.drop(enemy, this.random(), enemy.type === "boss");
   }
   private afterDamage() {
     // All strikes and pools for this tick are resolved, but the wipe is not committed yet.
     for (const body of this.bodies.values()) {
       if (body.protection) body.protection--;
       const state = body.combat.state;
-      if (this.bodies.size === 1 && !state.health && state.selfRevive) {
+      if (this.bodies.size !== 1 || state.health) continue;
+      if (state.selfRevive) {
         state.selfRevive = false;
+        body.selfDelay = selfRevive.delay;
+        return true;
+      }
+      if (body.selfDelay) {
+        if (--body.selfDelay) return true;
+        body.life = "alive";
+        body.bleed = 0;
         state.health = Math.round(maximum(state.levels).health * selfRevive.health);
         body.protection = selfRevive.protection;
         body.combat.score.selfRevives++;
@@ -383,7 +408,8 @@ export class Simulation {
         body.bleed = body.revive = 0;
       } else if (body.life === "alive") {
         body.life = "downed";
-        body.bleed = rescue.bleedSeconds[this.waves.run.difficulty] * config.targetHz;
+        body.bleed =
+          body.selfDelay || rescue.bleedSeconds[this.waves.run.difficulty] * config.targetHz;
         body.clear();
       }
     }
@@ -474,6 +500,14 @@ export class Simulation {
           for (const [id, body] of this.bodies) {
             const respawn = !this.alive(id) || !body.combat.state.health;
             body.combat.wallet.complete(this.waves.run.completed, respawn);
+            const score = body.combat.score,
+              start = body.waveStart;
+            body.summary = {
+              earnings: score.earnings - start.earnings,
+              kills: score.kills - start.kills,
+              assists: score.assists - start.assists,
+              damage: Math.round((score.damage - start.damage) * 100) / 100,
+            };
             if (respawn) {
               body.combat.incapacitate();
               body.clear();
@@ -498,7 +532,13 @@ export class Simulation {
         },
         () => this.afterDamage(),
       );
-      if (phase === "intermission" && this.waves.run.phase === "active") this.field.clearLoot();
+      if (phase === "intermission" && this.waves.run.phase === "active") {
+        this.field.clearLoot();
+        for (const body of this.bodies.values()) {
+          body.summary = undefined;
+          body.waveStart = { ...body.combat.score };
+        }
+      }
       if (this.over) {
         this.field.clearCombat();
         this.field.clearLoot();
@@ -531,9 +571,16 @@ export class Simulation {
         combat: {
           ...body.combat.state,
           levels: { ...body.combat.state.levels },
+          ...(body.combat.state.locker
+            ? { locker: body.combat.state.locker.map((slot) => ({ ...slot })) }
+            : {}),
+          ...(body.combat.state.reserveLevels
+            ? { reserveLevels: { ...body.combat.state.reserveLevels } }
+            : {}),
           grenades: { ...body.combat.state.grenades },
           ...(body.combat.state.stowed ? { stowed: { ...body.combat.state.stowed } } : {}),
         },
+        ...(body.summary ? { summary: { ...body.summary } } : {}),
         balance: body.combat.wallet.balance,
         score: { ...body.combat.score },
         alive: this.alive(id),
@@ -545,6 +592,11 @@ export class Simulation {
         protection: body.protection,
         canRevive: [...this.bodies.values()].some((p) => this.canReach(body, p)),
       };
+    // Every telegraph is visible on the ground. Highlight the next impact in the HUD.
+    let warning: Walker | undefined;
+    for (const enemy of this.waves.active)
+      if (enemy.type === "boss" && enemy.windup && (!warning || enemy.windup < warning.windup))
+        warning = enemy;
     return {
       sessionId,
       tickIntervalMs: Math.round(this.tickIntervalMs * 100) / 100,
@@ -554,7 +606,8 @@ export class Simulation {
       enemies: this.waves.active.map(pack),
       ...this.field.snapshot(),
       hazards: this.waves.hazards.map((zone) => ({ ...zone })),
-      bossWindup: this.waves.active.find((e) => e.type === "boss")?.windup ?? 0,
+      bossWindup: warning?.windup ?? 0,
+      ...(warning ? { warningBoss: warning.id } : {}),
       run: { ...this.waves.run, ready: [...this.waves.run.ready] },
     };
   }

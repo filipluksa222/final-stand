@@ -5,7 +5,7 @@ test("development menu and language selection", async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveTitle("FINAL STAND");
   await expect(page.getByRole("heading")).toHaveText("FINAL STAND");
-  await expect(page.locator("#version")).toHaveText("v0.9.1-alpha.1.1");
+  await expect(page.locator("#version")).toHaveText("v0.9.1-alpha.2");
   const menu = page.locator("#menu button");
   await expect(menu).toHaveText([
     "Singleplayer",
@@ -97,4 +97,44 @@ test("missing optional menu art still admits a player to real WebGL", async ({ p
   await page.locator("#newGame").click();
   await expect(page.locator("body")).toHaveAttribute("data-phase", "running");
   await expect(page.locator("#game canvas")).toBeVisible();
+});
+
+test("head markers are red and Croatian wave and funds clear the boss HUD", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("status")).toHaveText("Server online");
+  await page.evaluate(async () => {
+    const node = (id: string) => document.getElementById(id) as HTMLElement;
+    for (const id of ["game", "bossBar", "hitmarker"]) node(id).hidden = false;
+    node("wave").textContent = "Val sa šefom 70";
+    node("remaining").textContent = "Preostalo 1320";
+    node("kills").textContent = "Ubojstva 15000";
+    node("funds").textContent = "Novac · 999.999.999 €";
+    node("bossTitle").textContent = "Šef · 17500";
+    await document.fonts.ready;
+  });
+  const marker = page.locator("#hitmarker");
+  await expect(marker).toHaveCSS("color", "rgb(255, 255, 255)");
+  await marker.evaluate((node) => node.classList.add("head"));
+  await expect(marker).toHaveCSS("color", "rgb(255, 53, 69)");
+  for (const [width, height] of [
+    [720, 480],
+    [1024, 768],
+    [1280, 720],
+    [1920, 1080],
+    [2560, 1440],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    const layout = await page.evaluate(() => {
+      const rect = (id: string) =>
+        (document.getElementById(id) as HTMLElement).getBoundingClientRect();
+      return {
+        gap: rect("progress").left - rect("bossBar").right,
+        below: rect("funds").top - rect("wave").bottom,
+        margin: innerWidth - rect("funds").right,
+      };
+    });
+    expect(layout.gap).toBeGreaterThan(0);
+    expect(layout.below).toBeGreaterThanOrEqual(0);
+    expect(layout.margin).toBeGreaterThan(0);
+  }
 });

@@ -1,7 +1,7 @@
 import { config, type Language } from "../../shared/config.ts";
 import { accuracy, difficulties, type ProfileView } from "../../shared/protocol.ts";
 import { element } from "./element.ts";
-import { translate } from "./language.ts";
+import { money, translate } from "./language.ts";
 
 export function date(time: number, language: Language) {
   return new Date(time).toLocaleString(language, { dateStyle: "medium", timeStyle: "short" });
@@ -61,7 +61,12 @@ export function records(language: Language, profile: ProfileView) {
       ["selfRevives", t.selfRevive],
       ["deaths", t.deaths],
     ] as const)
-      line(title, r.score[key], r.best[key]);
+      line(
+        title,
+        ...[r.score[key], r.best[key]].map((value) =>
+          key === "earnings" ? money(language, value) : value,
+        ),
+      );
     line(t.accuracy, `${accuracy(r.score)}%`, `${r.bestAccuracy}%`);
     line(t.time, duration(r.ticks), duration(r.longest));
     line(t.recent, t.reached, t.kills);

@@ -121,7 +121,7 @@ test.each(modes)("simultaneous capped effects preserve boss and zone radii on %s
     100,
     "stunned",
   ]);
-  frame.enemies[0] = [0, "boss", 0, 0, 0, 3500, "area"];
+  frame.enemies[0] = [0, "boss", 0, 0, 0, 7000, "area"];
   frame.bossWindup = 42;
   const layers = scene.children.filter((m) => m instanceof T.InstancedMesh);
   const pieces = layers.find((m) => m.geometry instanceof T.BoxGeometry);
@@ -139,6 +139,21 @@ test.each(modes)("simultaneous capped effects preserve boss and zone radii on %s
   const peak = pieces.count;
   view.apply(frame, true);
   expect(peak - pieces.count).toBe(6 * quality[graphics].particles * 3);
+  frame.enemies = frame.enemies.map(([id]) => [
+    id,
+    "boss",
+    id * 100,
+    0,
+    0,
+    7000,
+    id % 2 ? "attack" : "area",
+  ]);
+  view.apply(frame, false);
+  expect(ring.count).toBe(activeCaps.coop + throwing.fires + toxicZone.limit);
+  expect(ring.count).toBeLessThanOrEqual(ring.instanceMatrix.count);
+  expect(pieces.count).toBeLessThanOrEqual(pieceLimit);
+  ring.getMatrixAt(ring.count - 1, matrix);
+  expect(matrix.elements[0]).toBeCloseTo(enemies.boss.attack.reach);
   view.dispose();
   expect(scene.children).toHaveLength(0);
 });

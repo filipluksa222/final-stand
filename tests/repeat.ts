@@ -2,7 +2,7 @@
 import { Simulation } from "../src/server/simulation.ts";
 import { balance, count, scheduled } from "../src/server/waves.ts";
 import { weapons } from "../src/shared/combat.ts";
-import { economy, inShop } from "../src/shared/economy.ts";
+import { economy, inShop, waveReward } from "../src/shared/economy.ts";
 import { difficultyFactors, enemies } from "../src/shared/enemies.ts";
 import { difficulties } from "../src/shared/protocol.ts";
 import { arena } from "../src/shared/world.ts";
@@ -14,8 +14,7 @@ for (const level of difficulties) {
     Math.ceil(
       Math.round(enemies.walker.health * difficultyFactors[level].health) / weapons.pistol.damage,
     );
-  const wallet =
-    economy.start + walkers * economy.kill.walker + economy.waveBase + economy.waveBonus;
+  const wallet = economy.start + walkers * economy.kill.walker + waveReward(1);
   console.log({
     level,
     walkers,

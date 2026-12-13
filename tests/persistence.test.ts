@@ -30,8 +30,9 @@ import {
 import { SessionManager } from "../src/server/sessions.ts";
 import { Simulation } from "../src/server/simulation.ts";
 import { JsonStorage, maxBytes, storageDiagnostic } from "../src/server/storage.ts";
+import { teamId, validateTeam } from "../src/server/team.ts";
 import { equip } from "../src/shared/combat.ts";
-import { categories } from "../src/shared/equipment.ts";
+import { legacyCategories as categories } from "../src/shared/equipment.ts";
 import { accuracy, type Result } from "../src/shared/protocol.ts";
 import { temporary } from "./profiles.ts";
 import { encounter } from "./scenario.ts";
@@ -118,8 +119,8 @@ test("capture includes kill and wave awards exactly once before catch-up loot or
   expect(saved).toMatchObject({
     ticks: 1,
     completed: 1,
-    balance: 775,
-    score: { kills: 1, earnings: 275 },
+    balance: 699,
+    score: { kills: 1, earnings: 199 },
     combat: { magazine: 11, cooldown: 9 },
   });
   expect(sim.snapshot("s").players.a?.combat.cooldown).toBe(6);
@@ -127,13 +128,13 @@ test("capture includes kill and wave awards exactly once before catch-up loot or
   next.start(["b"], 5000, "normal", saved);
   expect(next.snapshot("n").players.b).toMatchObject({
     ack: 0,
-    balance: 775,
-    score: { earnings: 275 },
+    balance: 699,
+    score: { earnings: 199 },
   });
   next.ready("b", 1, 1);
   next.update(5034);
   expect(next.waves.run).toMatchObject({ wave: 2, completed: 1, phase: "active" });
-  expect(next.snapshot("n").players.b?.balance).toBe(775);
+  expect(next.snapshot("n").players.b?.balance).toBe(699);
 });
 test("restore preserves upgraded caps, both slots, all fractional credits, time and equipment", () => {
   const c = checkpoint();
@@ -155,7 +156,7 @@ test("restore preserves upgraded caps, both slots, all fractional credits, time 
       ticks: 120,
       completed: 2,
       difficulty: "hard",
-      intermission: 600,
+      intermission: 900,
       ready: [],
     },
   });
@@ -584,9 +585,9 @@ test("pair writes are atomic, ordered and independent from solo, including a fai
   const resume = await persistence.team([other, id]);
   const original = resume.previous;
   assert(original?.save);
-  expect(original.save.players[0]?.balance).toBe(725);
+  expect(original.save.players[0]?.balance).toBe(669);
   expect(original.save.players[1]).toMatchObject({
-    balance: 580,
+    balance: 536,
     combat: { health: 75, armor: 15 },
     score: { deaths: 1 },
   });
@@ -651,4 +652,114 @@ test("admin changes freeze ordinary checkpoints and exclude the run from finaliz
   expect(ended).toBe(true);
   expect(events.checkpoint).not.toHaveBeenCalled();
   expect(events.complete).not.toHaveBeenCalled();
+});
+
+test("solo v3 and team v2 restore independent lockers and remaining time after disk restart", async ({
+  onTestFinished,
+}) => {
+  const temp = temporary();
+  onTestFinished(temp.dispose);
+  const store = new JsonStorage(temp.directory);
+  const c = checkpoint();
+  c.version = 3;
+  c.remaining = 731;
+  c.combat.locker = [
+    { weapon: "sniper", magazine: 2, reserve: 99 },
+    { weapon: "shotgun", magazine: 1, reserve: 4 },
+  ];
+  c.combat.reserveLevels = { sniper: 5, pistol: 1 };
+  Object.assign(c.combat.levels, { critical: 5, deadeye: 4, grenadeCapacity: 5, overkill: 3 });
+  c.combat.grenades.frag = 8;
+  await store.create(id);
+  await store.create(other);
+  await store.update(id, (p) => {
+    startRun(p, "singleplayer", c.runId);
+    return saveWave(p, c);
+  });
+  const { combat, ticks, completed, position, balance, score } = c;
+  const first: Boundary = {
+    combat: { ...combat, selfRevive: false },
+    ticks,
+    completed,
+    position,
+    balance,
+    score,
+  };
+  const second = structuredClone(first);
+  second.combat.levels.deadeye = 1;
+  second.combat.locker = [{ weapon: "sniper", magazine: 1, reserve: 23 }];
+  second.combat.reserveLevels = { sniper: 1 };
+  second.balance = 421;
+  const persistence = new Persistence(store, () => {});
+  const team = await persistence.team([id, other]);
+  team.checkpoint(randomUUID(), c.difficulty, [first, second], 611);
+  await persistence.drain();
+  const fresh = new JsonStorage(temp.directory);
+  const single = (await fresh.read(id)).checkpoint;
+  assert(single);
+  const solo = new Simulation();
+  solo.start(["a"], 1, "hard", single);
+  expect(solo.waves.run.intermission).toBe(731);
+  expect(solo.snapshot("s").players.a?.combat).toEqual(c.combat);
+  const file = await fresh.team(team.file(c.runId, null).teamId);
+  assert(file?.save);
+  expect(file.version).toBe(2);
+  const pair = new Simulation();
+  pair.start(["a", "b"], 2, "hard", undefined, file.save.players, file.save.remaining);
+  expect(pair.waves.run.intermission).toBe(611);
+  expect(pair.boundaries()).toEqual([first, second]);
+  const before = pair.snapshot("s");
+  expect(pair.modify({ type: "ammo", value: 0, target: "a" })).toBe(true);
+  expect(pair.snapshot("s").players.a?.combat.locker?.[0]?.reserve).toBe(100);
+  expect(before.players.a?.combat.locker?.[0]?.reserve).toBe(99);
+  expect(pair.snapshot("s").players.b?.combat).toEqual(second.combat);
+});
+test("reject duplicate, foreign, excessive and prerequisite-invalid v3 inventory and bad timers", () => {
+  const c = checkpoint();
+  c.version = 3;
+  c.remaining = 900;
+  for (const invalid of [
+    { locker: [{ weapon: "pistol", magazine: 1, reserve: 0 }] },
+    { locker: [{ weapon: "smg", magazine: 1, reserve: 0 }] },
+    { locker: [{ weapon: "sniper", magazine: 1, reserve: 41 }] },
+    { locker: [{ weapon: "unknown", magazine: 1, reserve: 0 }] },
+    { locker: [null] },
+    { reserveLevels: { pistol: 6 } },
+    { reserveLevels: { sniper: 1 } },
+    { levels: { ...c.combat.levels, deadeye: 1 } },
+    { levels: { ...c.combat.levels, unknown: 1 } },
+    { grenades: { ...c.combat.grenades, shock: 4 } },
+  ]) {
+    const bad = structuredClone(c);
+    Object.assign(bad.combat, invalid);
+    expect(() => validate(profile(bad), id)).toThrow(InvalidProfile);
+  }
+  for (const remaining of [0, 1.5, 901])
+    expect(() => validate(profile({ ...c, remaining }), id)).toThrow(InvalidProfile);
+});
+
+test("team v1 keeps the original timer and both legacy inventories without granting a new wave", () => {
+  const { ticks, completed, position, combat, score, balance, difficulty, next, savedAt, runId } =
+    checkpoint();
+  combat.selfRevive = false;
+  const first = { ticks, completed, position, combat, score, balance };
+  const second = structuredClone(first);
+  second.combat.reserve = 7;
+  const owners = [id, other];
+  const file = {
+    version: 1,
+    owners,
+    teamId: teamId(owners),
+    runId,
+    revision: randomUUID(),
+    save: { difficulty, completed, next, savedAt, players: [first, second], remaining: 378 },
+  };
+  const { save } = validateTeam(file, file.teamId);
+  assert(save);
+  const sim = new Simulation();
+  sim.start(["a", "b"], 0, difficulty, undefined, save.players, save.remaining);
+  expect(sim.boundaries()).toEqual([first, second]);
+  expect(sim.waves.run.intermission).toBe(378);
+  file.save.remaining = 601;
+  expect(() => validateTeam(file, file.teamId)).toThrow(InvalidProfile);
 });

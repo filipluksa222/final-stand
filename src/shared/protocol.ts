@@ -101,6 +101,7 @@ export interface Snapshot {
       state: PlayerState;
       combat: CombatState;
       score: Score;
+      summary?: Pick<Score, "earnings" | "kills" | "damage" | "assists">;
       balance: number;
       alive: boolean;
       life: Life;
@@ -118,6 +119,7 @@ export interface Snapshot {
   fires: Timed[];
   loot: Loot[];
   bossWindup: number;
+  warningBoss?: number;
   run: Run;
 }
 export interface Member {

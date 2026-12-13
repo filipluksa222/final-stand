@@ -16,7 +16,15 @@ import {
   weapons,
 } from "../src/shared/combat.ts";
 import { economy, type Item, roster } from "../src/shared/economy.ts";
-import { categories, drops, grenades, throwing, types, upgrades } from "../src/shared/equipment.ts";
+import {
+  categories,
+  drops,
+  grenades,
+  prerequisite,
+  throwing,
+  types,
+  upgrades,
+} from "../src/shared/equipment.ts";
 import { simulate, spawn } from "../src/shared/movement.ts";
 import { accuracy, type Intent } from "../src/shared/protocol.ts";
 import { encounter } from "./scenario.ts";
@@ -47,12 +55,16 @@ function customer(
       () => undefined,
       solo,
       difficulty,
+      10,
+      "intermission",
     );
   }
   return { c, s: c.state, buy };
 }
 test.each(categories)("orders for %s are ordered, priced and capped", (key) => {
   const { c, s, buy } = customer();
+  const required = prerequisite(key);
+  if (required) s.levels[required] = 5;
   const item = `upgrade-${key}` as const;
   expect(buy(item, { multiplier: 10 })).toBe("invalid");
   expect(buy(item, { seq: 1 })).toBe("invalid");
@@ -86,6 +98,7 @@ test("existing and future weapons use the same levels without minting ammo or mu
     expect(w.damage).toBeCloseTo(originals[id].damage * 1.1);
     expect(w.capacity).toBe(Math.round(originals[id].capacity * 1.1));
     if (id !== "pistol" && id !== "smg") {
+      while (s.switching) advanceWeapon(s);
       expect(buy(id)).toBe("bought");
       expect(s.magazine).toBe(w.capacity);
     }
@@ -124,7 +137,7 @@ test("Hard no refill on purchase, upgraded health and armor pricing and absorpti
   const before = c.wallet.balance;
   buy("health");
   buy("armor");
-  expect(before - c.wallet.balance).toBe(120);
+  expect(before - c.wallet.balance).toBe(150);
   expect(resolveDamage(s, 20)).toEqual({ health: 112, armor: 53 });
 });
 test("reconciliation replays with the confirmed speed, stamina and recovery", () => {
@@ -237,9 +250,9 @@ test("frag fuse, linear falloff, multi-kill, assists and exactly one reward per 
   expect(field.snapshot().projectiles[0]).toMatchObject({ ...center, remaining: 1 });
   expect(a.c.score.damage).toBe(0);
   step(3);
-  expect(targets.map((e) => e.health)).toEqual([0, 0, 365]);
-  expect(a.c.score).toMatchObject({ kills: 2, damage: 305, earnings: 100, shots: 0 });
-  expect(b.c.score).toMatchObject({ assists: 2, earnings: 30 });
+  expect(targets.map((e) => e.health)).toEqual([0, 0, 296.04]);
+  expect(a.c.score).toMatchObject({ kills: 2, damage: 373.96, earnings: 60, shots: 0 });
+  expect(b.c.score).toMatchObject({ assists: 2, earnings: 18 });
   expect(a.s.health).toBe(100);
 });
 test.each(types)("%s stops at cabin wall and cannot damage through it", (type) => {
@@ -271,7 +284,7 @@ test("overlap never doubles burn, incapacitated owner retains credit, and fire e
   step();
   expect(field.snapshot().fires).toHaveLength(0);
   expect(targets[1]?.health).toBe(260);
-  expect(a.c.score).toMatchObject({ kills: 1, damage: 340, earnings: 50 });
+  expect(a.c.score).toMatchObject({ kills: 1, damage: 340, earnings: 30 });
   expect(b.c.score.damage).toBe(0);
   expect(a.s.health).toBe(0);
 });
@@ -306,7 +319,7 @@ test("shock interrupts wind-up for 90 ticks, then grants immunity and skips boss
   shock();
   step(60);
   expect(e).toMatchObject({ health: 440, stun: 90, windup: 0 });
-  expect(boss).toMatchObject({ health: 3440, stun: 0 });
+  expect(boss).toMatchObject({ health: 6940, stun: 0 });
   for (let i = 0; i < 90; i++) advanceWalkers([e], players, i, 1);
   expect(e).toMatchObject({ ...center, immunity: 60, stun: 0 });
   shock();
@@ -316,11 +329,11 @@ test("shock interrupts wind-up for 90 ticks, then grants immunity and skips boss
   expect(e.behavior).toBe("chase");
 });
 test("one roll partitions all four outcomes and loot expires at exactly 45 seconds", () => {
-  const rolls = Array.from({ length: 100 }, (_, i) => rollDrop(i / 100));
-  expect(rolls.filter((v) => v === "ammo")).toHaveLength(8);
-  expect(rolls.filter((v) => v === "health")).toHaveLength(5);
-  expect(rolls.filter((v) => v === "money")).toHaveLength(5);
-  expect(rolls.filter((v) => !v)).toHaveLength(82);
+  const rolls = Array.from({ length: 1000 }, (_, i) => rollDrop((i + 0.5) / 1000));
+  expect(rolls.filter((v) => v === "ammo")).toHaveLength(32);
+  expect(rolls.filter((v) => v === "health")).toHaveLength(20);
+  expect(rolls.filter((v) => v === "money")).toHaveLength(20);
+  expect(rolls.filter((v) => !v)).toHaveLength(928);
   const { field, step } = scene();
   for (let i = 0; i < 40; i++) field.drop(center, 0);
   step(1349);
@@ -331,8 +344,8 @@ test("one roll partitions all four outcomes and loot expires at exactly 45 secon
 test("first eligible player wins once, unusable drops stay, upgraded ammo and healing respect caps", () => {
   const { a, b, field, step } = scene();
   field.drop(spawn(), 0);
-  field.drop(spawn(), 0.1);
-  field.drop(spawn(), 0.14);
+  field.drop(spawn(), 0.04);
+  field.drop(spawn(), 0.06);
   step(2);
   expect(a.c.score.earnings).toBe(50);
   expect(b.c.score.earnings).toBe(0);
@@ -353,7 +366,10 @@ test("first eligible player wins once, unusable drops stay, upgraded ammo and he
 });
 
 function cabin(ids = ["a"]) {
-  const sim = new Simulation({ ...encounter, spawnDelay: 3000 }, () => 0.14);
+  const sim = new Simulation(
+    { ...encounter, firstWave: 2, counts: [1, 1], spawnDelay: 3000 },
+    () => 0.06,
+  );
   sim.start(ids, 0);
   let now = 0,
     seq = 0;
@@ -402,8 +418,8 @@ function cabin(ids = ["a"]) {
   // Fund through ordinary pickup processing.
   const pos = sim.snapshot("s").players.a?.state;
   if (!pos) throw Error("missing player");
-  for (let j = 0; j < 3; j++) {
-    for (let i = 0; i < 20; i++) sim.field.drop(pos, 0.14);
+  for (let j = 0; j < 6; j++) {
+    for (let i = 0; i < 20; i++) sim.field.drop(pos, 0.06);
     step();
   }
   return { sim, buy, step, send, pos };
@@ -432,11 +448,19 @@ test.each(["toxic", "boss", "walker"])(
       sim.waves.active.splice(1);
       return result;
     }
-    const saved = lethal();
+    const fallen = lethal();
+    expect(fallen.players.a).toMatchObject({
+      life: "downed",
+      bleed: 90,
+      combat: { health: 0, selfRevive: false },
+    });
+    expect(buy("selfRevive")).toBe("unavailable");
+    expect(step(89).players.a?.bleed).toBe(1);
+    const saved = step();
     expect(saved.run.phase).toBe("active");
     expect(saved.players.a).toMatchObject({
       life: "alive",
-      balance: 650,
+      balance: 1375,
       combat: { health: 60, weapon: "smg", selfRevive: false, levels: { maxHealth: 1 } },
       protection: 90,
       score: { selfRevives: 1, deaths: 0 },
@@ -515,7 +539,7 @@ test("throw validation, frozen active equipment across input rounds and clean ne
   });
 });
 test("real kills drop loot once, retained during intermission and cleared on next wave", () => {
-  const sim = new Simulation({ ...encounter, combatRandom: () => 0.5 }, () => 0.14);
+  const sim = new Simulation({ ...encounter, combatRandom: () => 0.5 }, () => 0.06);
   sim.start(["a"], 0);
   let now = 0;
   for (let i = 0; i < 8; i++) {
@@ -558,8 +582,8 @@ test("server and prediction agree on upgraded sprint with a replay after purchas
 
 test("loot stays on the reachable side of cover and cannot be collected through it", () => {
   const { field, players, step, a } = scene();
-  field.drop({ x: 3, z: 4.42 }, 0.14);
-  field.drop({ x: 3, z: 4.65 }, 0.14);
+  field.drop({ x: 3, z: 4.42 }, 0.06);
+  field.drop({ x: 3, z: 4.65 }, 0.06);
   const item = field.snapshot().loot[0];
   if (!item) throw Error("missing drop");
   expect(item.z).toBeGreaterThan(4.12);
@@ -581,10 +605,11 @@ test("lethal clearing tick still credits solo completion and preserves protectio
   buy("frag");
   for (let i = 0; i < 24; i++) sim.waves.hazards.push({ id: i, x: pos.x, z: pos.z, remaining: 1 });
   for (const enemy of sim.waves.active) enemy.health = 0;
-  const clear = step();
+  expect(step().players.a?.life).toBe("downed");
+  const clear = step(90);
   expect(clear.run.phase).toBe("intermission");
   expect(clear.players.a).toMatchObject({
-    balance: 2075,
+    balance: 3375,
     protection: 90,
     score: { selfRevives: 1, deaths: 0 },
   });

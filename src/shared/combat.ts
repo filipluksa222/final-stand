@@ -1,5 +1,12 @@
 import { config } from "./config.ts";
-import { bonus, type Grenade, initialLevels, type Levels } from "./equipment.ts";
+import {
+  bonus,
+  type Grenade,
+  initialLevels,
+  type Levels,
+  reserveTrack,
+  tuning,
+} from "./equipment.ts";
 import type { PlayerState } from "./movement.ts";
 import type { Difficulty } from "./protocol.ts";
 
@@ -13,7 +20,7 @@ export interface WeaponDefinition {
   range: number;
   trigger: "semi" | "auto";
   price: number;
-  ammoPrice: number;
+  magazinePrice: number;
   pellets: number;
   spread: { hip: number; aim: number; sprint: number };
   recoil: number;
@@ -24,7 +31,7 @@ export interface WeaponDefinition {
 export const weapons = {
   pistol: {
     price: 0,
-    ammoPrice: 1,
+    magazinePrice: 6,
     pellets: 1,
     damage: 14,
     headMultiplier: 1.75,
@@ -43,9 +50,9 @@ export const weapons = {
     damage: 13,
     capacity: 35,
     rpm: 900,
-    price: 750,
+    price: 1000,
     reserve: 175,
-    ammoPrice: 2,
+    magazinePrice: 21,
     pellets: 1,
     trigger: "auto",
     reloadSeconds: 2.1,
@@ -60,9 +67,9 @@ export const weapons = {
     damage: 16,
     capacity: 8,
     rpm: 90,
-    price: 1200,
+    price: 2000,
     reserve: 40,
-    ammoPrice: 7,
+    magazinePrice: 56,
     pellets: 8,
     trigger: "semi",
     reloadSeconds: 3,
@@ -77,9 +84,9 @@ export const weapons = {
     damage: 34,
     capacity: 30,
     rpm: 600,
-    price: 1500,
+    price: 3500,
     reserve: 150,
-    ammoPrice: 3,
+    magazinePrice: 90,
     pellets: 1,
     trigger: "auto",
     reloadSeconds: 2.4,
@@ -94,9 +101,9 @@ export const weapons = {
     damage: 24,
     capacity: 100,
     rpm: 700,
-    price: 2800,
+    price: 6500,
     reserve: 300,
-    ammoPrice: 2,
+    magazinePrice: 200,
     pellets: 1,
     trigger: "auto",
     reloadSeconds: 4.75,
@@ -111,9 +118,9 @@ export const weapons = {
     damage: 150,
     capacity: 5,
     rpm: 40,
-    price: 3500,
+    price: 5000,
     reserve: 40,
-    ammoPrice: 12,
+    magazinePrice: 60,
     pellets: 1,
     trigger: "semi",
     reloadSeconds: 3.3,
@@ -149,6 +156,8 @@ export interface CombatState extends Slot {
   health: number;
   armor: number;
   stowed?: Slot;
+  locker?: Slot[];
+  reserveLevels?: Partial<Record<Weapon, number>>;
   cooldown: number;
   credit: number;
   reload: number;
@@ -168,11 +177,17 @@ export function heal(state: CombatState, amount: number) {
   if (state.health === limit) state.healingCredit = 0;
   return grant;
 }
-export function effective(weapon: Weapon, levels?: Levels) {
+export function slots(state: CombatState): Slot[] {
+  return [state, ...(state.stowed ? [state.stowed] : []), ...(state.locker ?? [])];
+}
+export function effective(weapon: Weapon, levels?: Levels, reserveLevel = 0) {
   const base = weapons[weapon];
   return {
     ...base,
-    capacity: Math.round((base.capacity * (100 + bonus(levels, "capacity"))) / 100),
+    capacity: Math.round(
+      (base.capacity * (100 + bonus(levels, "capacity") + bonus(levels, "extended"))) / 100,
+    ),
+    reserve: Math.round((base.reserve * (100 + reserveTrack.step * reserveLevel)) / 100),
     damage: (base.damage * (100 + bonus(levels, "damage"))) / 100,
     rpm: (base.rpm * (100 + bonus(levels, "fireRate"))) / 100,
     reloadSeconds: (base.reloadSeconds * 100) / (100 + bonus(levels, "reloadSpeed")),
@@ -201,20 +216,39 @@ export function equip(): CombatState {
 
 export function select(state: CombatState, next: Slot) {
   const { weapon, magazine, reserve } = state;
-  // Replacing an equipped primary keeps the stowed pistol.
+  // A shop selection parks the displaced primary. Hotkeys only swap the two active slots.
+  if (next.weapon !== "pistol" && next !== state.stowed) {
+    const displaced = weapon === "pistol" ? state.stowed : { weapon, magazine, reserve };
+    const locker = (state.locker ?? []).filter((s) => s.weapon !== next.weapon);
+    if (displaced) locker.push(displaced);
+    if (locker.length) state.locker = locker;
+    else delete state.locker;
+  }
   if (next.weapon === "pistol" || weapon === "pistol") state.stowed = { weapon, magazine, reserve };
   Object.assign(state, next);
   state.credit = state.reload = 0;
-  state.switching = switchTicks(next.weapon);
+  state.switching = switchTicks(next.weapon, bonus(state.levels, "quickDraw"));
   if (!state.magazine) reload(state);
 }
 
 // Round damage to whole points, then round the absorbed portion down.
 export function resolveDamage(state: typeof vitals & { levels?: Levels }, incoming: number) {
   const limits = maximum(state.levels);
-  const damage = Math.max(0, Math.round(incoming));
+  const low = state.health <= limits.health * tuning.criticalHealth;
+  const damage = Math.max(
+    incoming > 0 ? 1 : 0,
+    Math.round(
+      (incoming *
+        (100 + bonus(state.levels, "resistance")) *
+        (100 + (low ? bonus(state.levels, "secondWind") : 0))) /
+        10000,
+    ),
+  );
   const armor = Math.max(0, Math.min(limits.armor, state.armor));
-  const absorbed = Math.min(armor, Math.floor(damage * 0.6));
+  const absorbed = Math.min(
+    armor,
+    Math.floor((damage * (60 + bonus(state.levels, "reinforced"))) / 100),
+  );
   return {
     armor: armor - absorbed,
     health: Math.max(0, Math.min(limits.health, state.health) - (damage - absorbed)),
@@ -242,7 +276,7 @@ export function advanceWeapon(
   if (!state.reload || state.switching) return;
   const penalty = reloadPenalty[difficulty];
   const duration = mode === "idle" ? 1 : mode === "walk" ? penalty.walk : penalty.sprint;
-  state.reload -= 1 / duration;
+  state.reload -= mode === "idle" ? 1 + bonus(state.levels, "tactical") / 100 : 1 / duration;
   if (state.reload < 1e-8) state.reload = 0;
   if (state.reload === 0) {
     const transfer = Math.min(

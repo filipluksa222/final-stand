@@ -113,6 +113,7 @@ export function advanceWalkers(
   tick: number,
   scale: number,
   damageFactor = 1,
+  bossDamageFactor = damageFactor,
 ) {
   let budget = 2;
   for (const e of horde) {
@@ -137,7 +138,7 @@ export function advanceWalkers(
       if (!--e.windup) {
         for (const player of players.values())
           if (distance(e, player.state) <= area.reach && visible(e, player.state))
-            hurt(player, area.damage * damageFactor);
+            hurt(player, area.damage * bossDamageFactor);
         e.areaCooldown = ticks(area.cooldown);
         e.cooldown = ticks(area.recovery);
         e.behavior = "recover";
@@ -180,7 +181,7 @@ export function advanceWalkers(
       e.behavior = "attack";
       if (!e.windup) e.windup = ticks(attack.windup);
       else if (!--e.windup) {
-        hurt(p, attack.damage * damageFactor);
+        hurt(p, attack.damage * (e.type === "boss" ? bossDamageFactor : damageFactor));
         e.cooldown = ticks(attack.cooldown);
         e.behavior = "recover";
       }

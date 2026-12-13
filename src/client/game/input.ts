@@ -12,11 +12,12 @@ export function controls() {
     crouch: false,
     dodge: false,
   };
+  let toggled = false;
   let pitch = -0.14;
   function refresh() {
     input.forward = Number(held.has("KeyW")) - Number(held.has("KeyS"));
     input.right = Number(held.has("KeyD")) - Number(held.has("KeyA"));
-    input.crouch = held.has("ControlLeft") || held.has("ControlRight");
+    input.crouch = toggled || held.has("ControlLeft") || held.has("ControlRight");
     input.sprint = held.has("ShiftLeft") || held.has("ShiftRight");
   }
   return {
@@ -36,6 +37,7 @@ export function controls() {
       );
     },
     key(code: string, down: boolean) {
+      if (code === "KeyC" && down && !held.has(code)) toggled = !toggled;
       if (code === "Space" && down && !held.has(code)) input.dodge = true;
       if (down) held.add(code);
       else held.delete(code);
@@ -43,6 +45,7 @@ export function controls() {
     },
     reset() {
       held.clear();
+      toggled = false;
       input.aim = input.dodge = false;
       refresh();
     },

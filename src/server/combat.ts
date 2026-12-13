@@ -12,7 +12,7 @@ import {
 } from "../shared/combat.ts";
 import { config } from "../shared/config.ts";
 import { enemies } from "../shared/enemies.ts";
-import { bonus, types } from "../shared/equipment.ts";
+import { bonus, tuning, types } from "../shared/equipment.ts";
 import { displaced, kick, recover, retention, spread, steady } from "../shared/handling.ts";
 import { movement, type PlayerState } from "../shared/movement.ts";
 import type { Difficulty, Intent, Shot } from "../shared/protocol.ts";
@@ -143,6 +143,7 @@ export class Combat {
     }
     if (!target.health) {
       this.score.kills++;
+      if (this.state.health) heal(this.state, bonus(this.state.levels, "bloodlust"));
       if (source === "head") this.score.headshots++;
       onKill?.(target);
     }
@@ -166,7 +167,7 @@ export class Combat {
       if (p.mode === "dodge" || !fire(state)) return;
       const w = effective(state.weapon, state.levels);
       this.score.shots += w.pellets;
-      const cone = spread(state.weapon, p, this.recoil);
+      const cone = spread(state.weapon, p, this.recoil, state.levels);
       const aim = displaced(intent.yaw, intent.pitch, this.recoil);
       const impacts: NonNullable<Shot["additional"]> = [];
       let reactionsPending: Map<Walker, boolean> | undefined;
@@ -200,9 +201,17 @@ export class Combat {
           w.damage *
           retention(state.weapon, meters) *
           variation(random()) *
-          (head ? w.headMultiplier : 1);
+          (head
+            ? (1 + (w.headMultiplier - 1) * (target.type === "boss" ? tuning.bossHeadBonus : 1)) *
+              (1 + bonus(state.levels, "critical") / 100)
+            : state.levels.overkill && random() < bonus(state.levels, "overkill") / 100
+              ? tuning.bodyCrit
+              : 1);
         const instant =
-          state.weapon === "sniper" && head && target.type !== "boss" && random() < instantChance();
+          state.weapon === "sniper" &&
+          head &&
+          target.type !== "boss" &&
+          random() < instantChance(state.levels.deadeye);
         const damage = this.damage(
           shooter,
           target,
@@ -234,7 +243,7 @@ export class Combat {
         Object.assign(shot, impacts[0]);
         if (impacts.length > 1) shot.additional = impacts.slice(1);
       }
-      kick(this.recoil, state.weapon, p, intent.pitch, 2 * random() - 1);
+      kick(this.recoil, state.weapon, p, intent.pitch, 2 * random() - 1, state.levels);
     };
     for (const sample of this.pending) {
       const { intent, received } = sample;

@@ -85,7 +85,7 @@ for (let tick = 0; tick < 9000; tick++) {
     }
   }
   // Continuous churn independent of random kill drops.
-  if (tick % 15 === 0) sim.field.drop({ x: 0, z: 10 }, 0.1);
+  if (tick % 15 === 0) sim.field.drop({ x: 0, z: 10 }, 0.04);
   peakLoot = Math.max(peakLoot, frame.loot.length);
   peakFire = Math.max(peakFire, frame.fires.length);
   peakFlight = Math.max(peakFlight, frame.projectiles.length);

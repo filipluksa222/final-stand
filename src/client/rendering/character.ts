@@ -1,6 +1,7 @@
 import * as T from "three";
 import { type CombatState, effective, switchTicks, weapons } from "../../shared/combat.ts";
 import { config } from "../../shared/config.ts";
+import { bonus } from "../../shared/equipment.ts";
 import { movement, type PlayerState } from "../../shared/movement.ts";
 import type { Shot } from "../../shared/protocol.ts";
 
@@ -166,6 +167,7 @@ export function character(scene: T.Scene, accent = 0) {
   let kick = 0,
     shotPitch = 0;
   let reloadLeft = 0,
+    swapTicks = 1,
     swap = 0,
     swingLeft = 0;
   let current: CombatState["weapon"] = "pistol";
@@ -184,7 +186,8 @@ export function character(scene: T.Scene, accent = 0) {
       current = state.weapon;
       for (const [id, model] of models) model.visible = id === current;
     }
-    swap = state.switching / switchTicks(current);
+    swapTicks = switchTicks(current, bonus(state.levels, "quickDraw"));
+    swap = Math.min(1, state.switching / swapTicks);
     reloadLeft = state.reload
       ? state.reload / (config.targetHz * effective(current, state.levels).reloadSeconds)
       : 0;
@@ -207,7 +210,7 @@ export function character(scene: T.Scene, accent = 0) {
     const dip = Math.max(Math.sin(Math.PI * swap), Math.sin(Math.PI * reloadLeft));
     const strike = Math.sin((Math.PI * swingLeft) / 0.4);
     swingLeft = Math.max(0, swingLeft - dt);
-    swap = Math.max(0, swap - (dt * config.targetHz) / switchTicks(current));
+    swap = Math.max(0, swap - (dt * config.targetHz) / swapTicks);
     const dodge = p.mode === "dodge";
     if (downed || dead || dodge) facing.reset(-root.rotation.y);
     root.rotation.y = -facing.sample(-root.rotation.y, performance.now());
@@ -218,7 +221,10 @@ export function character(scene: T.Scene, accent = 0) {
     const sprint = p.mode === "sprint";
     const moving = sprint || p.mode === "walk";
     time += dt;
-    phase += dt * (sprint ? 15 : 10);
+    if (moving) phase += dt * (sprint ? 15 : 10);
+    const direction = (p.travel ?? 0) / 1000;
+    const lateral = moving ? Math.sin(direction) : 0,
+      longitudinal = Math.cos(direction);
     const stride = moving ? Math.sin(phase) : 0;
     const roll = dodge ? 1 - (p.dodgeLeft + 1 - alpha) / movement.dodgeTicks : 0;
     const tuck = Math.sin(roll * Math.PI);
@@ -243,7 +249,11 @@ export function character(scene: T.Scene, accent = 0) {
     head.rotation.y = -chest.rotation.y * 0.7;
     head.rotation.x = p.aiming ? pitch : 0;
     for (const { side, arm, elbow, thigh, knee } of limbs) {
-      const swing = side * stride;
+      const swing = side * stride * longitudinal;
+      // Shorten the inward step so a side shuffle never crosses the planted foot.
+      const across = stride * lateral;
+      thigh.rotation.z = side * across * (across < 0 ? 0.035 : sprint ? 0.34 : 0.22);
+      thigh.rotation.y = -lateral * 0.24;
       thigh.rotation.x = 1.08 * crouch + swing * (sprint ? 0.88 : 0.55) + tuck * 1.35;
       knee.rotation.x =
         -2.06 * crouch -
@@ -273,6 +283,7 @@ export function character(scene: T.Scene, accent = 0) {
       chest.rotation.x = dead ? 0 : -weight * (0.58 + 0.065 * Math.sin(time * 6));
       head.rotation.x = -0.28 * weight;
       for (const { arm, thigh, knee, side } of limbs) {
+        thigh.rotation.y = thigh.rotation.z = 0;
         thigh.rotation.x = weight * (rescuing && side === 1 ? 1.28 : 0.15);
         knee.rotation.x = -1.65 * weight;
         arm.rotation.x = weight * (rescuing ? 1.44 + side * 0.18 * Math.sin(time * 8) : 0.58);
@@ -291,5 +302,15 @@ export function character(scene: T.Scene, accent = 0) {
       mesh.geometry.dispose();
     }
   }
-  return { root, head, facing, pose, updateWeapon, dispose };
+  return {
+    get phase() {
+      return phase;
+    },
+    root,
+    head,
+    facing,
+    pose,
+    updateWeapon,
+    dispose,
+  };
 }

@@ -1,5 +1,6 @@
 import type { Socket } from "socket.io-client";
 import type { ClientEvents, ServerEvents, SessionView } from "../../shared/protocol.ts";
+import { money } from "./language.ts";
 import type { Preferences } from "./settings.ts";
 
 export function adminMenu(
@@ -81,7 +82,7 @@ export function adminMenu(
     if (selected) target.value = selected;
     controls.replaceChildren(target);
     for (const [type, name, max] of [
-      ["money", label("Add money", "Dodaj novac"), 100000],
+      ["money", label("Add money (€)", "Dodaj novac (€)"), 100000],
       ["health", label("Restore HP", "Obnovi zdravlje"), 0],
       ["armor", label("Restore armor", "Obnovi oklop"), 0],
       ["ammo", label("Refill ammunition", "Dopuni streljivo"), 0],
@@ -97,7 +98,7 @@ export function adminMenu(
         field.min = "1";
         field.max = String(max);
         field.required = true;
-        field.placeholder = `1–${max}`;
+        field.placeholder = type === "money" ? `1–${money(settings.language, max)}` : `1–${max}`;
         field.setAttribute("aria-label", name);
         row.append(field);
       }

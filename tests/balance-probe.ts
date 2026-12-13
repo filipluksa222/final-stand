@@ -3,7 +3,7 @@ import { Combat, variation } from "../src/server/combat.ts";
 import { createWalker } from "../src/server/walkers.ts";
 import { count } from "../src/server/waves.ts";
 import { loaded, openingReserve, weapons } from "../src/shared/combat.ts";
-import { economy, roster } from "../src/shared/economy.ts";
+import { economy, roster, waveReward } from "../src/shared/economy.ts";
 import { difficultyFactors } from "../src/shared/enemies.ts";
 import { retention } from "../src/shared/handling.ts";
 import { spawn } from "../src/shared/movement.ts";
@@ -72,7 +72,7 @@ for (const difficulty of difficulties) {
       p95: rounds[1899],
       max: rounds.at(-1),
       short: rounds.filter((n) => n > supply).length,
-      balance: economy.start + enemies * economy.kill.walker + economy.waveBase + economy.waveBonus,
+      balance: economy.start + enemies * economy.kill.walker + waveReward(1),
     });
   }
 }

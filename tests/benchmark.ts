@@ -15,7 +15,7 @@ import type { ClientEvents, Frame, ServerEvents, Ticket } from "../src/shared/pr
 import { cookie, temporary } from "./profiles.ts";
 
 // Isolated wave-ten fixture. Fund both wallets before admission.
-economy.start = 10000;
+economy.start = 15000;
 let peakLoot = 0,
   peakFlights = 0,
   peakFires = 0,
@@ -69,7 +69,7 @@ Simulation.prototype.update = function (now) {
   const elapsed = performance.now() - start;
   if (!seeded && this.waves.active.length === 60) {
     for (const enemy of this.waves.active.slice(0, 6))
-      this.field.drop(enemy, [0, 0.1, 0.14][enemy.id % 3] ?? 0);
+      this.field.drop(enemy, [0, 0.04, 0.06][enemy.id % 3] ?? 0);
     seeded = true;
   }
   if (!started || this.tick === tick) return;

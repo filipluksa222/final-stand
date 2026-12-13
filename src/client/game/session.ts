@@ -115,7 +115,8 @@ export function startGame(
     // Replace the speculative kick on acknowledgement, never add it to confirmed offsets.
     recoilAt = performance.now();
     recoil = sample.recoil ? { ...sample.recoil } : steady();
-    if (pendingFire) kick(recoil, sample.combat.weapon, prediction.state, pendingPitch, 0);
+    if (pendingFire)
+      kick(recoil, sample.combat.weapon, prediction.state, pendingPitch, 0, sample.combat.levels);
     run = frame.run;
     world.update(run.ticks);
     if (sample.alive !== alive) {
@@ -228,6 +229,9 @@ export function startGame(
       mode: prediction.state.mode,
       crouched: prediction.state.crouched,
       cameraY: camera.position.y,
+      cameraZ: camera.position.z,
+      phase: player?.phase,
+      correction: prediction.offset,
       aimPitch: camera.rotation.x,
       spreadPixels: gap,
       playerId: local,
@@ -277,7 +281,7 @@ export function startGame(
     );
     const weapon = latest?.players[local]?.combat.weapon;
     if (weapon && !ui.watching) {
-      const cone = spread(weapon, state, shown);
+      const cone = spread(weapon, state, shown, latest?.players[local]?.combat.levels);
       const pixels = Math.round(
         (Math.tan(cone) * innerHeight) / (2 * Math.tan((camera.fov * Math.PI) / 360)),
       );
@@ -344,7 +348,7 @@ export function startGame(
       pendingFire = combatSeq;
       pendingPitch = keys.pitch;
       pendingTick = serverTick;
-      kick(recoil, state.weapon, prediction.state, pendingPitch, 0);
+      kick(recoil, state.weapon, prediction.state, pendingPitch, 0, state.levels);
     }
     const weapon = latest?.players[local]?.combat.weapon;
     if (weapon && weapons[weapon].trigger === "auto") {

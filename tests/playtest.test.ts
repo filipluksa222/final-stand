@@ -42,7 +42,7 @@ function simulation(difficulty: Difficulty) {
 }
 test.each(difficulties)("%s upgrades add only the allowed delta", (difficulty) => {
   const c = new Combat();
-  c.wallet.balance = 1100;
+  c.wallet.balance = { easy: 1169, normal: 1375, hard: 1719, nightmare: 2063 }[difficulty];
   Object.assign(c.state, { health: 40, armor: 20 });
   for (const [seq, item] of ["upgrade-maxHealth", "upgrade-maxArmor"].entries()) {
     const request = { type: "buy", seq: seq + 1, item, round: 1, sessionId: "s" };
@@ -62,7 +62,7 @@ test.each(difficulties)("%s grenade matrix preserves thrower and scoring", (diff
     launch(type);
     const enabled = difficulty === "hard" || difficulty === "nightmare";
     const players = step(type === "incendiary" ? 90 : 60);
-    const amount = type === "frag" ? 250 : type === "incendiary" ? 40 : 60;
+    const amount = type === "frag" ? 332.5 : type === "incendiary" ? 40 : 60;
     expect(players.b?.combat).toMatchObject(resolveDamage(equip(), enabled ? amount : 0));
     expect(players.a?.combat).toMatchObject({ health: 100, armor: 50 });
     expect(players.a?.score).toMatchObject({
@@ -100,8 +100,8 @@ test("shock blocks actions for three seconds then grants temporary immunity", ()
 });
 test("friendly blast respects falloff, revive protection and full wipe", () => {
   const { step, launch, sim } = simulation("nightmare");
-  launch("frag", 0.8, "a", 5.1);
-  expect(step(60).b?.combat).toMatchObject(resolveDamage(equip(), 125));
+  launch("frag", 0.8, "a", 6.35);
+  expect(step(60).b?.combat).toMatchObject(resolveDamage(equip(), 332.5 * 0.375));
   launch("frag");
   expect(step(60).b?.life).toBe("downed");
   expect(sim.revive("a", 1, 1, true)).toBe(true);
@@ -147,17 +147,17 @@ test.each([Math.PI, Math.PI / 2, -Math.PI / 2, 0])(
       f.reset(base);
       f.fire(0, 0);
       expect(f.sample(base, 0)).toBe(base);
-      for (let ms = 1000 / hz; ms < 50; ms += 1000 / hz)
+      for (let ms = 1000 / hz; ms < 100; ms += 1000 / hz)
         expect(Math.abs(f.sample(base, ms))).toBeLessThanOrEqual(Math.abs(base));
-      expect(f.sample(base, 50)).toBeCloseTo(0);
-      f.fire(0.02, 80);
-      expect(f.sample(base, 80)).toBeCloseTo(0);
-      expect(f.sample(base, 130)).toBeCloseTo(0.02);
+      expect(f.sample(base, 100)).toBeCloseTo(0);
+      f.fire(0.02, 120);
+      expect(f.sample(base, 120)).toBeCloseTo(0);
+      expect(f.sample(base, 220)).toBeCloseTo(0.02);
     }
     const f = new ShotFacing();
     f.reset(Math.PI - 0.01);
     f.fire(-Math.PI + 0.01, 0);
-    expect(angleDelta(Math.PI, f.sample(0, 25))).toBeCloseTo(0);
+    expect(angleDelta(Math.PI, f.sample(0, 50))).toBeCloseTo(0);
   },
 );
 test("spectator path smooths jitter, holds on starvation and rebases teleports", () => {
@@ -201,12 +201,12 @@ test.each([
       if (!shot) throw Error("missing automatic shot");
       model.updateWeapon(combat.state, shot);
       const yaw = Math.atan2(shot.point.x - shot.origin.x, shot.origin.z - shot.point.z);
-      for (const ms of [0, 25, 50]) {
+      for (const ms of [0, 50, 100]) {
         clock.mockReturnValue(ms);
         model.root.rotation.y = -body;
         model.pose(state, 0.025, 0, 1);
         expect(angleDelta(body, -model.root.rotation.y)).toBeCloseTo(
-          (angleDelta(body, yaw) * ms) / 50,
+          (angleDelta(body, yaw) * ms) / 100,
           5,
         );
       }

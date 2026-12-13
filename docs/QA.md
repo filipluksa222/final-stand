@@ -1,4 +1,4 @@
-# FINAL STAND 0.9.1-alpha.1.1 · CO-OP Playtest Refinement & Stability
+# FINAL STAND 0.9.1-alpha.2 · Economy, Progression & Movement Refinement
 
 ## Two-device Windows LAN
 
@@ -22,7 +22,7 @@ ipconfig
 npm.cmd start
 ```
 
-Allow Node only on the Windows **Private** network. Keep port 3000 off the public internet. The host opens `http://localhost:3000/?perf=1` and the guest opens `http://<host-LAN-IPv4>:3000/?perf=1` using the host's active adapter address from ipconfig. Use the same URLs as the prior playtest if keeping saves. Check `/health` for version 0.9.1-alpha.1.1 and protocol 10.
+Allow Node only on the Windows **Private** network. Keep port 3000 off the public internet. The host opens `http://localhost:3000/?perf=1` and the guest opens `http://<host-LAN-IPv4>:3000/?perf=1` using the host's active adapter address from ipconfig. Use the same URLs as the prior playtest if keeping saves. Check `/health` for version 0.9.1-alpha.2 and protocol 11.
 
 1. Choose **Co-op Survival** on the host first, then on the second device. Select Normal and New Game or ready up for a fresh pair. Confirm replacement only for a disposable team. Both players click Ready. Check the four-second hold within 2.5 m, interrupt with release or cover, then finish a rescue. Expect half HP, two seconds of protection and one revive. Check Escape and resume while holding E.
 2. Briefly interrupt the guest's network while moving and firing. For localhost use Chrome DevTools Network → Offline and return to No throttling. Verify both users see the freeze and both can Resume within 60 seconds without F5. Repeat with the host during a rescue. Compare seat, ammo, wallet, score and frozen counters before resuming. For unexpected failures record `window.connectionHistory` and the server's sanitized Connection lines. Never send cookies, storage contents, request headers, passwords or ticket values.
@@ -44,9 +44,58 @@ try {
 }
 ```
 
-The host opens Escape → Admin Menu at bottom right. Authenticate, select a player, add 1–100,000 currency, restore HP or armor, refill both weapons or toggle God Mode. Skip advances an active wave without rewards. Set Wave accepts 1–100. The first successful change disables future saves and records for the run. Confirm guests and observers have no entry and reconnect requires reauthentication. Five attempts per minute are allowed. Stop with Ctrl+C and restart normally for ordinary play.
+The host opens Escape → Admin Menu at bottom right. Authenticate, select a player, add 1–100,000 currency, restore HP or armor, refill every owned weapon or toggle God Mode. Skip advances an active wave without rewards. Set Wave accepts 1–100. The first successful change disables future saves and records for the run. Confirm guests and observers have no entry and reconnect requires reauthentication. Five attempts per minute are allowed. Stop with Ctrl+C and restart normally for ordinary play.
 
-## Hotfix 007C.1.1 measurements
+## 007C.2 local evidence
+
+### Sustained walking
+
+From idle hold W for one second, add Shift for 130 ms, release Shift alone and continue W until 2.2 seconds. Repeat on a new run, after one second idle, immediately after spawning, after pause and after reconnect. Do this solo and with a teammate in open ground, by the tree, rock and cabin wall, and walking directly into the wall. Record both views at normal frame pacing and with the controlled jitter below. On hardware capture frame times, input gaps and acknowledgement age with the performance display enabled. Compare the canvas snapshot's confirmed and predicted coordinates, characters, cameraZ, mode, phase and correction. Record whether the camera, feet or world displacement pauses. Keep browser tabs in focus on separate devices.
+
+`node tests/walk-probe.ts` runs 100 combinations of the above starts, modes, paths and clocks. It uses shared input, simulation, prediction, the actual model and camera. Pause and reconnect exercise the same clear and restart boundary. The second player sends synthetic input. This isolates logic from transport, physical keyboards and GPU timing. Trace arrays include tick and frame displacement or coordinates, sample counts, held input, stale state, acknowledgements, mode, stride phase, frame duration and correction. Compare 60 Hz with 15/21 ms frames, an 86 ms frame every 27 samples and 12/67 ms command delay. The browser suite separately exercises holding W through a Shift tap solo and with a moving peer in two Chromium contexts, plus pause, seat recovery and live rescue.
+
+Before and after, each path and pacing group had 608 ticks after 180 ms of startup. Across the four unobstructed paths there were zero stale, zero stationary server ticks and zero stopped render or stride samples. Open minimum rendered speed before / after the tap was 4.00 / 4.00 m/s at regular pacing and 3.24 / 3.44 under jitter, excluding the transition. Peak jitter presentation offset was 0.350 m. Only the tree pass held or reversed camera Z (222 regular and 190 jitter samples across ten runs per clock) while the body continued. The intentional wall stop stayed at Z 4.48. The independent five-second `node tests/motion-probe.ts` dropped-input replay retained 56 corrections in 99 samples, mean / p95 / max error 0.096 / 0.267 / 0.400 m, p95 visual speed error 0.416 m/s and p95 acknowledgement age 142 ms.
+
+Body.tick consumes the newest coalesced axes until replaced or stale at 200 ms. Shift changes the sprint flag. It leaves held W intact. Reconciliation replays unacknowledged movement and sweeps the visual correction against solids. No alternating 50–100 ms stops relieved by Shift were reproduced. No smoothing or stale timeout adjustment was justified. The trace cannot identify a hardware cause or explain the original LAN rescue disconnect.
+
+### Opening budget
+
+Run `node tests/opening-probe.ts`. For each difficulty and mode, run 500 seeds per combination of 80% or 65% accuracy and buying the SMG first or refilling first with one SMG magazine's cost held back. This gives 16,000 five-wave runs and 24,000 individual budgets. At 10 m use actual falloff, ±10% damage variation, 15% heads among hits, scheduled types, linear HP, supply limits, kill and clear credit, and reduced loot. Alternate whole targets between seats with separate wallets. No assists, transfers, damage taken or other spending. Collect usable drops, buy one active magazine when dry, refill between waves when affordable and use melee if unable to buy. Output lists the four combinations in that order per accuracy. Each seat reports median SMG wave (6 if unavailable through five), mean first wallet, wave-one ammo purchase fraction, cumulative rounds, stationary reload seconds, combat orders and count of unfunded seats.
+
+| Difficulty | First wallet solo / seat A / seat B at 80% | Median SMG wave solo 80/65% | Median wave both seats 80/65% | Solo needing wave-one ammo at 65% | Solo rounds / reload seconds through wave five at 80% |
+| ---------- | ------------------------------------------ | --------------------------- | ----------------------------- | --------------------------------- | ----------------------------------------------------- |
+| Easy       | €856 / €825 / €794                         | 3 / 3                       | 3 / 3                         | 0%                                | 590 / 40                                              |
+| Normal     | €916 / €856 / €855                         | 3 / 3                       | 3 / 3                         | 3%                                | 1,093 / 76                                            |
+| Hard       | €949 / €887 / €887                         | 3 / 3                       | 3 / 3                         | 16%                               | 1,748 / 122                                           |
+| Nightmare  | €1,046 / €949 / €951                       | 3 / 4                       | 4 / 4                         | 58%                               | 2,974 / 209                                           |
+
+Table uses buy-first, rounded figures. Refill-first changes the median to wave four for Hard pairs at 65% and Nightmare solo at 80%. No co-op seat needed paid wave-one ammo in the rounded results. At old €12 / €70 pistol and SMG magazine equivalents, 420 of 500 Hard and all 500 Nightmare solo buy-first trials at 80% ran out of purchasing power. Provisional €6 / €21 kept all tested budgets solvent with €500 and opening reserves unchanged. Other magazine prices retain the previous unit rates. The model assumes access to the cabin and omits danger and travel. On Nightmare the 65% buy-first solo mean was 112 combat orders across five waves. Measure actual safe bulk resupply opportunities and time spent reloading before concluding that difficulty is viable.
+
+A separate Normal wave-ten boss budget used 500 seeds per accuracy (301 + 79 × index), fresh unupgraded rifle, 10 m, the same hit model and a resisted 1.5× head multiplier. Mean demand was 239 / 295 rounds at 80 / 65%. Replacing spent rounds at break rates costs about €718 / €884. Starting with 180 rounds, buying full single magazines in combat adds about €275 / €487 in immediate cash outlay. The provisional €250 pickup plus €600 kill sits between those replacement costs. A 50/50 magazine or 25 HP provides limited relief. Test boss packs, shared credit and late-game shopping separately.
+
+### Runtime and payload
+
+Linux cloud guest, Node 24.22.3, AMD EPYC 9V74. Baseline 0ae23c4. Run probes separately. `node tests/benchmark.ts` drives two loopback WebSocket clients on Normal wave ten with 60 enemies and the same equipment. Fixture wallets rose from €10,000 to €15,000 to buy that loadout. Simulation update timing excludes socket and serialization costs. CPU and memory include both clients. JSON excludes wire headers.
+
+| Measurement                          |                 Before |                  007C.2 |
+| ------------------------------------ | ---------------------: | ----------------------: |
+| Ticks / seconds / frame deliveries   |       180 / 6.01 / 241 |        181 / 6.03 / 243 |
+| Simulation mean / p95 / max ms       |  1.124 / 1.971 / 6.784 |  1.568 / 2.554 / 15.156 |
+| JSON mean / largest bytes            |          5,698 / 5,979 |           5,702 / 5,987 |
+| Combined out / in kB/s               |          228.47 / 9.71 |           229.77 / 9.65 |
+| CPU / peak RSS MiB / ending heap MiB | 8.10% / 155.93 / 40.77 | 10.32% / 154.63 / 58.20 |
+| Unchanged shop and HUD mean / p95 ms |           0.014 / 0.10 |            0.013 / 0.10 |
+| Changing balance mean / p95 ms       |           0.137 / 0.20 |            0.166 / 0.30 |
+
+The short sample was slower. Navigation expanded 276,400 versus 320,296 cells. Randomized play and garbage collection limit attribution. `node tests/ui-probe.ts` uses headless Chromium and Vite modules, 100 warmup and 1,000 timed updates per case. It measures JavaScript and DOM changes without forced layout, painting or GPU rendering. Set CHROMIUM_PATH for an external browser. Starting combat JSON remained 382 bytes. A pistol and SMG took 436 bytes, all six 631, and all six with every level set to V 924. The 542-byte increase over starter state would add about 43.4 kB/s for two fully upgraded players sent to two clients at 20 Hz. Catalog data stays off the wire.
+
+### Owner checks
+
+- Compare A, D and S while walking and sprinting, then diagonals, crouch toggle, both Ctrl keys, focus loss and spectator views. Inspect the 100 ms body turn during automatic fire. Confirm white body and red head markers, localized reload dots and wave/funds clearance at 720×480 through 2560×1440.
+- Check every shop tab, locked waves, partial and bulk grants, the combat surcharge and Tier II locks. Spend different amounts on each player, save mid-break and restart. Compare timers, all stored magazines, reserve levels, global levels and balances for both owners, including reversed join order. Confirm a fresh start requires explicit replacement and a restored break never pays twice.
+- With disposable admin runs compare waves 10, 20, 30 and 50. Check each boss warning, resisted head hits, paired drops, and no payment on skip. Compare both grenade radii and friendly fire. In solo pause during the three-second fall and check the cue, protection and targeting after resume. Return to ordinary runs with admin disabled for save and record checks.
+
+## Historical hotfix 007C.1.1 measurements
 
 Linux cloud guest, Node 24.22.3, AMD EPYC 9V74. Baseline `21cf13e`. The two-device owner's roughly 80% reduction in glitches, approximately 2 ms latency and locked 144 FPS on an RTX 3070 laptop are observations. These probes cannot establish physical GPU performance or reproduce the original LAN conditions.
 
@@ -147,7 +196,7 @@ The timing window measures browser callback intervals. Calls and triangles are t
 
 ### Playtest route
 
-- **Solo** — Play Normal first, then sample Easy, Hard and Nightmare. Try headshots, missed shots, empty reloads, each primary, melee, the three grenade types and pickups. Enter through both doors. Shop under pressure and during intermission. Compare all ten upgrades and try self-revive. Confirm Saved, leave, Continue and compare inventory, clock and progression. Check records after defeat.
+- **Solo** — Play Normal first, then sample Easy, Hard and Nightmare. Try headshots, missed shots, empty reloads, each primary, melee, the three grenade types and pickups. Enter through both doors. Shop under pressure and during intermission. Compare both tiers and all six reserve tracks and try self-revive. Confirm Saved, leave, Continue and compare inventory, clock and progression. Check records after defeat.
 - **Two browsers** — Open a second profile or InPrivate window on the same URL. Spectate solo, turn the camera, try inputs and confirm the player stays in control. Leave both seats. Start Co-op Survival, choose difficulty and ready both clients. Check synchronized countdown, sun position, boss warning, transfers, downing, revive, bleed-out and wave respawn. Pause, disconnect one player and reconnect within 60 seconds. Both must resume.
 - **Sound** — Start at low system volume. Turn away from nearby movement and compare left/right with a headset. Check that nearby shots remain distinct, distant sounds fall off and warning cues cut through combat. Listen through day, sunset at 5 minutes, night at 7 and dawn at 13 active minutes. Check reduced intermission music, boss tension, silence on pause and no burst on recovery. Set each slider to zero separately, mute all, reload and reset. Switch language and verify labels, fullscreen, FOV and sensitivity.
 - **Cleanup** — Leave and re-enter five times. Wait for the final logged row after each exit. Expect disposed true and zero geometries and textures, one canvas on re-entry and no lingering sound. Record browser task manager memory after each cycle and flag sustained growth. Record the steps, wave, preset and both clients' observations for any issue.

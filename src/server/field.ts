@@ -1,6 +1,6 @@
-import { type CombatState, heal, reload } from "../shared/combat.ts";
+import { type CombatState, effective, heal, reload } from "../shared/combat.ts";
 import { config } from "../shared/config.ts";
-import { quote } from "../shared/economy.ts";
+
 import {
   drops,
   grenades,
@@ -41,15 +41,16 @@ export function rollDrop(roll: number): Loot["type"] | undefined {
   if (roll < ammo + health + money) return "money";
 }
 
-function collect(type: Loot["type"], combat: Combat) {
+function collect({ type, boss }: Loot, combat: Combat) {
   const state = combat.state;
   if (type === "health") return heal(state, drops.health);
-  if (type === "money") return combat.wallet.earn(drops.money);
-  const offer = quote(state, `ammo-${state.weapon}`);
-  if (offer?.kind !== "ammo" || !offer.quantity) return 0;
-  state.reserve += offer.quantity;
+  if (type === "money") return combat.wallet.earn(boss ? drops.bossMoney : drops.money);
+  const w = effective(state.weapon, state.levels, state.reserveLevels?.[state.weapon]);
+  const quantity = Math.min(w.capacity, w.reserve - state.reserve);
+  if (quantity <= 0) return 0;
+  state.reserve += quantity;
   if (!state.magazine) reload(state);
-  return offer.quantity;
+  return quantity;
 }
 
 export class Field {
@@ -58,13 +59,50 @@ export class Field {
   private fires: Owned<Timed>[] = [];
   private loot: Loot[] = [];
 
-  drop(enemy: Position, roll: number) {
-    const type = rollDrop(roll);
-    if (!type || this.loot.length >= drops.limit) return;
+  drop(enemy: Position, roll: number, boss = false) {
+    if (boss) {
+      this.place(enemy, "money", true);
+      this.place(enemy, roll < 0.5 ? "ammo" : "health", true);
+    } else {
+      const type = rollDrop(roll);
+      if (type) this.place(enemy, type, false);
+    }
+  }
+  private place(enemy: Position, type: Loot["type"], boss: boolean) {
+    if (this.loot.length >= drops.limit) {
+      if (!boss) return;
+      const ordinary = this.loot.findIndex((item) => !item.boss);
+      if (ordinary >= 0) this.loot.splice(ordinary, 1);
+      else {
+        // At saturation consolidate like rewards, retaining every grant within the cap.
+        const same = this.loot.find((item) => item.type === type);
+        if (same) {
+          same.units = (same.units ?? 1) + 1;
+          same.remaining = drops.lifetime;
+          return;
+        }
+        const duplicate = this.loot.findIndex((a, i) =>
+          this.loot.some((b, j) => j < i && a.type === b.type),
+        );
+        const [merged] = this.loot.splice(duplicate, 1);
+        const stack = this.loot.find((item) => item.type === merged?.type);
+        if (stack && merged) stack.units = (stack.units ?? 1) + (merged.units ?? 1);
+      }
+    }
     // Small enemies can die closer to a wall than a player can stand.
-    const point = walkable.clear(enemy, enemy) ? enemy : walkable.nearby(enemy, drops.reach);
-    if (!point || !walkable.reachable(point, spawn)) return;
-    this.loot.push({ id: this.next++, type, x: point.x, z: point.z, remaining: drops.lifetime });
+    let point = walkable.clear(enemy, enemy) ? enemy : walkable.nearby(enemy, drops.reach);
+    if (!point || !walkable.reachable(point, spawn)) {
+      if (!boss) return;
+      point = spawn;
+    }
+    this.loot.push({
+      id: this.next++,
+      type,
+      ...(boss ? { boss } : {}),
+      x: point.x,
+      z: point.z,
+      remaining: drops.lifetime,
+    });
   }
   launch(owner: string, origin: Position, state: CombatState, intent: Intent) {
     const type = state.selected;
@@ -130,9 +168,14 @@ export class Field {
           combat.state.health &&
           distance(state, item) <= drops.reach &&
           visible(state, item) &&
-          collect(item.type, combat)
-        )
+          collect(item, combat)
+        ) {
+          if (item.units && item.units > 1) {
+            item.units--;
+            return true;
+          }
           return false;
+        }
       return true;
     });
     const damage = (zone: Owned<Timed>, enemy: Walker, amount: number) => {

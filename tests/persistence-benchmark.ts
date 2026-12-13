@@ -5,6 +5,7 @@ import type { Checkpoint } from "../src/server/checkpoint.ts";
 import { Wallet } from "../src/server/economy.ts";
 import { finalize, historyLimit, saveWave, startRun } from "../src/server/profiles.ts";
 import { SessionManager } from "../src/server/sessions.ts";
+import { gameplayRandom } from "../src/server/simulation.ts";
 import { JsonStorage } from "../src/server/storage.ts";
 import { balance } from "../src/server/waves.ts";
 import { equip } from "../src/shared/combat.ts";
@@ -32,7 +33,8 @@ try {
     const runId = randomUUID();
     await store.update(id, (p) => startRun(p, "singleplayer", runId));
     const data: Checkpoint = {
-      version: 1,
+      version: 3,
+      remaining: 900,
       profileId: id,
       runId,
       savedAt: Date.now(),
@@ -40,10 +42,10 @@ try {
       next: 2,
       position: { x: 0, z: 11, stamina: 100, exhausted: false, yaw: 0, regenDelay: 0 },
       difficulty: "normal",
-      balance: 1125,
+      balance: 909,
       ticks: 900,
       combat: equip(),
-      score: { ...new Wallet().score, kills: 8, earnings: 625, shots: 40, hits: 40, damage: 800 },
+      score: { ...new Wallet().score, kills: 8, earnings: 409, shots: 40, hits: 40, damage: 800 },
     };
     const start = performance.now();
     await store.update(id, (p) => saveWave(p, data));
@@ -76,39 +78,35 @@ try {
 
 // Identical seeded waves with alternating sample order, excluding socket encoding from tick time.
 function sample(watch: boolean) {
-  let seed = 100;
-  const random = Math.random;
-  Math.random = () => {
-    seed = (1664525 * seed + 1013904223) >>> 0;
-    return seed / 2 ** 32;
-  };
-  try {
-    let now = 0;
-    const manager = new SessionManager(() => now, { ...balance, firstWave: 10, spawnInterval: 1 });
-    manager.join("owner", "singleplayer", "Ana");
-    manager.action("owner", { type: "loaded" });
-    manager.takeChange();
-    if (watch) assert(manager.spectate("watcher"));
-    const times: number[] = [];
-    let bytes = 0,
-      frames = 0;
-    for (let i = 1; i <= 180; i++) {
-      now = (i * 1000) / config.targetHz;
-      const start = performance.now();
-      const frame = manager.update();
-      const elapsed = performance.now() - start;
-      if (i <= 60) continue;
-      times.push(elapsed);
-      if (!frame) continue;
-      assert.equal(frame.enemies.length, 40);
-      assert.equal(Object.keys(frame.players).length, 1);
-      frames++;
-      bytes += size(frame) * manager.connections.length;
-    }
-    return { times, frames, kBs: bytes / 4 / 1000 };
-  } finally {
-    Math.random = random;
+  let now = 0;
+  const manager = new SessionManager(() => now, { ...balance, firstWave: 10, spawnInterval: 1 });
+  manager.join("owner", "singleplayer", "Ana");
+  // Inject only the test spawn sequence. This benchmark never fires or rolls loot.
+  const current = "current",
+    random = "random";
+  const session = manager[current];
+  assert(session);
+  session.simulation.waves[random] = gameplayRandom(100);
+  manager.action("owner", { type: "loaded" });
+  manager.takeChange();
+  if (watch) assert(manager.spectate("watcher"));
+  const times: number[] = [];
+  let bytes = 0,
+    frames = 0;
+  for (let i = 1; i <= 180; i++) {
+    now = (i * 1000) / config.targetHz;
+    const start = performance.now();
+    const frame = manager.update();
+    const elapsed = performance.now() - start;
+    if (i <= 60) continue;
+    times.push(elapsed);
+    if (!frame) continue;
+    assert.equal(frame.enemies.length, 40);
+    assert.equal(Object.keys(frame.players).length, 1);
+    frames++;
+    bytes += size(frame) * manager.connections.length;
   }
+  return { times, frames, kBs: bytes / 4 / 1000 };
 }
 sample(false);
 sample(true);

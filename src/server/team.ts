@@ -1,10 +1,11 @@
 import { createHash, randomUUID } from "node:crypto";
+import { config } from "../shared/config.ts";
 import type { Difficulty, Result, SavedGame } from "../shared/protocol.ts";
 import { type Boundary, exact, integer, validCheckpoint } from "./checkpoint.ts";
 import { InvalidProfile, uuid, validId } from "./profiles.ts";
 
 export interface TeamFile {
-  version: 1;
+  version: 1 | 2;
   teamId: string;
   owners: [string, string];
   runId: string;
@@ -20,7 +21,7 @@ export function validateTeam(value: unknown, id: string) {
   const file = value as TeamFile;
   if (
     !exact(file, ["version", "teamId", "owners", "runId", "revision", "save"]) ||
-    file.version !== 1 ||
+    (file.version !== 1 && file.version !== 2) ||
     !Array.isArray(file.owners) ||
     teamId(file.owners) !== id ||
     file.teamId !== id ||
@@ -32,7 +33,7 @@ export function validateTeam(value: unknown, id: string) {
   if (c !== null) {
     if (
       !exact(c, ["difficulty", "completed", "next", "savedAt", "remaining", "players"]) ||
-      !integer(c.remaining, 600, 1) ||
+      !integer(c.remaining, file.version === 1 ? 600 : config.breakTicks, 1) ||
       !Array.isArray(c.players) ||
       c.players.length !== 2
     )
@@ -47,7 +48,7 @@ export function validateTeam(value: unknown, id: string) {
         !validCheckpoint(
           {
             ...b,
-            version: 2,
+            version: file.version === 1 ? 2 : 3,
             runId: file.runId,
             profileId,
             savedAt: c.savedAt,
@@ -98,7 +99,7 @@ export class TeamRun {
   }
   file(runId: string, save: TeamFile["save"]): TeamFile {
     return {
-      version: 1,
+      version: 2,
       teamId: teamId(this.owners),
       owners: this.owners,
       revision: randomUUID(),
