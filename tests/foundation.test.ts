@@ -1,5 +1,7 @@
 import { once } from "node:events";
 import { readFileSync } from "node:fs";
+import type { RequestListener } from "node:http";
+import { connect } from "node:net";
 import { io } from "socket.io-client";
 import { expect, test } from "vitest";
 import { translate } from "../src/client/ui/language.ts";
@@ -49,10 +51,14 @@ test("unsupported languages fall back to English", () => {
   expect(translate("unknown").options).toEqual(translate("en").options);
 });
 
-async function setup(clock?: () => number, rules?: typeof encounter) {
+async function setup(
+  clock?: () => number,
+  rules?: typeof encounter,
+  serve: RequestListener = (_, res) => res.writeHead(404).end(),
+) {
   const temp = temporary();
   const app = createApp(
-    (_, res) => res.writeHead(404).end(),
+    serve,
     new JsonStorage(temp.directory),
     clock,
     rules && { ...rules, combatRandom: () => 0.5 },
@@ -63,6 +69,7 @@ async function setup(clock?: () => number, rules?: typeof encounter) {
   if (!address || typeof address === "string") throw new Error("Missing port");
   return {
     ...app,
+    port: address.port,
     close: async () => {
       try {
         await app.close();
@@ -85,6 +92,31 @@ test("HTTP health reports the running release", async ({ onTestFinished }) => {
     protocol: config.protocol,
   });
 });
+test("shutdown releases a preconnection without aborting an active HTTP response", async ({
+  onTestFinished,
+}) => {
+  const app = await setup(undefined, undefined, async (_, res) => {
+    res.writeHead(200, { Connection: "close" });
+    res.write("first");
+    await disconnected;
+    res.end(" last");
+  });
+  const accepted = once(app.http, "connection");
+  const idle = connect(app.port, "127.0.0.1");
+  onTestFinished(async () => {
+    idle.destroy();
+    if (app.http.listening) await app.close();
+  });
+  await accepted;
+  const disconnected = once(idle, "close");
+  const response = await fetch(app.url);
+  const closing = app.close();
+  await disconnected;
+  expect(await response.text()).toBe("first last");
+  await closing;
+  expect(app.http.listening).toBe(false);
+});
+
 test("compatible socket receives welcome and disconnects on shutdown", async ({
   onTestFinished,
 }) => {

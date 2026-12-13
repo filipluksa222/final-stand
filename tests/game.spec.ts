@@ -186,12 +186,21 @@ test.describe("Live combat", () => {
     await expect(page.locator("#drag")).toBeVisible();
     await expect(page.locator("#magazine")).toHaveText("12");
     const rested = await snapshot(page);
-    await page.locator("#game canvas").click();
     await Promise.all([
+      // A slow renderer can show the wider crosshair for just one frame.
+      // Watch each animation frame in the page before triggering the shot.
+      page.waitForFunction(
+        (initial) => {
+          const crosshair = document.getElementById("crosshair");
+          return (
+            crosshair && Number.parseFloat(crosshair.style.getPropertyValue("--cone")) > initial
+          );
+        },
+        rested.spreadPixels,
+        { polling: "raf", timeout: 15000 },
+      ),
+      page.locator("#game canvas").click(),
       expect.poll(async () => (await snapshot(page)).aimPitch).toBeGreaterThan(rested.aimPitch),
-      expect
-        .poll(async () => (await snapshot(page)).spreadPixels)
-        .toBeGreaterThan(rested.spreadPixels),
       expect.poll(async () => (await snapshot(page)).confirmed.enemies[0]?.[5]).toBe(86),
       expect(page.locator("#hitmarker")).toBeVisible(),
     ]);
@@ -718,18 +727,30 @@ test.describe("Profiles", () => {
     page,
     server,
   }) => {
+    // Keep a single CI timeline even when teardown interrupts the restart.
+    const start = performance.now();
+    const times: Record<string, number> = {};
+    function milestone(name: string) {
+      times[name] = Math.round(performance.now() - start);
+    }
+    page.once("close", () => {
+      milestone("closed");
+      if (process.env.CI) console.info("Checkpoint elapsed ms", JSON.stringify(times));
+    });
     await page.addInitScript(() => {
       HTMLCanvasElement.prototype.requestPointerLock = async () => {
         throw new Error("drag controls");
       };
     });
     await page.goto("/");
+    milestone("loaded");
     const play = page.getByRole("button", { name: "Singleplayer" });
     await play.click();
     await expect(page.locator("#continueGame")).toBeDisabled();
     await page.locator("#soloLevel").selectOption("easy");
     await page.locator("#newGame").click();
     await running(page);
+    milestone("running");
     const before = await snapshot(page);
     for (const health of [75, 61, 47, 33, 19, 5]) {
       await expect
@@ -742,20 +763,27 @@ test.describe("Profiles", () => {
       await page.locator("#game canvas").click();
     }
     await expect(page.locator("#saveStatus")).toHaveText("Saved");
+    milestone("saved");
     await exit(page);
     // Unload the menu before shutdown so its socket can't reconnect to the new server.
     await page.goto("about:blank");
+    milestone("blank");
     await server.restart();
+    milestone("restarted");
     // Keep the profile cookie but request fresh HTML instead of a cached document.
     const response = await page.goto("/?restart=1");
     expect(response?.status()).toBe(200);
+    milestone("reloaded");
     await expect(page.getByRole("status")).toHaveText("Server online");
+    milestone("online");
     await play.click();
     await expect(page.locator("#saveInfo")).toContainText("Waves cleared 1 · Next wave 2 · Easy");
     page.once("dialog", (dialog) => dialog.dismiss());
     await page.locator("#newGame").click();
+    milestone("dismissed");
     await page.locator("#continueGame").click();
     await running(page);
+    milestone("continued");
     const after = await snapshot(page);
     expect(after.playerId).not.toBe(before.playerId);
     expect(after.confirmed.run).toMatchObject({
@@ -772,6 +800,7 @@ test.describe("Profiles", () => {
     page.once("dialog", (dialog) => dialog.accept());
     await page.locator("#newGame").click();
     await running(page);
+    milestone("replaced");
     expect((await snapshot(page)).confirmed.run.completed).toBe(0);
     await exit(page);
     await play.click();
