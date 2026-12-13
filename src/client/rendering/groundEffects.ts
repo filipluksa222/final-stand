@@ -14,8 +14,7 @@ export const pieceLimit =
   throwing.projectiles * 5 +
   (throwing.fires + burstLimit) * maxParticles * 3 +
   toxicZone.limit * maxParticles +
-  activeCaps.coop +
-  16;
+  activeCaps.coop * 16;
 
 // Two draw calls for every pool and the boss warning. The solid rim is the damage radius.
 export function groundEffects(scene: T.Scene, settings: { graphics: Graphics }) {
@@ -29,7 +28,7 @@ export function groundEffects(scene: T.Scene, settings: { graphics: Graphics }) 
         side: T.DoubleSide,
         forceSinglePass: true,
       }),
-      toxicZone.limit + throwing.fires + 1,
+      toxicZone.limit + throwing.fires + activeCaps.coop,
     );
     mesh.frustumCulled = false;
     mesh.count = 0;
@@ -214,8 +213,8 @@ export function groundEffects(scene: T.Scene, settings: { graphics: Graphics }) 
           time * 5,
         );
 
-    const boss = frame.enemies.find((e) => e[1] === "boss");
-    if (boss && frame.bossWindup) {
+    for (const boss of frame.enemies) {
+      if (boss[1] !== "boss" || (boss[6] !== "area" && boss[6] !== "attack")) continue;
       const area = boss[6] === "area";
       const reach = area ? enemies.boss.area.reach : enemies.boss.attack.reach;
       for (let i = 0; i < 16; i++) {

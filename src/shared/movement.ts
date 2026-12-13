@@ -7,6 +7,8 @@ import { arena, move, type Position, type Solid, world } from "./world.ts";
 export const step = 1 / config.targetHz;
 export const movement = {
   walk: 4,
+  strafe: 0.9,
+  backward: 0.7,
   sprint: 6.5,
   maxStamina: 100,
   sprintCost: 15,
@@ -41,6 +43,7 @@ export interface PlayerState extends Position {
   yaw: number;
   stamina: number;
   mode: "idle" | "walk" | "sprint" | "dodge";
+  travel?: number;
   aiming: boolean;
   crouched: boolean;
   zoom: number;
@@ -93,11 +96,14 @@ export function simulate(
     cos = Math.cos(input.yaw);
   let x = (input.forward * sin + input.right * cos) / (length || 1);
   let z = (-input.forward * cos + input.right * sin) / (length || 1);
-  if (input.dodge && !p.dodgeLeft && p.stamina >= m.dodgeCost) {
+  const staminaFactor = 1 + bonus(levels, "endurance") / 100;
+  const cost = m.sprintCost * step * staminaFactor;
+  delete p.travel;
+  if (input.dodge && !p.dodgeLeft && p.stamina >= m.dodgeCost * staminaFactor) {
     p.dodgeLeft = m.dodgeTicks;
     p.dodgeX = length ? x : sin;
     p.dodgeZ = length ? z : -cos;
-    p.stamina -= m.dodgeCost;
+    p.stamina -= m.dodgeCost * staminaFactor;
   }
   if (p.stamina >= m.resumeSprintAt) p.exhausted = false;
   p.aiming = input.aim && !p.dodgeLeft;
@@ -120,7 +126,10 @@ export function simulate(
     );
     p.dodgeLeft--;
   } else {
-    const cost = m.sprintCost * step;
+    const forward = (input.forward * (input.forward < 0 ? m.backward : 1)) / (length || 1);
+    const lateral = (input.right * m.strafe) / (length || 1);
+    x = forward * sin + lateral * cos;
+    z = -forward * cos + lateral * sin;
     const sprint = input.sprint && !p.crouched && !p.aiming && !p.exhausted && p.stamina >= cost;
     const distance =
       (sprint ? m.sprint : m.walk) *
@@ -132,9 +141,14 @@ export function simulate(
     x = p.x - oldX;
     z = p.z - oldZ;
     p.mode = Math.abs(x) + Math.abs(z) < 1e-8 ? "idle" : sprint ? "sprint" : "walk";
+    if (p.mode !== "idle") {
+      // Milliradians relative to facing input, including a slide along cover.
+      const travel = Math.round(angleDelta(input.yaw, Math.atan2(x, -z)) * 1000);
+      if (travel) p.travel = travel;
+    }
     if (p.mode === "sprint") p.stamina -= cost;
   }
-  if (p.stamina < m.sprintCost * step) p.exhausted = true;
+  if (p.stamina < cost) p.exhausted = true;
   if (p.mode === "sprint" || p.mode === "dodge") p.regenDelay = m.regenDelayTicks;
   else if (p.regenDelay) p.regenDelay--;
   else
@@ -147,7 +161,8 @@ export function simulate(
           (1 + bonus(levels, "recovery") / 100),
     );
 
-  const facing = p.aiming ? input.yaw : p.mode === "idle" ? p.yaw : Math.atan2(x, -z);
+  const facing =
+    p.mode === "dodge" ? Math.atan2(x, -z) : p.mode === "idle" && !p.aiming ? p.yaw : input.yaw;
   p.yaw += angleDelta(p.yaw, facing) * (1 - Math.exp(-m.turnRate * step));
 }
 

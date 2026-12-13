@@ -1,5 +1,6 @@
 import { pitchLimits } from "./aim.ts";
 import { type Weapon, weapons } from "./combat.ts";
+import { bonus, type Levels } from "./equipment.ts";
 import { angleDelta, type PlayerState } from "./movement.ts";
 
 export const distances = [0, 5, 10, 20, 30, 50] as const;
@@ -68,13 +69,17 @@ export function preview(r: Recoil, fraction: number) {
     heat: r.heat * (1 - part),
   };
 }
-export function spread(weapon: Weapon, p: PlayerState, r: Recoil) {
+export function spread(weapon: Weapon, p: PlayerState, r: Recoil, levels?: Levels) {
   const { hip, aim, sprint } = weapons[weapon].spread;
   const base =
     p.mode === "sprint"
       ? sprint
       : (hip + (aim - hip) * p.zoom) * (p.mode === "walk" ? handling.walkSpread : 1);
-  return (base + profiles[weapon].bloom * r.heat) * (p.crouched ? handling.crouchSpread : 1);
+  return (
+    (base + profiles[weapon].bloom * r.heat) *
+    (p.crouched ? handling.crouchSpread : 1) *
+    (1 + bonus(levels, "precision") / 100)
+  );
 }
 export function displaced(yaw: number, pitch: number, r: Recoil) {
   return {
@@ -82,7 +87,14 @@ export function displaced(yaw: number, pitch: number, r: Recoil) {
     pitch: Math.max(pitchLimits.min, Math.min(pitchLimits.max, pitch + r.pitch)),
   };
 }
-export function kick(r: Recoil, weapon: Weapon, p: PlayerState, pitch: number, lateral: number) {
+export function kick(
+  r: Recoil,
+  weapon: Weapon,
+  p: PlayerState,
+  pitch: number,
+  lateral: number,
+  levels?: Levels,
+) {
   const def = profiles[weapon];
   const movement =
     weapon === "shotgun"
@@ -96,7 +108,8 @@ export function kick(r: Recoil, weapon: Weapon, p: PlayerState, pitch: number, l
     movement *
     (p.crouched ? handling.crouch : 1) *
     (1 - (1 - handling.aim) * p.zoom) *
-    (1 + def.growth * r.heat);
+    (1 + def.growth * r.heat * (1 + bonus(levels, "stabilizer") / 100)) *
+    (1 + bonus(levels, "recoilControl") / 100);
   const dx = def.side * factor * lateral;
   const dy = Math.max(0, Math.min(def.up * factor, pitchLimits.max - pitch - r.pitch));
   r.yaw = angleDelta(0, r.yaw + dx);

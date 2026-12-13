@@ -1,3 +1,4 @@
+import type { Difficulty } from "./protocol.ts";
 import type { Position } from "./world.ts";
 
 export const activeCaps = { solo: 40, coop: 60 };
@@ -45,12 +46,12 @@ export const enemies = {
     attack: { damage: 20, reach: 1.2, windup: 0.5, cooldown: 1.2 },
   },
   boss: {
-    health: 3500,
+    health: 7000,
     speed: 2.5,
     radius: 0.6,
     zones: zones(1.8, 1.22),
-    attack: { damage: 50, reach: 1.85, windup: 0.8, cooldown: 1.4 },
-    area: { damage: 50, reach: 4, windup: 1.4, cooldown: 6, recovery: 1.2 },
+    attack: { damage: 60, reach: 1.85, windup: 0.8, cooldown: 1.4 },
+    area: { damage: 65, reach: 4, windup: 1.4, cooldown: 6, recovery: 1.2 },
   },
 };
 export const toxicZone = { radius: 2.4, seconds: 6, interval: 1, damage: 8, limit: 12 };
@@ -91,4 +92,21 @@ export function pack(e: Enemy): EnemySample {
 }
 export function unpack([id, type, x, z, yaw, health, behavior]: EnemySample): Enemy {
   return { id, type, x: x / 100, z: z / 100, yaw: yaw / 1000, health, behavior };
+}
+
+const growth = { easy: 1, normal: 2, hard: 3, nightmare: 4 };
+export const waveLimit = 1000000;
+export function scaling(wave: number, difficulty: Difficulty) {
+  const increments = Math.max(0, Math.min(waveLimit, wave) - 1);
+  const step = growth[difficulty] * increments;
+  const base = difficultyFactors[difficulty];
+  return {
+    health: (base.health * (100 + 2 * step)) / 100,
+    damage: (base.damage * (100 + step)) / 100,
+    boss: base.health * (1 + 0.25 * Math.max(0, Math.floor((increments + 1) / 10) - 1)),
+  };
+}
+export function enemyHealth(type: Enemy["type"], wave: number, difficulty: Difficulty) {
+  const factors = scaling(wave, difficulty);
+  return Math.round(enemies[type].health * (type === "boss" ? factors.boss : factors.health));
 }

@@ -1,12 +1,6 @@
 import * as T from "three";
 import { trace } from "../../shared/aim.ts";
-import {
-  activeCaps,
-  difficultyFactors,
-  type Enemy,
-  enemies,
-  unpack,
-} from "../../shared/enemies.ts";
+import { activeCaps, type Enemy, enemies, enemyHealth, unpack } from "../../shared/enemies.ts";
 import type { Frame } from "../../shared/protocol.ts";
 import { RemoteBuffer } from "../game/sync.ts";
 import { translate } from "../ui/language.ts";
@@ -190,9 +184,7 @@ export function walkers(scene: T.Scene, container: HTMLElement, settings: Prefer
       a.buffer.push({ ...e, tick: frame.tick }, performance.now());
       if (a.pose && e.health < a.meter.value) a.recent = 1.6;
       if (a.meter.value !== e.health || reset) {
-        a.meter.max = Math.round(
-          enemies[e.type].health * difficultyFactors[frame.run.difficulty].health,
-        );
+        a.meter.max = enemyHealth(e.type, frame.run.wave, frame.run.difficulty);
         a.meter.value = e.health;
         a.title.textContent = `${translate(settings.language)[e.type]} · ${e.health}`;
       }

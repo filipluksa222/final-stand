@@ -22,7 +22,7 @@ test("public defaults match the release", () => {
   expect(config.version).toBe(JSON.parse(readFileSync("package.json", "utf8")).version);
   expect(config.targetHz).toBe(30);
   expect(config.languages).toEqual(["en", "hr"]);
-  expect(config.protocol).toBe(10);
+  expect(config.protocol).toBe(11);
 });
 test("V1 limits active and participating users", () => {
   expect(config.capacity).toEqual({ singleplayer: 1, cooperative: 2, participants: 2 });
@@ -35,6 +35,7 @@ test("only the current numeric protocol is compatible", () => {
     1,
     {},
     { protocol: "4" },
+    { protocol: 10 },
     { protocol: 8 },
     { protocol: 7 },
     { protocol: 6 },
@@ -399,7 +400,7 @@ test("two sockets receive one authoritative shot from a flood and restore the sa
     deaths: 0,
     selfRevives: 0,
     assists: 0,
-    earnings: 275,
+    earnings: 199,
     revives: 0,
     kills: 1,
     headshots: 1,
@@ -411,7 +412,7 @@ test("two sockets receive one authoritative shot from a flood and restore the sa
     deaths: 0,
     selfRevives: 0,
     assists: 1,
-    earnings: 240,
+    earnings: 178,
     revives: 0,
     kills: 0,
     headshots: 0,
@@ -578,12 +579,12 @@ test("real sockets transfer once, buy in the cabin and restore authoritative inv
   onTestFinished,
 }) => {
   const start = economy.start;
-  economy.start = 1500;
+  economy.start = 2250;
   onTestFinished(() => {
     economy.start = start;
   });
   let now = 0;
-  const app = await setup(() => now, encounter);
+  const app = await setup(() => now, { ...encounter, firstWave: 2, counts: [1, 1] });
   const { client, receive, phase } = await clients(app.url);
   const owner = client(),
     guest = client(),
@@ -658,10 +659,10 @@ test("real sockets transfer once, buy in the cabin and restore authoritative inv
   expect(await order(owner, buy)).toBe("invalid");
   const purchased = await advanceBoth(67);
   expect(purchased.players[a.playerId]).toMatchObject({
-    balance: 1050,
+    balance: 1300,
     combat: { weapon: "smg", magazine: 35, stowed: { weapon: "pistol", reserve: 96 } },
   });
-  expect(purchased.players[b.playerId]?.balance).toBe(1200);
+  expect(purchased.players[b.playerId]?.balance).toBe(1950);
   expect(await order(owner, { ...buy, seq: 2, item: "selfRevive" })).toBe("invalid");
   const upgrade = { ...buy, seq: 3, item: "upgrade-maxHealth" };
   expect(await order(owner, upgrade)).toBe("bought");

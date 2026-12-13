@@ -3,7 +3,7 @@ import { maximum, weapons } from "../../shared/combat.ts";
 import { types } from "../../shared/equipment.ts";
 import type { Frame, Shot } from "../../shared/protocol.ts";
 import { element } from "../ui/element.ts";
-import { translate } from "../ui/language.ts";
+import { money, translate } from "../ui/language.ts";
 import type { Preferences } from "../ui/settings.ts";
 import { quality } from "./quality.ts";
 import { walkers } from "./walkers.ts";
@@ -112,7 +112,10 @@ export function combatView(scene: T.Scene, container: HTMLElement, settings: Pre
         : "",
     );
     setText(element("activeWeapon"), t[state.weapon]);
-    setText(element("funds"), `${t.funds} · ${frame.players[local]?.balance}`);
+    setText(
+      element("funds"),
+      `${t.funds} · ${money(settings.language, frame.players[local]?.balance ?? 0)}`,
+    );
     setText(element("magazine"), String(state.magazine));
     setText(element("reserve"), String(state.reserve));
     element("reloading").hidden = !state.reload;

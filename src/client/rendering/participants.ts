@@ -1,4 +1,5 @@
 import { type PerspectiveCamera, type Scene, Vector3 } from "three";
+import { config } from "../../shared/config.ts";
 import { type PlayerState, spawn } from "../../shared/movement.ts";
 import type { Frame, Member, Snapshot } from "../../shared/protocol.ts";
 import { RemoteBuffer } from "../game/sync.ts";
@@ -6,12 +7,16 @@ import { translate } from "../ui/language.ts";
 import type { Preferences } from "../ui/settings.ts";
 import { character } from "./character.ts";
 
+export function reloadLabel(label: string, elapsedTicks: number) {
+  return label.toUpperCase() + ".".repeat(Math.floor(elapsedTicks / (0.3 * config.targetHz)) % 4);
+}
 interface Actor {
   accent: number;
   model: ReturnType<typeof character>;
   marker?: HTMLElement;
   reload: HTMLElement;
   loading?: boolean;
+  reloadStart?: number;
   remote: boolean;
   pose?: PlayerState;
   downed?: boolean;
@@ -83,6 +88,17 @@ export function participants(
       );
       if (!actor) continue;
       actor.loading = frame.players[id]?.alive && combat.reload > 0 && !combat.switching;
+      if (actor.loading) {
+        actor.reloadStart ??= frame.tick;
+        const label = reloadLabel(
+          translate(settings.language).reloading,
+          frame.tick - actor.reloadStart,
+        );
+        if (actor.reload.textContent !== label) actor.reload.textContent = label;
+      } else {
+        actor.reloadStart = undefined;
+        if (!actor.reload.hidden) actor.reload.hidden = true;
+      }
       if (actor.remote) {
         if (actor.dead !== (life === "dead") || actor.downed !== (life === "downed"))
           actor.buffer = new RemoteBuffer();
@@ -129,10 +145,6 @@ export function participants(
         Math.abs(point.y) <= 1;
       if (marker) place(marker, visible);
       const show = !!loading && visible && !paused;
-      if (show) {
-        const label = `${translate(settings.language).reloading}...`;
-        if (reload.textContent !== label) reload.textContent = label;
-      }
       place(reload, show, marker ? 30 : 0);
     }
   }

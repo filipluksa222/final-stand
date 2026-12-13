@@ -269,7 +269,7 @@ test("server variation and sniper instant outcome respect eligibility and effect
   expect(body.shot?.hit).toEqual({ id: 1, zone: "body", damage: 150 });
   expect(body.e.stun).toBe(7);
   const boss = trigger("sniper", 0.02, 0, "boss");
-  expect(boss.shot?.hit).toEqual({ id: 1, zone: "head", damage: 450 });
+  expect(boss.shot?.hit).toEqual({ id: 1, zone: "head", damage: 300 });
   expect(boss.e.stun).toBe(0);
   expect(body.calls).toBe(4);
   expect(boss.calls).toBe(4);

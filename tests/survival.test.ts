@@ -15,7 +15,7 @@ const player = (x = 0, z = 11) => ({
 });
 const center = { x: 0, z: 0 };
 
-test("a bounded repeating schedule introduces specials progressively and reserves just one boss slot", () => {
+test("a bounded repeating schedule introduces specials progressively and scales boss slots", () => {
   const types = (wave: number) => Array.from({ length: 100 }, (_, i) => scheduled(wave, i));
   expect(new Set(types(2))).toEqual(new Set(["walker"]));
   for (const [type, wave] of [
@@ -28,7 +28,7 @@ test("a bounded repeating schedule introduces specials progressively and reserve
     expect(types(wave)).toContain(type);
   }
   expect(types(11)).not.toContain("boss");
-  expect(types(1000).filter((t) => t === "boss")).toHaveLength(1);
+  expect(types(1000).filter((t) => t === "boss")).toHaveLength(50);
 });
 
 test.each([
@@ -125,7 +125,7 @@ test("slam telegraphs, checks cover and distance at impact and respects recovery
   for (let i = 0; i < 41; i++) step();
   expect(a.combat.state.health).toBe(100);
   step();
-  expect(a.combat.state.health).toBe(50);
+  expect(a.combat.state.health).toBe(35);
   expect(b.combat.state.health).toBe(100);
   expect(e).toMatchObject({ behavior: "recover", areaCooldown: 180, cooldown: 36 });
   e.cooldown = e.areaCooldown = 0;
@@ -133,8 +133,8 @@ test("slam telegraphs, checks cover and distance at impact and respects recovery
   a.state.z = 11;
   b.state.z = 7;
   for (let i = 0; i < 42; i++) step();
-  expect(a.combat.state.health).toBe(50);
-  expect(b.combat.state.health).toBe(50);
+  expect(a.combat.state.health).toBe(35);
+  expect(b.combat.state.health).toBe(35);
 });
 
 test.each([true, false])(
@@ -341,7 +341,7 @@ test("bleed-out at 45 seconds stops rescue until a penalized wave-boundary respa
   step();
   expect(state().b).toMatchObject({
     life: "alive",
-    balance: 580,
+    balance: 536,
     combat: { ...equip(), health: 75, armor: 15 },
   });
 });
@@ -375,7 +375,7 @@ test("recovery reproduces an active slam and a live pool without replaying eithe
   expect(impact.hazards[0]?.remaining).toBe(138);
   expect(impact.run.killed).toBe(1);
   for (const p of Object.values(impact.players))
-    expect(p.combat).toMatchObject({ health: 76, armor: 16 });
+    expect(p.combat).toMatchObject({ health: 70, armor: 6 });
   sim.update(31434);
   expect(sim.snapshot("session").players.a?.combat).toEqual(impact.players.a?.combat);
 });

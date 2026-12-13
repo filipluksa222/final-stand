@@ -1,9 +1,9 @@
 import { config } from "../../shared/config.ts";
-import { inShop } from "../../shared/economy.ts";
-import { difficultyFactors, enemies, toxicZone } from "../../shared/enemies.ts";
+import { inShop, purchaseLimit, purchases } from "../../shared/economy.ts";
+import { enemyHealth, toxicZone } from "../../shared/enemies.ts";
 import { accuracy, type Frame, type Member, rescue } from "../../shared/protocol.ts";
 import { element } from "./element.ts";
-import { translate } from "./language.ts";
+import { money, translate } from "./language.ts";
 import type { Preferences } from "./settings.ts";
 
 function text(id: string, value: string) {
@@ -28,12 +28,14 @@ export function showRun(frame: Frame, id: string, members: Member[], settings: P
     text("team", `${t.team} · ${status}`);
   }
   text("wave", `${run.bossWave ? t.bossWave : t.wave} ${run.wave}`);
-  const boss = frame.enemies.find((e) => e[1] === "boss");
+  const boss = frame.enemies.find(
+    (e) => e[1] === "boss" && (frame.warningBoss === undefined || frame.warningBoss === e[0]),
+  );
   element("bossBar").hidden = !boss;
   if (boss) {
     element("bossBar").dataset.warning = String(!!frame.bossWindup);
     const bar = element<HTMLMeterElement>("bossHealth");
-    bar.max = Math.round(enemies.boss.health * difficultyFactors[run.difficulty].health);
+    bar.max = enemyHealth("boss", run.wave, run.difficulty);
     bar.value = boss[5];
     const warning = frame.bossWindup
       ? ` · ${boss[6] === "area" ? t.slam : t.strike} ${(frame.bossWindup / config.targetHz).toFixed(1)} s`
@@ -53,6 +55,13 @@ export function showRun(frame: Frame, id: string, members: Member[], settings: P
   element("transition").hidden = run.phase !== "intermission";
   if (run.phase === "intermission") {
     text("next", `${t.next} ${run.wave + 1} · ${Math.ceil(run.intermission / config.targetHz)} s`);
+    const summary = me.summary;
+    text(
+      "waveSummary",
+      summary
+        ? `${t.earnings} ${money(settings.language, summary.earnings)} · ${t.kills} ${summary.kills} · ${t.damage} ${summary.damage} · ${t.assists} ${summary.assists}`
+        : "",
+    );
     const ready = run.ready.includes(id);
     element<HTMLButtonElement>("skip").disabled = ready;
     text("skip", ready ? t.waitingReady : inShop(me.state) ? t.ready : t.skip);
@@ -62,7 +71,7 @@ export function showRun(frame: Frame, id: string, members: Member[], settings: P
   progress.max = rescue.hold;
   progress.value = me.canRevive ? (other?.revive ?? 0) : me.revive;
   progress.hidden = !me.canRevive && !me.revive;
-  const timer = `${me.revive ? t.reviving : t.downed} · ${secondsLeft(me.bleed)} s`;
+  const timer = `${!other ? t.selfRevive : me.revive ? t.reviving : t.downed} · ${secondsLeft(me.bleed)} s`;
   text("lifeMessage", me.canRevive ? t.revive : me.life === "downed" ? timer : t.dead);
   element("crosshair").hidden = element("weapon").hidden = !me.alive;
   if (run.phase !== "over") return;
@@ -75,7 +84,8 @@ export function showRun(frame: Frame, id: string, members: Member[], settings: P
       name = document.createElement("span"),
       score = document.createElement("b");
     name.textContent = title;
-    score.textContent = String(value);
+    score.textContent =
+      title === t.earnings ? money(settings.language, Number(value)) : String(value);
     line.className = "stat";
     line.append(name, score);
     summary.append(line);
@@ -89,6 +99,7 @@ export function showRun(frame: Frame, id: string, members: Member[], settings: P
     if (score) row(`${t.accuracy} · ${member.name}`, `${accuracy(score)}%`);
   }
   if (!other) row(t.selfRevive, me.score.selfRevives);
+  row(t.upgrades, `${purchases(me.combat)}/${purchaseLimit}`);
   for (const [label, key] of [
     [t.total, "kills"],
     [t.heads, "headshots"],

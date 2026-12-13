@@ -110,8 +110,13 @@ test("prototype draws, moves, sprints, aims and freezes on pause", async ({ page
     .toBeLessThan(initial.cameraY - 0.35);
   await page.keyboard.up("Control");
   await expect.poll(async () => (await snapshot(page)).crouched).toBe(false);
-  await page.keyboard.down("Shift");
+  await page.keyboard.press("c");
+  await expect.poll(async () => (await snapshot(page)).crouched).toBe(true);
+  await page.keyboard.press("c");
+  await expect.poll(async () => (await snapshot(page)).crouched).toBe(false);
   await page.keyboard.down("w");
+  await expect.poll(async () => (await snapshot(page)).confirmed.z).toBeLessThan(initial.z - 0.8);
+  await page.keyboard.down("Shift");
   await expect.poll(async () => (await snapshot(page)).mode).toBe("sprint");
   await expect(page.locator("#energy")).not.toHaveJSProperty("value", 100);
   // Sprint and the stamina bar are predicted. Pause discards inputs still awaiting a server tick.
@@ -121,12 +126,17 @@ test("prototype draws, moves, sprints, aims and freezes on pause", async ({ page
       return Math.hypot(confirmed.x - initial.x, confirmed.z - initial.z);
     })
     .toBeGreaterThan(0.1);
+  await page.keyboard.up("Shift");
+  await expect.poll(async () => (await snapshot(page)).mode).toBe("walk");
+  const walk = await snapshot(page);
+  await expect
+    .poll(async () => (await snapshot(page)).confirmed.z)
+    .toBeLessThan(walk.confirmed.z - 0.5);
   await page.keyboard.press("Escape");
   await expect(page.locator("#paused")).toBeVisible();
   expect(await audio()).toEqual([1, "running", 0]);
   const stopped = await snapshot(page);
   expect(Math.hypot(stopped.x - initial.x, stopped.z - initial.z)).toBeGreaterThan(0.1);
-  await page.keyboard.up("Shift");
   await page.keyboard.up("w");
   await page.locator("#openSettings").click();
   await page.locator("#back").click();
@@ -351,6 +361,17 @@ test.describe("Cooperative combat", () => {
               (await snapshot(observer)).characters.find((p) => p.id === initial.playerId)?.z,
           )
           .toBeLessThan(initial.z - 0.3);
+        await client.keyboard.down("Shift");
+        await expect.poll(async () => (await snapshot(client)).mode).toBe("sprint");
+        await client.keyboard.up("Shift");
+        await expect.poll(async () => (await snapshot(client)).mode).toBe("walk");
+        const resumed = await snapshot(client);
+        await expect
+          .poll(
+            async () =>
+              (await snapshot(observer)).characters.find((p) => p.id === initial.playerId)?.z,
+          )
+          .toBeLessThan(resumed.confirmed.z - 0.3);
         await client.keyboard.up("w");
       }
       // A peer pause must stop prediction even while a pointer request is pending.
@@ -377,7 +398,7 @@ test.describe("Cooperative combat", () => {
       await expect(page.locator("#reloading")).toBeVisible();
       await Promise.all(
         both.map((client) =>
-          expect(client.locator(".reloadLabel:visible")).toHaveText("Reloading..."),
+          expect(client.locator(".reloadLabel:visible")).toHaveText(/^RELOADING[.]{0,3}$/),
         ),
       );
       if (process.env.GAME_CAPTURE) {
@@ -479,13 +500,14 @@ test.describe("Survival", () => {
     expect(cleared.combat.health).toBeLessThan(100);
     expect(cleared.combat.armor).toBeLessThan(50);
     await expect(page.locator("#kills")).toHaveText("Kills 1");
-    await expect(page.locator("#funds")).toContainText("825");
+    await expect(page.locator("#funds")).toContainText("€749");
+    await expect(page.locator("#waveSummary")).toContainText("Earnings €199");
     await expect(page.locator("#next")).toHaveText(/Next wave 2 · \d+ s/);
     await page.keyboard.press("e");
     await expect.poll(async () => (await snapshot(page)).confirmed.run.wave).toBe(2);
     await expect(page.locator("#remaining")).toHaveText("Remaining 5");
     await expect(page.locator("#wave")).toHaveText("Boss wave 2");
-    await expect(page.locator("#bossHealth")).toHaveJSProperty("value", 3500);
+    await expect(page.locator("#bossHealth")).toHaveJSProperty("value", 7000);
     await expect(page.locator("#bossTitle")).toContainText("Ground slam");
     expect((await snapshot(page)).confirmed.enemies[0]?.[1]).toBe("boss");
     await expect(page.locator("#results")).toBeVisible();
@@ -567,7 +589,11 @@ test.describe("Rescue", () => {
 });
 
 test.describe("Cabin store", () => {
-  test.use({ rules: { ...encounter, spawnDelay: 1500 }, deviceScaleFactor: 0.75 });
+  test.use({
+    funds: 1000,
+    rules: { ...encounter, firstWave: 2, counts: [1, 1], spawnDelay: 1500 },
+    deviceScaleFactor: 0.75,
+  });
   test("co-op funds, a primary purchase and held fire agree with the peer", async ({
     page,
     server,
@@ -617,7 +643,7 @@ test.describe("Cabin store", () => {
         recipient: playerId,
         amount: 350,
       });
-      await expect(page.locator("#funds")).toContainText("850");
+      await expect(page.locator("#funds")).toContainText("€1,350");
       await page.keyboard.down("w");
       await expect(page.locator("#shopHint")).toBeVisible();
       await page.keyboard.up("w");
@@ -628,10 +654,10 @@ test.describe("Cabin store", () => {
       await page.locator("#amountSent").fill("50");
       await page.locator("#send").click();
       await expect(page.locator("#receipt")).toHaveText("Transfer complete");
-      await expect.poll(() => observed?.players[seat.playerId]?.balance).toBe(200);
+      await expect.poll(() => observed?.players[seat.playerId]?.balance).toBe(700);
       await panel.locator('[data-item="smg"]').click();
       await expect(page.locator("#receipt")).toHaveText("Purchased");
-      await expect(panel.locator('[data-item="ar"]')).toContainText("Replaces SMG");
+      await expect(panel.locator('[data-item="ar"]')).toContainText("Locked");
       await expect
         .poll(() => observed?.players[playerId])
         .toMatchObject({ balance: 50, combat: { weapon: "smg", magazine: 35 } });
@@ -683,7 +709,7 @@ test.describe("Cabin store", () => {
 
 test.describe("Solo equipment", () => {
   test.use({
-    funds: 2500,
+    funds: 26744,
     deviceScaleFactor: 0.625,
     rules: { ...encounter, bossInterval: 1, locations: [{ x: 0, z: -5.5 }], spawnDelay: 240 },
   });
@@ -700,9 +726,11 @@ test.describe("Solo equipment", () => {
     await page.keyboard.up("w");
     await page.keyboard.press("b");
     const buy = (item: string) => page.locator(`[data-item="${item}"]`).click();
+    await page.locator('[data-tab="tier1"]').click();
     await buy("upgrade-maxHealth");
     await expect(page.locator("#hpValue")).toHaveText("100 / 120");
     await expect(page.locator('[data-item="upgrade-maxHealth"]')).toContainText("1/5");
+    await page.locator('[data-tab="equipment"]').click();
     await buy("shock");
     await expect(page.locator("#belt")).toContainText("Shock 1");
     await buy("selfRevive");
@@ -724,7 +752,8 @@ test.describe("Solo equipment", () => {
       .poll(async () => (await snapshot(page)).confirmed.projectiles[0]?.type)
       .toBe("shock");
     await expect(page.locator("#belt")).toContainText("▸Shock 0");
-    await expect(page.locator("#bossHealth")).toHaveJSProperty("value", 5890);
+    await expect(page.locator("#bossHealth")).toHaveJSProperty("value", 11840);
+    await expect(page.locator("#lifeMessage")).toContainText("Self-revive");
     await expect(page.locator("#danger")).toHaveText("Protected");
     const { confirmed, playerId } = await snapshot(page);
     expect(confirmed.players[playerId]).toMatchObject({
@@ -809,7 +838,7 @@ test.describe("Profiles", () => {
       difficulty: "easy",
     });
     expect(after.confirmed.players[after.playerId]).toMatchObject({
-      balance: 775,
+      balance: 699,
       combat: { magazine: 6 },
     });
     await exit(page);
@@ -980,11 +1009,11 @@ test.describe("Team continuity", () => {
         await expect(page.locator("#transition")).toBeVisible();
         const state = await snapshot(page);
         expect(state.confirmed.players[player]).toMatchObject({
-          balance: 775,
+          balance: 699,
           combat: { magazine: 6 },
           score: { kills: 1 },
         });
-        expect(state.confirmed.players[state.playerId]?.balance).toBe(725);
+        expect(state.confirmed.players[state.playerId]?.balance).toBe(669);
         await page.keyboard.press("Escape");
         await expect(page.locator("#adminEntry")).toHaveCount(0);
         if (!continuing) {
@@ -1002,5 +1031,66 @@ test.describe("Team continuity", () => {
         await server.restart();
       }
     }
+  });
+});
+
+test.describe("Run inventory", () => {
+  test.use({
+    funds: 20000,
+    rules: { ...encounter, firstWave: 10, counts: Array(10).fill(1), spawnDelay: 1500 },
+    deviceScaleFactor: 0.5,
+  });
+  test("shop tabs quote bulk totals and retain owned weapons without a second charge", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Singleplayer" }).click();
+    await page.locator("#newGame").click();
+    await running(page);
+    const hud = await page.locator("#progress").evaluate((node) => {
+      const funds = node.querySelector("#funds")?.getBoundingClientRect();
+      const wave = node.querySelector("#wave")?.getBoundingClientRect();
+      return (
+        !!funds &&
+        !!wave &&
+        funds.top >= wave.bottom &&
+        funds.right <= innerWidth &&
+        funds.left > innerWidth / 2
+      );
+    });
+    expect(hud).toBe(true);
+    await page.keyboard.down("w");
+    await expect(page.locator("#shopHint")).toBeVisible();
+    await page.keyboard.up("w");
+    await page.keyboard.press("b");
+    const item = (id: string) => page.locator(`[data-item="${id}"]`);
+    const tab = (id: string) => page.locator(`[data-tab="${id}"]`).click();
+    await expect(page.locator("#shopTabs button")).toHaveCount(6);
+    await expect(item("smg")).toContainText("€1,250");
+    await item("smg").click();
+    await item("ar").click();
+    await expect(item("smg")).toContainText("Owned");
+    await item("smg").click();
+    await expect(item("smg")).toContainText("Equipped");
+    await expect(page.locator("#cash")).toContainText("€14,375");
+    await tab("tier2");
+    await expect(item("upgrade-deadeye")).toBeDisabled();
+    await tab("tier1");
+    await item("reserve-smg").click();
+    await tab("ammo");
+    await item("ammo-smg").locator("..").locator("select").selectOption("2");
+    await expect(item("ammo-smg")).toContainText("+53");
+    await expect(item("ammo-smg")).toContainText("€40");
+    await item("ammo-smg").click();
+    await expect(item("ammo-smg")).toContainText("228/228");
+    await tab("equipment");
+    await item("frag").locator("..").locator("select").selectOption("3");
+    await expect(item("frag")).toContainText("€563");
+    await item("frag").click();
+    await expect(page.locator("#cash")).toContainText("€13,272");
+    await tab("vitals");
+    await expect(item("armor")).toBeDisabled();
+    await page.keyboard.press("b");
+    await exit(page);
   });
 });

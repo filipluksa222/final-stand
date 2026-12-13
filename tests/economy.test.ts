@@ -245,6 +245,10 @@ test("catalog rejects unowned, full, forged and unaffordable orders and replaces
       "s",
       1,
       () => undefined,
+      false,
+      "normal",
+      10,
+      "intermission",
     );
   expect(buy("smg", {}, { ...economy.station, z: 11 })).toBe("unavailable");
   expect(buy("smg")).toBe("poor");
@@ -256,7 +260,7 @@ test("catalog rejects unowned, full, forged and unaffordable orders and replaces
   Object.assign(s, { health: 94, armor: 45, magazine: 7, reserve: 91 });
   for (const item of ["health", "armor", "smg", "ammo-pistol"]) expect(buy(item)).toBe("bought");
   expect(buy("smg")).toBe("invalid");
-  expect(c.wallet.balance).toBe(5000 - 18 - 20 - 750 - 5);
+  expect(c.wallet.balance).toBe(5000 - 18 - 20 - 1000 - 3);
   expect(s).toMatchObject({
     health: 100,
     armor: 50,
@@ -266,10 +270,11 @@ test("catalog rejects unowned, full, forged and unaffordable orders and replaces
   s.reserve = 174;
   expect(buy("ammo-smg")).toBe("bought");
   expect(s.reserve).toBe(175);
+  while (s.switching) advanceWeapon(s);
   expect(buy("ar")).toBe("bought");
   expect(buy("ammo-smg")).toBe("invalid");
   expect(s.stowed).toEqual({ ...loaded("pistol"), magazine: 7 });
-  expect(c.wallet.balance).toBe(2705);
+  expect(c.wallet.balance).toBe(458);
   expect(c.score.earnings).toBe(0);
 });
 test("transfers reject invalid recipients, fractions, overdrafts, overflow and replays atomically", () => {
@@ -317,13 +322,19 @@ test.each(Object.entries(economy.kill))(
   },
 );
 test("downing stops automatic fire, preserves purchased ammo and applies the floored penalty once after credit", () => {
-  const sim = new Simulation({ ...encounter, spawnDelay: 3000 }, () => 0.5);
+  const sim = new Simulation(
+    { ...encounter, firstWave: 2, counts: [1, 1], spawnDelay: 3000 },
+    () => 0.5,
+  );
   sim.start(["a", "b"], 0);
   let tick = 0;
   function step() {
     sim.update((++tick * 1000) / 30);
   }
   const order = { round: 1, sessionId: "s", seq: 1 };
+  sim.field.drop(spawn(), 0.06);
+  for (let i = 0; i < 9; i++) sim.field.drop({ ...spawn(), x: -0.8 }, 0.06);
+  step();
   const gift = { ...order, type: "send", recipient: "a", amount: 351 };
   expect(sim.transact("b", gift, "s")).toBe("sent");
   for (let i = 1; i <= 80; i++) {
@@ -368,8 +379,8 @@ test("downing stops automatic fire, preserves purchased ammo and applies the flo
   for (let i = 0; i < 10; i++) step();
   expect(me()).toMatchObject({
     life: "alive",
-    balance: 261,
-    score: { earnings: 225 },
+    balance: 232,
+    score: { earnings: 688 },
     combat: {
       health: 75,
       armor: 15,
@@ -379,7 +390,7 @@ test("downing stops automatic fire, preserves purchased ammo and applies the flo
       stowed: loaded("pistol"),
     },
   });
-  expect(sim.snapshot("s").players.b?.balance).toBe(374);
+  expect(sim.snapshot("s").players.b?.balance).toBe(337);
   const hold = { ...order, seq: 2, tick: sim.tick, type: "hold", yaw: 0, pitch: 0 };
   expect(sim.combat("a", hold, "s", (tick * 1000) / 30)).toBe(true);
   step();

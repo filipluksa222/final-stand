@@ -1,26 +1,32 @@
-import { effective, weapons } from "../../shared/combat.ts";
+import { effective, maximum, slots } from "../../shared/combat.ts";
 import { config } from "../../shared/config.ts";
 import {
+  bulkLimit,
   type Item,
   inShop,
   type Order,
+  price,
+  purchaseLimit,
+  purchases,
   quote,
   type Receipt,
   roster,
+  unlock,
 } from "../../shared/economy.ts";
 import {
-  bonus,
+  carryLimit,
   categories,
   grenades,
   levelLimit,
+  prerequisite,
+  reserveTrack,
   selfRevive,
-  throwing,
   types,
   upgrades,
 } from "../../shared/equipment.ts";
 import { accuracy, type Frame, type Member } from "../../shared/protocol.ts";
 import { element } from "./element.ts";
-import { translate } from "./language.ts";
+import { money, translate } from "./language.ts";
 import type { Preferences } from "./settings.ts";
 
 export function store(
@@ -38,6 +44,8 @@ export function store(
   let signature = "",
     scores = "";
   let available = false;
+  let latest: { frame: Frame; id: string; members: Member[] } | undefined;
+  let tab = "primary";
   function hide() {
     panel.hidden = true;
     element("receipt").textContent = "";
@@ -58,17 +66,23 @@ export function store(
       send({ type: "send", recipient: other.id, amount: amount.valueAsNumber });
   };
   function update(frame: Frame, id: string, members: Member[]) {
+    latest = { frame, id, members };
     const me = frame.players[id];
     if (!me) return;
     const t = translate(settings.language);
     const state = me.combat,
       balance = me.balance;
-    available = me.alive && inShop(me.state);
+    available = me.alive && !me.stun && inShop(me.state);
     if (!available && !panel.hidden) hide();
     hint.hidden = !available || !panel.hidden || me.canRevive;
     if (!hint.hidden && hint.textContent !== `B · ${t.shop}`) hint.textContent = `B · ${t.shop}`;
     const values = !stats.hidden
-      ? JSON.stringify(members.map((m) => frame.players[m.id]?.score))
+      ? JSON.stringify(
+          members.map((m) => {
+            const p = frame.players[m.id];
+            return p && [p.score, purchases(p.combat)];
+          }),
+        )
       : "";
     if (values && values !== scores) {
       scores = values;
@@ -86,11 +100,13 @@ export function store(
         "accuracy",
         "deaths",
         "selfRevive",
+        "upgrades",
       ] as const)
         row.insertCell().textContent = t[key];
       for (const member of members) {
-        const score = frame.players[member.id]?.score;
-        if (!score) continue;
+        const player = frame.players[member.id];
+        if (!player) continue;
+        const score = player.score;
         const row = table.insertRow();
         for (const value of [
           member.name,
@@ -98,10 +114,11 @@ export function store(
           score.damage,
           score.assists,
           score.revives,
-          score.earnings,
+          money(settings.language, score.earnings),
           `${accuracy(score)}%`,
           score.deaths,
           score.selfRevives,
+          `${purchases(player.combat)}/${purchaseLimit}`,
         ])
           row.insertCell().textContent = String(value);
       }
@@ -112,130 +129,200 @@ export function store(
     const mate = other && frame.players[other.id];
     const waiting = frame.run.ready.includes(id);
     const next = JSON.stringify([
+      settings.language,
       state.levels,
+      state.reserveLevels,
       state.grenades,
       state.selfRevive,
       state.weapon,
+      state.magazine,
       state.reserve,
       state.stowed,
+      state.locker,
+      !!state.switching,
       state.health,
       state.armor,
       me.balance,
       mate?.alive,
       frame.run.phase,
+      frame.run.wave,
+      frame.run.difficulty,
       waiting,
+      tab,
     ]);
     if (next === signature) return;
     signature = next;
-    element("shopTitle").textContent = `${t.shop} · ${t.live}`;
-    element("cash").textContent = `${t.funds}  ${me.balance}`;
+    const market = frame.run,
+      active = market.phase === "active";
+    const eur = (value: number) => money(settings.language, value);
+    element("shopTitle").textContent = active ? `${t.shop} · ${t.live} +25%` : t.shop;
+    element("cash").textContent = `${t.funds}  ${eur(balance)}`;
     element("closeStore").textContent = `${t.close} [B]`;
-    element("primary").textContent = `01 / ${t.primary}`;
-    element("supplies").textContent = `02 / ${t.supplies}`;
-    element("upgradeTitle").textContent = `03 / ${t.upgrades}`;
-    element("ordnance").textContent = `04 / ${t.grenades}`;
-    element("soloTitle").hidden = !!other;
-    element("soloTitle").textContent = `05 / ${t.selfRevive}`;
-    const guns = element("guns"),
-      stock = element("stock");
-    guns.replaceChildren();
-    stock.replaceChildren();
-    const primary = state.weapon === "pistol" ? state.stowed?.weapon : state.weapon;
-    function offer(list: HTMLElement, item: Item, name: string, detail = "", owned = "") {
-      const deal = quote(state, item, !other);
-      const button = document.createElement("button"),
+    const tabs = element("shopTabs"),
+      catalog = element("catalog");
+    if (tabs.lang !== settings.language) {
+      tabs.lang = settings.language;
+      tabs.replaceChildren();
+      for (const key of ["primary", "ammo", "tier1", "tier2", "equipment", "vitals"] as const) {
+        const button = document.createElement("button");
+        button.dataset.tab = key;
+        button.textContent = t[key];
+        button.onclick = () => {
+          tab = key;
+          if (latest) update(latest.frame, latest.id, latest.members);
+        };
+        tabs.append(button);
+      }
+    }
+    for (const button of tabs.querySelectorAll("button"))
+      button.setAttribute("aria-pressed", String(button.dataset.tab === tab));
+    const progress = `${t.upgrades} · ${purchases(state)}/${purchaseLimit}`;
+    element("shopInfo").textContent =
+      tab === "tier2" ? `${progress} · ${t.breakOnly}` : tab === "tier1" ? progress : "";
+    catalog.replaceChildren();
+    function offer(item: Item, name: string, detail = "", fallback = "—", bulk = 0) {
+      const row = document.createElement("div"),
+        button = document.createElement("button"),
         label = document.createElement("span"),
-        price = document.createElement("b");
+        note = document.createElement("small"),
+        amount = document.createElement("b");
+      row.className = "offer";
       button.type = "button";
       button.dataset.item = item;
-      label.textContent =
-        name +
-        (deal && (deal.kind === "vital" || deal.kind === "ammo") && deal.quantity
-          ? ` +${deal.quantity}`
-          : "");
-      if (detail) {
-        const note = document.createElement("small");
+
+      const deal = (n: number) => quote(state, item, !other, market, n);
+      let count = 1;
+      function display() {
+        const q = deal(count);
+        const quantity =
+          q && (q.kind === "vital" || q.kind === "ammo" || q.kind === "grenade") && q.quantity
+            ? ` +${q.quantity}`
+            : "";
+        label.textContent = name + quantity;
         note.textContent = detail;
-        label.append(note);
+        if (detail) label.append(note);
+        amount.textContent = q?.quantity
+          ? q.kind === "primary" && q.slot
+            ? t.equipAction
+            : eur(q.cost)
+          : fallback;
+        button.disabled = !q?.quantity || q.cost > balance;
       }
-      price.textContent = deal?.quantity ? String(deal.cost) : owned || "—";
-      button.disabled = !deal?.quantity || deal.cost > balance;
-      button.onclick = () => send({ type: "buy", item });
-      button.append(label, price);
-      list.append(button);
+      if (bulk > 1) {
+        const select = document.createElement("select");
+        select.setAttribute("aria-label", `${t.countLabel} · ${name}`);
+        for (let i = 1; i <= Math.min(bulk, bulkLimit); i++) {
+          const q = deal(i);
+          if (!q || q.cost > balance) break;
+          select.add(new Option(`× ${i}`, String(i)));
+        }
+        if (select.length > 1) {
+          select.onchange = () => {
+            count = Number(select.value);
+            display();
+          };
+          row.append(select);
+        }
+      }
+      display();
+      button.onclick = () => send({ type: "buy", item, ...(count > 1 ? { count } : {}) });
+      button.append(label, amount);
+      row.append(button);
+      catalog.append(row);
     }
-    for (const id of roster) {
-      if (id === "pistol") continue;
-      const w = effective(id, state.levels);
-      const replace =
-        primary && primary !== id ? ` · ${t.replace} ${t[primary]} · ${t.noSale}` : "";
-      offer(
-        guns,
-        id,
-        t[id],
-        `${t[w.trigger]} · ${w.pellets > 1 ? `${w.pellets}×` : ""}${w.damage} ${t.damage} · ${w.capacity} ${t.mag} · ${w.rpm} ${t.rpm} · ${Number(w.reloadSeconds.toFixed(2))}s · ${w.range}m${replace}`,
-        state.weapon === id ? t.equipped : t.owned,
-      );
-    }
-    for (const slot of [state, state.stowed]) {
-      if (slot)
+    const owned = slots(state);
+    if (tab === "primary")
+      for (const weapon of roster) {
+        const w = effective(weapon, state.levels, state.reserveLevels?.[weapon]),
+          slot = owned.find((s) => s.weapon === weapon);
+        const wave = unlock(weapon, market.difficulty);
+        const locked = !slot && market.wave + Number(!active) < wave;
+        const status = slot === state ? t.equipped : slot ? t.owned : locked ? t.locked : "";
+        const stats = `${t[w.trigger]} · ${w.pellets > 1 ? `${w.pellets}×` : ""}${Number(w.damage.toFixed(2))} ${t.damage} · ${w.capacity} ${t.mag} · ${w.rpm} ${t.rpm} · ${Number(w.reloadSeconds.toFixed(2))}s · ${w.range}m`;
         offer(
-          stock,
-          `ammo-${slot.weapon}`,
-          `${t.ammo} · ${t[slot.weapon]}`,
-          `${slot === state ? t.equipped : t.owned} · ${slot.reserve > weapons[slot.weapon].reserve ? slot.reserve : `${slot.reserve} / ${weapons[slot.weapon].reserve}`}`,
+          weapon,
+          `${t[weapon]}${status ? ` · ${status}` : ""}`,
+          `${t.wave} ${wave} · ${stats}${slot ? ` · ${slot.magazine}/${slot.reserve}` : ""}`,
+          slot ? status : eur(price(w.price, market)),
+        );
+      }
+    if (tab === "ammo")
+      for (const slot of owned) {
+        const weapon = slot.weapon,
+          w = effective(weapon, state.levels, state.reserveLevels?.[weapon]);
+        offer(
+          `ammo-${weapon}`,
+          t[weapon],
+          `${slot === state ? t.equipped : t.owned} · ${slot.reserve}/${Math.max(w.reserve, slot.reserve)} · ×1 = ${w.capacity}`,
+          t.max,
+          Math.ceil((w.reserve - slot.reserve) / w.capacity),
+        );
+      }
+    if (tab === "vitals")
+      for (const item of ["health", "armor"] as const)
+        offer(item, t[item], `${state[item]}/${maximum(state.levels)[item]}`, t.max);
+    if (tab === "tier1" || tab === "tier2") {
+      for (const key of categories) {
+        const required = prerequisite(key);
+        if (!!required !== (tab === "tier2")) continue;
+        const level = state.levels[key] ?? 0,
+          def = upgrades[key];
+        const value = (n: number) =>
+          `${def.step > 0 ? "+" : ""}${def.step * n}${def.percent ? "%" : ""}`;
+        const details = `${value(level)}${level < levelLimit ? ` → ${value(level + 1)}` : ""}${required ? ` · ${t.requires} ${t[required]} V` : ""}`;
+        offer(
+          `upgrade-${key}`,
+          `${t[key]} · ${level}/5`,
+          details,
+          level === levelLimit
+            ? t.max
+            : `${t.locked} · ${eur(price(def.price * 1.5 ** level, market))}`,
+        );
+      }
+      if (tab === "tier1")
+        for (const { weapon } of owned) {
+          const level = state.reserveLevels?.[weapon] ?? 0;
+          offer(
+            `reserve-${weapon}`,
+            `${t.reserveAmmo} · ${t[weapon]} · ${level}/5`,
+            `+${reserveTrack.step * level}%${level < levelLimit ? ` → +${reserveTrack.step * (level + 1)}%` : ""}`,
+            t.max,
+          );
+        }
+    }
+    if (tab === "equipment") {
+      const limit = carryLimit(state.levels);
+      for (const type of types) {
+        const def = grenades[type],
+          current = state.grenades[type];
+        const effect =
+          type === "incendiary"
+            ? `/s × ${grenades.incendiary.duration / config.targetHz}s`
+            : type === "shock"
+              ? ` · ${grenades.shock.stun / config.targetHz}s`
+              : "";
+        offer(
+          type,
+          `${t[type]} · ${current}/${limit}`,
+          `${t[`${type}Info`]} · ${def.damage}${effect} · ${def.radius}m`,
+          t.max,
+          limit - current,
+        );
+      }
+      if (!other)
+        offer(
+          "selfRevive",
+          t.selfRevive,
+          `${t.selfInfo} · ${selfRevive.delay / config.targetHz}s → ${100 * selfRevive.health}% ${t.hp} · ${t.protected} ${selfRevive.protection / config.targetHz}s`,
+          t.owned,
         );
     }
-    offer(stock, "health", t.health);
-    offer(stock, "armor", t.armor);
-    const levels = element("upgrades"),
-      belt = element("grenades"),
-      solo = element("soloStock");
-    for (const node of [levels, belt, solo]) node.replaceChildren();
-    for (const key of categories) {
-      const def = upgrades[key],
-        level = state.levels[key],
-        current = bonus(state.levels, key),
-        suffix = def.percent ? "%" : "";
-      const next = level < levelLimit ? ` → +${current + def.step}${suffix}` : "";
-      offer(
-        levels,
-        `upgrade-${key}`,
-        `${t[key]} · ${level}/${levelLimit}`,
-        `+${current}${suffix}${next}`,
-        t.max,
-      );
-    }
-    for (const type of types) {
-      const def = grenades[type];
-      const effect =
-        type === "incendiary"
-          ? `/s × ${grenades.incendiary.duration / config.targetHz}s`
-          : type === "shock"
-            ? ` · ${grenades.shock.stun / config.targetHz}s`
-            : "";
-      offer(
-        belt,
-        type,
-        `${t[type]} · ${state.grenades[type]}/${throwing.carry}`,
-        `${t[`${type}Info`]} · ${def.damage}${effect} · ${def.radius}m`,
-        t.max,
-      );
-    }
-    if (!other)
-      offer(
-        solo,
-        "selfRevive",
-        t.selfRevive,
-        `${t.selfInfo} · ${100 * selfRevive.health}% ${t.hp} · ${selfRevive.protection / config.targetHz}s`,
-        t.owned,
-      );
     transfer.hidden = !other;
     element("recipient").textContent = `${t.team} · ${other?.name ?? ""}`;
-    amount.placeholder = t.amount;
+    amount.placeholder = `${t.amount} (€)`;
     amount.max = String(me.balance);
     const submit = element<HTMLButtonElement>("send");
-    submit.textContent = t.send;
+    submit.textContent = `${t.send} €`;
     submit.disabled = !mate?.alive || !me.balance;
     const vote = element<HTMLButtonElement>("storeReady");
     vote.hidden = frame.run.phase !== "intermission";
@@ -246,9 +333,10 @@ export function store(
     reset();
     element("closeStore").onclick = element("storeReady").onclick = null;
     transfer.onsubmit = null;
-    element("guns").replaceChildren();
-    for (const key of ["stock", "upgrades", "grenades", "soloStock"])
-      element(key).replaceChildren();
+    element("catalog").replaceChildren();
+    element("shopTabs").replaceChildren();
+    element("shopTabs").lang = "";
+    latest = undefined;
   }
   return {
     dispose,

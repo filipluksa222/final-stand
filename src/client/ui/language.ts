@@ -81,6 +81,32 @@ const en = {
   shop: "Cabin store",
   funds: "Funds",
   primary: "Weapons",
+  equipment: "Equipment",
+  vitals: "Health & armor",
+  tier1: "Tier I upgrades",
+  tier2: "Tier II upgrades",
+  reserveAmmo: "Reserve capacity",
+  equipAction: "Equip",
+  locked: "Locked",
+  requires: "Requires",
+  breakOnly: "Intermission only",
+  countLabel: "Quantity",
+
+  recoilControl: "Recoil control",
+  precision: "Precision",
+  resistance: "Damage resistance · incoming damage",
+  grenadeCapacity: "Grenade capacity",
+  quickDraw: "Quick draw",
+  critical: "Headshot damage",
+  overkill: "Overkill · body crit chance",
+  tactical: "Tactical reload · stationary speed",
+  secondWind: "Second wind · damage at ≤25% HP",
+  reinforced: "Reinforced armor · absorption",
+  endurance: "Endurance · stamina use",
+  extended: "Extended magazine",
+  stabilizer: "Stabilizer · recoil growth",
+  bloodlust: "Bloodlust · HP per kill",
+  deadeye: "Deadeye · sniper instant kill",
   supplies: "Ammunition & vitals",
   upgrades: "Player upgrades",
   grenades: "Grenades",
@@ -182,7 +208,7 @@ const en = {
   controls: [
     "WASD · Move",
     "Shift · Sprint",
-    "Ctrl · Hold to crouch",
+    "Ctrl · Hold to crouch / C · Toggle crouch",
     "Space · Dodge",
     "LMB · Fire",
     "RMB · Aim",
@@ -289,6 +315,32 @@ const hr: typeof en = {
   shop: "Trgovina u kolibi",
   funds: "Novac",
   primary: "Oružje",
+  equipment: "Oprema",
+  vitals: "Zdravlje i oklop",
+  tier1: "Nadogradnje I",
+  tier2: "Nadogradnje II",
+  reserveAmmo: "Kapacitet zaliha",
+  equipAction: "Opremi",
+  locked: "Zaključano",
+  requires: "Uvjet",
+  breakOnly: "Samo između valova",
+  countLabel: "Količina",
+
+  recoilControl: "Kontrola trzaja",
+  precision: "Preciznost",
+  resistance: "Otpornost · primljena šteta",
+  grenadeCapacity: "Kapacitet granata",
+  quickDraw: "Brza zamjena",
+  critical: "Šteta pogotka u glavu",
+  overkill: "Nadmoć · šansa kritičnog pogotka u tijelo",
+  tactical: "Taktičko punjenje · brzina u mjestu",
+  secondWind: "Druga prilika · šteta pri ≤25% zdravlja",
+  reinforced: "Pojačani oklop · upijanje štete",
+  endurance: "Izdržljivost · potrošnja energije",
+  extended: "Prošireni spremnik",
+  stabilizer: "Stabilizator · rast trzaja",
+  bloodlust: "Krvožednost · zdravlje po ubojstvu",
+  deadeye: "Oštro oko · trenutno snajpersko ubojstvo",
   supplies: "Streljivo, zdravlje i oklop",
   upgrades: "Nadogradnje igrača",
   grenades: "Granate",
@@ -390,7 +442,7 @@ const hr: typeof en = {
   controls: [
     "WASD · Kretanje",
     "Shift · Trčanje",
-    "Ctrl · Drži za čučanj",
+    "Ctrl · Drži za čučanj / C · Uključi ili isključi čučanj",
     "Razmaknica · Izmicanje",
     "LMB · Pucanje",
     "RMB · Ciljanje",
@@ -419,4 +471,20 @@ const hr: typeof en = {
 const labels: Record<Language, typeof en> = { en, hr };
 export function translate(locale: string) {
   return locale === "hr" ? labels.hr : labels.en;
+}
+
+const euros = {
+  en: new Intl.NumberFormat("en-IE", {
+    style: "currency",
+    currency: "EUR",
+    maximumFractionDigits: 0,
+  }),
+  hr: new Intl.NumberFormat("hr-HR", {
+    style: "currency",
+    currency: "EUR",
+    maximumFractionDigits: 0,
+  }),
+};
+export function money(language: Language, value: number) {
+  return euros[language].format(value);
 }

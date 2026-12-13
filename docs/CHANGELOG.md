@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.1-alpha.2 — Economy, Progression & Movement Refinement
+
+- Added strafing, backward movement, directional animations, C toggle alongside Ctrl, 100 ms firing turns, animated reload labels, red headshot markers and localized euro amounts.
+- Added a six-tab shop with wave locks, live combat prices, stored primaries, magazine and grenade quantities, partial armor packs and 155 upgrade purchases. Reduced rewards and ordinary loot. See [prices and rules](GAME_DESIGN.md#cabin-economy).
+- Added linear enemy scaling, multi-boss waves with independent warnings and guaranteed loot, larger frag and shock radii, delayed solo self-revive and a 30-second break with a wave summary.
+- Protocol 11 requires matching builds. Solo v3 and team v2 checkpoints preserve all weapons, upgrades and time left. Compatible solo v2 and team v1 saves remain readable. Profile format stays at v1.
+- Added [movement, balance and performance evidence](QA.md#007c2-local-evidence). Owner hardware and the spontaneous LAN disconnect still need field evidence.
+
 ## 0.9.1-alpha.1.1 — CO-OP Playtest Refinement & Stability
 
 - Added one atomic checkpoint per two-profile team, Continue, manual intermission saves and localized feedback. Protocol 10 requires matching builds. Solo checkpoint schema 2 remains supported.

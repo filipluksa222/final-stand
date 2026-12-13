@@ -1,6 +1,13 @@
 import { heal, loaded, maximum, reload, select } from "../shared/combat.ts";
-import { economy, inShop, quote, type Receipt, type Transaction } from "../shared/economy.ts";
-import type { Difficulty, Score } from "../shared/protocol.ts";
+import {
+  economy,
+  inShop,
+  quote,
+  type Receipt,
+  type Transaction,
+  waveReward,
+} from "../shared/economy.ts";
+import type { Difficulty, Run, Score } from "../shared/protocol.ts";
 import type { Position } from "../shared/world.ts";
 import type { Combat } from "./combat.ts";
 import type { Walker } from "./walkers.ts";
@@ -35,7 +42,7 @@ export class Wallet {
     return credit;
   }
   complete(wave: number, respawn: boolean) {
-    this.earn(economy.waveBase + wave * economy.waveBonus);
+    this.earn(waveReward(wave));
     if (respawn) this.balance -= Math.floor((this.balance * economy.penaltyPercent) / 100);
   }
 }
@@ -64,6 +71,8 @@ export function transact(
   recipient: (id: string) => Combat | undefined,
   solo = false,
   difficulty: Difficulty = "normal",
+  wave = 1,
+  phase: Run["phase"] = "active",
 ): Receipt {
   if (!value || typeof value !== "object") return "invalid";
   const request = value as Transaction;
@@ -83,25 +92,30 @@ export function transact(
     other.wallet.balance += amount;
     return "sent";
   }
-  if (request.type !== "buy" || fields !== 5) return "invalid";
-  if (!inShop(position)) return "unavailable";
+  if (request.type !== "buy" || fields !== (Object.hasOwn(request, "count") ? 6 : 5))
+    return "invalid";
+  if (!sender.state.health || !inShop(position)) return "unavailable";
   const state = sender.state;
-  const offer = quote(state, request.item, solo);
+  const offer = quote(state, request.item, solo, { wave, phase, difficulty }, request.count);
   if (!offer || offer.quantity <= 0) return "invalid";
   if (wallet.balance < offer.cost) return "poor";
   if (offer.kind === "primary") {
     sender.stop();
-    select(state, loaded(offer.weapon, state.levels));
+    select(state, offer.slot ?? loaded(offer.weapon, state.levels));
+  } else if (offer.kind === "reserve") {
+    state.reserveLevels ??= {};
+    const tracks = state.reserveLevels;
+    tracks[offer.weapon] = (tracks[offer.weapon] ?? 0) + 1;
   } else if (offer.kind === "upgrade") {
     const before = maximum(state.levels);
-    state.levels[offer.key]++;
+    state.levels[offer.key] = (state.levels[offer.key] ?? 0) + 1;
     if (state.health && (difficulty === "easy" || difficulty === "normal")) {
       const after = maximum(state.levels);
       if (offer.key === "maxHealth") heal(state, after.health - before.health);
       if (offer.key === "maxArmor")
         state.armor = Math.min(after.armor, state.armor + after.armor - before.armor);
     }
-  } else if (offer.kind === "grenade") state.grenades[offer.grenade]++;
+  } else if (offer.kind === "grenade") state.grenades[offer.grenade] += offer.quantity;
   else if (offer.kind === "selfRevive") state.selfRevive = true;
   else if (offer.kind === "vital") {
     if (offer.item === "health") heal(state, offer.quantity);

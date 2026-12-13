@@ -5,7 +5,9 @@ import {
   type Enemy,
   enemies,
   type Hazard,
+  scaling,
   toxicZone,
+  waveLimit,
 } from "../shared/enemies.ts";
 import type { Difficulty, Run } from "../shared/protocol.ts";
 import { arena, type Position } from "../shared/world.ts";
@@ -44,7 +46,7 @@ export const balance = {
   spawnDelay: 9,
   safeDistance: 8,
   locations: perimeter,
-  intermission: 20 * config.targetHz,
+  intermission: Number(config.breakTicks),
 };
 export type Rules = typeof balance & { combatRandom?: () => number };
 
@@ -54,6 +56,7 @@ export function count(
   rules = balance,
   difficulty: Difficulty = "normal",
 ) {
+  wave = Math.min(wave, waveLimit);
   const { counts, growth } = rules;
   const total = counts[wave - 1] ?? (counts.at(-1) ?? 0) + (wave - counts.length) * growth;
   return Math.max(
@@ -62,7 +65,11 @@ export function count(
   );
 }
 export function scheduled(wave: number, index: number, rules = balance): Enemy["type"] {
-  if (index === 0 && wave % rules.bossInterval === 0) return "boss";
+  if (
+    wave % rules.bossInterval === 0 &&
+    index < Math.ceil(Math.min(wave, waveLimit) / rules.bossInterval / 2)
+  )
+    return "boss";
   const type = rules.pattern[index % rules.pattern.length] ?? "walker";
   return wave >= rules.introduction[type] ? type : "walker";
 }
@@ -173,13 +180,14 @@ export class Waves {
     );
     this.spawnIn = spawnInterval;
     if (!p) return;
+    const factors = scaling(this.run.wave, this.run.difficulty);
     this.active.push(
       createWalker(
         this.nextId++,
         p,
         spawnDelay,
         type,
-        difficultyFactors[this.run.difficulty].health,
+        type === "boss" ? factors.boss : factors.health,
       ),
     );
     this.run.pending--;
@@ -190,7 +198,11 @@ export class Waves {
     r.ready.push(id);
     return true;
   }
-  step(players: ReadonlyMap<string, Survivor>, complete: () => void, afterDamage?: () => void) {
+  step(
+    players: ReadonlyMap<string, Survivor>,
+    complete: () => void,
+    afterDamage?: () => boolean | undefined,
+  ) {
     const r = this.run;
     if (r.phase === "over" || r.phase === "preparing") return;
     r.ticks++;
@@ -200,7 +212,7 @@ export class Waves {
       if (!--r.intermission || living().every(([id]) => r.ready.includes(id))) this.begin(players);
       return;
     }
-    const factor = difficultyFactors[r.difficulty].damage;
+    const factor = scaling(r.wave, r.difficulty).damage;
     for (const zone of this.hazards) {
       zone.remaining--;
       if (zone.remaining % (toxicZone.interval * config.targetHz) === 0)
@@ -226,8 +238,15 @@ export class Waves {
       }
     }
     const speed = Math.min(this.rules.maxSpeedFactor, 1 + (r.wave - 1) * this.rules.speedStep);
-    advanceWalkers(this.active, players, r.ticks, speed, factor);
-    afterDamage?.();
+    advanceWalkers(
+      this.active,
+      players,
+      r.ticks,
+      speed,
+      factor,
+      difficultyFactors[r.difficulty].damage,
+    );
+    if (afterDamage?.()) return;
     if (!living().length) {
       r.phase = "over";
       this.active = [];

@@ -193,7 +193,7 @@ test("pistol head damage is exactly 1.75×, dead Walkers never reset or award a 
     deaths: 0,
     selfRevives: 0,
     assists: 0,
-    earnings: 275,
+    earnings: 199,
     revives: 0,
     kills: 1,
     damage: 100,
