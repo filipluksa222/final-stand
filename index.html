@@ -133,6 +133,13 @@
       >
       <label for="level"><span id="difficulty">Difficulty</span><select id="level"></select></label>
       <div id="slots"></div>
+      <section id="teamChoice" hidden>
+        <div id="teamInfo"></div>
+        <div class="actions">
+          <button type="button" id="teamNew"></button>
+          <button type="button" id="teamContinue"></button>
+        </div>
+      </section>
       <p id="waiting" aria-live="polite"></p>
       <div class="actions">
         <button id="leave" type="button"></button>
@@ -142,8 +149,9 @@
     <dialog id="paused" aria-labelledby="pause">
       <h2 id="pause">Paused</h2>
       <p id="pauseInfo" aria-live="polite"></p>
-      <div id="pauseStatus"></div>
+      <div id="pauseStatus" aria-live="polite"></div>
       <button type="button" id="resume"></button>
+      <button type="button" id="saveGame" hidden></button>
       <button type="button" id="openSettings"></button>
       <button type="button" id="returnMenu"></button>
       <details id="keyGuide">

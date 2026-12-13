@@ -13,7 +13,8 @@
 | v0.6.0 — Singleplayer and Persistence                   | Merged into main      | Anonymous profiles, solo checkpoints, records and read-only observation   |
 | Task 007A — Visual Overhaul v0.9.0-alpha.1              | Merged into main      | Forest, cabin, characters, effects, lighting cycle, presets and UI        |
 | Task 007B — Audio, Optimization & QA v0.9.0             | Merged into main      | Procedural audio, renderer and server probes, V1 checks and owner guide   |
-| Task 007C.1 — Movement & Gunplay v0.9.1-alpha.1         | Implemented on branch | Prediction, crouch, stamina, handling, performance display and saves      |
+| Task 007C.1 — Movement & Gunplay v0.9.1-alpha.1         | Merged into main      | Prediction, crouch, stamina, handling, performance display and saves      |
+| Hotfix 007C.1.1 — CO-OP stability v0.9.1-alpha.1.1      | Implemented on branch | Team saves, reconnect, rescue rules, rendering and development controls   |
 | Task 007C.2                                             | Planned               | Economy, ownership, upgrades and horde scaling                            |
 | Task 007C.3                                             | Planned               | Map, feedback, presentation, UI and audio                                 |
 | v1.0.0 — Production Release                             | Planned               | Owner-approved release after validation                                   |

@@ -54,11 +54,13 @@ export function startRun(p: Profile, mode: Mode, runId: string) {
   p.active[mode] = runId;
   return true;
 }
-export function saveWave(p: Profile, c: Checkpoint) {
+export function saveWave(p: Profile, c: Checkpoint, manual = false) {
   if (
     p.active.singleplayer !== c.runId ||
     c.profileId !== p.id ||
-    (p.checkpoint && p.checkpoint.completed >= c.completed)
+    (p.checkpoint &&
+      (p.checkpoint.completed > c.completed ||
+        (p.checkpoint.completed === c.completed && (!manual || p.checkpoint.ticks >= c.ticks))))
   )
     return false;
   p.checkpoint = c;
@@ -107,7 +109,7 @@ export class InvalidProfile extends Error {}
 export function validId(id: string) {
   return typeof id === "string" && /^[0-9a-f]{64}$/.test(id);
 }
-function uuid(id: string) {
+export function uuid(id: string) {
   return (
     typeof id === "string" &&
     /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(id)

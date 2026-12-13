@@ -1,4 +1,5 @@
 import { Mixer } from "./audio/mixer.ts";
+import { adminMenu } from "./ui/admin.ts";
 import { audioPanel } from "./ui/audio.ts";
 import "@fontsource/barlow-condensed/700.css";
 import "@fontsource/barlow-condensed/900.css";
@@ -218,7 +219,9 @@ let retry: number | undefined;
 let retryUntil = 0;
 let leaving = false;
 let restoring = false;
+let reportedLoaded = false;
 let failed = false;
+const saveButton = element<HTMLButtonElement>("saveGame");
 const resume = element<HTMLButtonElement>("resume");
 const count = element("count");
 const room = lobby(settings, action);
@@ -226,6 +229,7 @@ const { socket, close } = connect(
   (state) => {
     status = state;
     if (state !== "online") {
+      if (saveStatus === "saving") saveStatus = undefined;
       if (state === "invalidSave" || state === "saveFailed") {
         profile = { records: [], recent: [] };
         saveStatus = state;
@@ -234,6 +238,7 @@ const { socket, close } = connect(
       restoring = false;
       if (observer) finish("ended");
       session?.suspend();
+      if (state === "blocked" || state === "invalidSave" || state === "incompatible") remember();
       if (session && !view?.snapshot.round) finish("ended");
     } else restore();
     render();
@@ -248,6 +253,7 @@ const { socket, close } = connect(
   },
 );
 
+const resetAdmin = adminMenu(socket, paused, settings);
 function renderProfile() {
   const language = settings.language,
     t = translate(language),
@@ -277,6 +283,11 @@ function restore() {
 }
 function renderSession() {
   const labels = translate(settings.language);
+  saveButton.textContent = labels.saveGame;
+  saveButton.hidden =
+    !!observer || !ticket || view?.phase !== "paused" || restoring || status !== "online";
+  saveButton.disabled = saveStatus === "saving" || !!view?.cheated;
+  if (view?.cheated) saveStatus = "development";
   play.disabled = coop.disabled =
     failed || !graphics || !!ticket || !!observer || !!session || status !== "online";
   const [, , watch, statistics, settingsButton] = options;
@@ -324,7 +335,9 @@ function renderSession() {
     const offline = status !== "online" || restoring;
     resume.disabled = offline || phase !== "paused" || !me.loaded || me.ready;
     element("pauseInfo").textContent = offline
-      ? labels.reconnecting
+      ? status === "offline" || restoring
+        ? labels.reconnecting
+        : labels[status]
       : phase === "reconnecting"
         ? labels.reserved
         : mode === "singleplayer"
@@ -355,6 +368,7 @@ function menu() {
   }
 }
 function finish(error?: Failure) {
+  resetAdmin();
   window.clearTimeout(goTimer);
   window.clearTimeout(retry);
   count.hidden = true;
@@ -379,6 +393,7 @@ function finish(error?: Failure) {
   render();
 }
 function leave() {
+  if (!socket.connected && status !== "offline") return finish();
   if (ticket && (!socket.connected || restoring)) {
     leaving = true;
     remember();
@@ -472,6 +487,7 @@ socket.on("observing", (sessionId, playerId) => {
 });
 socket.on("admitted", (seat) => {
   ticket = seat;
+  reportedLoaded = false;
   retryUntil = 0;
   restoring = false;
   reason = undefined;
@@ -511,8 +527,10 @@ socket.on("session", (next) => {
   } catch {
     return sceneError();
   }
-  if (ticket && !view.members.find((m) => m.id === ticket?.playerId)?.loaded)
+  if (ticket && !reportedLoaded && !view.members.find((m) => m.id === ticket?.playerId)?.loaded) {
+    reportedLoaded = true;
     action({ type: "loaded" });
+  }
   renderSession();
   if (started) {
     count.textContent = translate(settings.language).go;
@@ -547,6 +565,13 @@ options[3]?.addEventListener("click", () => {
   stats.showModal();
 });
 coop.onclick = () => join("cooperative");
+saveButton.onclick = () => {
+  if (ticket && socket.connected && view?.phase === "paused" && !observer) {
+    saveStatus = undefined;
+    renderProfile();
+    socket.emit("save");
+  }
+};
 resume.onclick = () => {
   if (observer) {
     localOptions = false;

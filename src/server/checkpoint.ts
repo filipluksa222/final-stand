@@ -137,7 +137,12 @@ function validInventory(c: CombatState, version: 1 | 2, difficulty: SavedGame["d
     (!c.reload || (c.reserve > 0 && c.magazine < effective(c.weapon, c.levels).capacity))
   );
 }
-export function validCheckpoint(c: Checkpoint, owner: string, active?: string) {
+export function validCheckpoint(
+  c: Checkpoint,
+  owner: string,
+  active?: string,
+  cooperative = false,
+) {
   if (
     !exact(c, [
       "version",
@@ -163,9 +168,9 @@ export function validCheckpoint(c: Checkpoint, owner: string, active?: string) {
     !integer(c.ticks, Number.MAX_SAFE_INTEGER, 1) ||
     !integer(c.balance, economy.limit) ||
     !validScore(c.score) ||
-    c.score.deaths ||
-    c.score.revives ||
-    c.score.assists ||
+    (cooperative
+      ? c.combat.selfRevive || c.score.selfRevives
+      : c.score.deaths || c.score.revives || c.score.assists) ||
     !validInventory(c.combat, c.version, c.difficulty)
   )
     return false;

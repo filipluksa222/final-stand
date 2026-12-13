@@ -261,7 +261,7 @@ function rescueFixture(wall = false) {
 
 test("only fresh nearby held input revives, release, stale rounds and movement interrupt progress", () => {
   const { sim, step, state, input, hold, command } = rescueFixture();
-  expect(state().b).toMatchObject({ life: "downed", bleed: 900, revive: 0 });
+  expect(state().b).toMatchObject({ life: "downed", bleed: 1350, revive: 0 });
   expect(state().a?.canRevive).toBe(true);
   for (const fields of [{ revive: 1 }, { progress: 120 }, { round: 0 }, { target: "b" }])
     expect(input({ ...command(), ...fields })).toBe(false);
@@ -329,9 +329,9 @@ test("resume requires a fresh hold, grants one revive at four seconds and protec
   expect(state().b?.life).toBe("downed");
 });
 
-test("bleed-out at 30 seconds stops rescue until a penalized wave-boundary respawn", () => {
+test("bleed-out at 45 seconds stops rescue until a penalized wave-boundary respawn", () => {
   const { sim, step, state, hold } = rescueFixture();
-  step(780);
+  step(1230);
   step(119, hold);
   expect(state().b).toMatchObject({ life: "downed", bleed: 1, revive: 119 });
   step(1, hold);

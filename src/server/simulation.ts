@@ -1,10 +1,11 @@
-import { maximum, openingReserve } from "../shared/combat.ts";
+import { effective, maximum, openingReserve } from "../shared/combat.ts";
 import { config } from "../shared/config.ts";
 import { economy, type Receipt } from "../shared/economy.ts";
 import { pack } from "../shared/enemies.ts";
-import { selfRevive } from "../shared/equipment.ts";
+import { grenades, selfRevive } from "../shared/equipment.ts";
 import { advance, simulate, spawn } from "../shared/movement.ts";
 import {
+  type AdminCommand,
   type Command,
   type Difficulty,
   type Frame,
@@ -59,6 +60,10 @@ class Body {
   revive = 0;
   protection = 0;
   holding = false;
+  god = false;
+  stun = 0;
+  immunity = 0;
+  burn = 0;
   combat = new Combat();
 
   ack = 0;
@@ -147,26 +152,46 @@ export class Simulation {
       score: { ...body.combat.score },
     };
   }
-  private importBoundary(body: Body, saved: Boundary, difficulty: Difficulty) {
+  onTeamBoundary?: (players: Boundary[], remaining: number) => void;
+  boundaries() {
+    return Array.from(this.bodies.values(), (body) => this.exportBoundary(body));
+  }
+  private importBoundary(body: Body, saved: Boundary) {
     this.tick = saved.ticks;
     Object.assign(body.state, saved.position, { tick: this.tick });
     body.combat.state = structuredClone(saved.combat);
     body.combat.wallet.balance = saved.balance;
     Object.assign(body.combat.score, saved.score);
-    this.waves.restore(saved.completed, saved.ticks, difficulty);
   }
-  start(ids: string[], now: number, difficulty: Difficulty = "normal", saved?: Boundary) {
+  start(
+    ids: string[],
+    now: number,
+    difficulty: Difficulty = "normal",
+    saved?: Boundary,
+    team?: Boundary[],
+    remaining?: number,
+  ) {
     if (!this.round) {
       ids.forEach((id, index) => {
         const body = new Body();
         body.combat.state.reserve = openingReserve[difficulty];
         // Keep solo centered and distribute co-op in the clear approach to the cabin.
         body.state.x += (index - (ids.length - 1) / 2) * 1.6;
-        if (saved && ids.length === 1) this.importBoundary(body, saved, difficulty);
+        const boundary = ids.length === 1 ? saved : team?.[index];
+        if (boundary) this.importBoundary(body, boundary);
         this.bodies.set(id, body);
       });
       this.waves.run.difficulty = difficulty;
-      if (!saved) this.waves.begin(this.bodies);
+      const boundary = saved ?? team?.[0];
+      if (boundary)
+        this.waves.restore(
+          boundary.completed,
+          boundary.ticks,
+          difficulty,
+          ids.length === 1,
+          remaining,
+        );
+      else this.waves.begin(this.bodies);
     }
     this.clearInput();
     this.round++;
@@ -187,18 +212,25 @@ export class Simulation {
     }
   }
   input(id: string, command: unknown, now: number) {
-    if (!this.alive(id) || !valid(command) || command.round !== this.round) return false;
+    if (
+      !this.alive(id) ||
+      this.bodies.get(id)?.stun ||
+      !valid(command) ||
+      command.round !== this.round
+    )
+      return false;
     return this.bodies.get(id)?.accept(command, now) ?? false;
   }
   combat(id: string, value: unknown, sessionId: string, now: number) {
     return (
       this.alive(id) &&
+      !this.bodies.get(id)?.stun &&
       (this.bodies.get(id)?.combat.accept(value, sessionId, this.round, this.tick, now) ?? false)
     );
   }
   transact(id: string, value: unknown, sessionId: string): Receipt {
     const body = this.bodies.get(id);
-    if (!body || !this.alive(id)) return "unavailable";
+    if (!body || body.stun || !this.alive(id)) return "unavailable";
     return transact(
       body.combat,
       body.state,
@@ -207,11 +239,89 @@ export class Simulation {
       this.round,
       (other) => (this.alive(other) ? this.bodies.get(other)?.combat : undefined),
       this.bodies.size === 1,
+      this.waves.run.difficulty,
     );
+  }
+  modify(command: AdminCommand) {
+    if (
+      !command ||
+      Object.keys(command).length !== 3 ||
+      !Number.isSafeInteger(command.value) ||
+      this.over
+    )
+      return false;
+    const { target, type, value } = command;
+    const body = this.bodies.get(target);
+    if (!body) return false;
+    const state = body.combat.state;
+    const limits = maximum(state.levels);
+    switch (type) {
+      case "skip":
+      case "wave": {
+        if (type === "skip" && (this.waves.run.phase !== "active" || value !== 0)) return false;
+        const wave = type === "skip" ? this.waves.run.wave + 1 : value;
+        if (wave < 1 || wave > 100) return false;
+        this.clearInput();
+        this.field.clearCombat();
+        this.field.clearLoot();
+        for (const p of this.bodies.values()) {
+          p.burn = p.stun = p.immunity = p.revive = 0;
+          if (p.life !== "alive") {
+            p.life = "alive";
+            p.state = spawn(p.combat.state.levels);
+            p.bleed = 0;
+            p.combat.state.health = maximum(p.combat.state.levels).health;
+          }
+        }
+        this.waves.jump(this.bodies, wave);
+        break;
+      }
+      case "money":
+        if (value < 1 || value > 100000 || body.combat.wallet.balance + value > economy.limit)
+          return false;
+        body.combat.wallet.balance += value;
+        break;
+      case "health":
+        if (value !== 0 || !this.alive(target)) return false;
+        state.health = limits.health;
+        state.healingCredit = 0;
+        break;
+      case "armor":
+        if (value !== 0) return false;
+        state.armor = limits.armor;
+        break;
+      case "ammo":
+        if (value !== 0) return false;
+        for (const slot of [state, state.stowed]) {
+          if (!slot) continue;
+          const def = effective(slot.weapon, state.levels);
+          slot.magazine = def.capacity;
+          slot.reserve =
+            slot.weapon === "pistol" ? openingReserve[this.waves.run.difficulty] : def.reserve;
+        }
+        state.reload = 0;
+        break;
+      case "god":
+        if (value !== 0 || !this.alive(target)) return false;
+        body.god = !body.god;
+        break;
+      default:
+        return false;
+    }
+    return true;
+  }
+  rescueState(id: string) {
+    const player = this.bodies.get(id);
+    return {
+      holding: player?.holding,
+      life: player?.life,
+      progress: Math.max(0, ...Array.from(this.bodies.values(), (b) => b.revive)),
+    };
   }
   private canReach(helper: Body, target: Body) {
     return (
       helper.life === "alive" &&
+      !helper.stun &&
       target.life === "downed" &&
       distance(helper.state, target.state) <= rescue.range &&
       visible(helper.state, target.state)
@@ -259,6 +369,7 @@ export class Simulation {
     for (const body of this.bodies.values()) {
       if (this.over || (!body.combat.state.health && body.life === "alive")) {
         body.combat.incapacitate();
+        body.stun = body.immunity = body.burn = 0;
         body.state.crouched = false;
         body.state.aiming = false;
         body.state.zoom = 0;
@@ -272,7 +383,7 @@ export class Simulation {
         body.bleed = body.revive = 0;
       } else if (body.life === "alive") {
         body.life = "downed";
-        body.bleed = rescue.bleed;
+        body.bleed = rescue.bleedSeconds[this.waves.run.difficulty] * config.targetHz;
         body.clear();
       }
     }
@@ -315,9 +426,26 @@ export class Simulation {
       if (this.over) return;
       this.tick++;
       const phase = this.waves.run.phase;
-      this.field.step(this.bodies, this.waves.active, (enemy, id) => this.killed(enemy, id));
+      const difficulty = this.waves.run.difficulty;
+      this.field.step(
+        this.bodies,
+        this.waves.active,
+        (enemy, id) => this.killed(enemy, id),
+        difficulty === "hard" || difficulty === "nightmare",
+      );
       for (const [id, body] of this.bodies) {
-        if (!this.alive(id)) continue;
+        if (!this.alive(id) || !body.combat.state.health) continue;
+        if (body.stun) {
+          body.clear();
+          body.combat.stop();
+          body.holding = false;
+          body.state.mode = "idle";
+          body.state.dodgeLeft = 0;
+          body.state.tick++;
+          if (!--body.stun) body.immunity = grenades.shock.immunity;
+          continue;
+        }
+        if (body.immunity) body.immunity--;
         body.tick(now, this.waves.run.difficulty);
         const shot = body.combat.step(
           id,
@@ -360,10 +488,13 @@ export class Simulation {
                 ? -0.8
                 : 0.8;
             }
+            body.stun = body.immunity = body.burn = 0;
             body.bleed = body.revive = 0;
             if (this.bodies.size > 1) body.protection = 0;
             else this.onBoundary?.(this.exportBoundary(body));
           }
+          // Both wallets and any respawns must precede the single export.
+          this.onTeamBoundary?.(this.boundaries(), this.waves.run.intermission);
         },
         () => this.afterDamage(),
       );
@@ -407,6 +538,8 @@ export class Simulation {
         score: { ...body.combat.score },
         alive: this.alive(id),
         life: body.life,
+        ...(body.stun ? { stun: body.stun } : {}),
+        ...(body.god ? { god: true } : {}),
         bleed: body.bleed,
         revive: body.revive,
         protection: body.protection,

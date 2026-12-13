@@ -43,12 +43,33 @@ export function lobby(settings: Preferences, send: (action: Action) => void) {
       dialog.showModal();
     }
     level.value = view.difficulty;
-    level.disabled = view.host !== local;
+    const team = view.team;
+    const c = team?.save;
+    const choosing = !!c && !team?.choice;
+    level.disabled = view.host !== local || team?.choice === "continue";
+    element("teamChoice").hidden =
+      !team || !!team.choice || view.phase !== "lobby" || view.host !== local;
+    element("teamInfo").textContent = c
+      ? `${labels.completed} ${c.completed} · ${labels.next} ${c.next} · ${labels[c.difficulty]}`
+      : labels.noSave;
+    const fresh = element<HTMLButtonElement>("teamNew");
+    const resume = element<HTMLButtonElement>("teamContinue");
+    fresh.textContent = labels.newGame;
+    resume.textContent = labels.continueGame;
+    resume.disabled = !c;
+    fresh.onclick = () => {
+      if (!team || (c && !window.confirm(labels.confirmNew))) return;
+      if (c) send({ type: "teamChoice", choice: "replace", choiceId: team.choiceId });
+      else if (!me.ready) send({ type: "ready", value: true });
+    };
+    resume.onclick = () => {
+      if (team && c) send({ type: "teamChoice", choice: "continue", choiceId: team.choiceId });
+    };
     const starting = view.phase === "countdown";
     dialog.classList.toggle("starting", starting);
     ready.textContent = me.ready ? labels.cancel : labels.ready;
     const validate = () => {
-      ready.disabled = !me.ready && (!me.loaded || !displayName(name.value));
+      ready.disabled = choosing || (!me.ready && (!me.loaded || !displayName(name.value)));
     };
     name.oninput = validate;
     validate();
@@ -74,15 +95,17 @@ export function lobby(settings: Preferences, send: (action: Action) => void) {
       row.append(title, state);
       slots.append(row);
     }
-    waiting.textContent = starting
-      ? `${labels.countdown} ${view.seconds}`
-      : view.members.length < config.capacity.cooperative
-        ? labels.waiting
-        : view.members.some((m) => !m.loaded)
-          ? labels.loading
-          : me.ready
-            ? labels.waitingReady
-            : labels.confirm;
+    waiting.textContent = choosing
+      ? labels.chooseTeam
+      : starting
+        ? `${labels.countdown} ${view.seconds}`
+        : view.members.length < config.capacity.cooperative
+          ? labels.waiting
+          : view.members.some((m) => !m.loaded)
+            ? labels.loading
+            : me.ready
+              ? labels.waitingReady
+              : labels.confirm;
   }
   return { show, close: () => dialog.close() };
 }

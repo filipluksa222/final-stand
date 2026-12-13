@@ -78,7 +78,8 @@ export function soundtrack(mixer: Pick<Mixer, "play" | "mix" | "stop">) {
       if (combat.reload && !old.combat.reload) mixer.play("reload", "weapons", state);
       if (!combat.magazine && old.combat.magazine) mixer.play("empty", "weapons", state);
       const mode = state.mode;
-      if (mode === "dodge" && old.state.mode !== mode) mixer.play("dodge", "environment", state, 3);
+      if (mode === "dodge" && (old.state.mode !== mode || state.dodgeLeft > old.state.dodgeLeft))
+        mixer.play("dodge", "environment", state, 3);
       if (
         (mode === "walk" || mode === "sprint") &&
         crossed(mode === "walk" ? 14 : 9) &&

@@ -201,9 +201,9 @@ test("one shell resolves eight impacts, capping overkill and counting each targe
   send("fire");
   const shot = step([a, b]);
   expect(shot?.hit).toEqual({ id: 1, zone: "body", damage: 20 });
-  expect(shot?.additional?.[0]?.hit).toEqual({ id: 2, zone: "body", damage: 140 });
-  expect([a.health, b.health, state.magazine]).toEqual([0, 10, 7]);
-  expect(combat.score).toMatchObject({ kills: 1, damage: 160 });
+  expect(shot?.additional?.[0]?.hit).toEqual({ id: 2, zone: "body", damage: 96 });
+  expect([a.health, b.health, state.magazine]).toEqual([0, 54, 7]);
+  expect(combat.score).toMatchObject({ kills: 1, damage: 116 });
   expect(a.contributions.get("a")).toBe(20);
   for (let i = 0; i < 30; i++) expect(step([a, b])).toBeUndefined();
 });

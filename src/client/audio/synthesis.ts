@@ -88,8 +88,9 @@ export const patches = {
     [310, 110, 0.1, 0.9, 0.22, 0.04],
   ],
   dodge: [
-    [440, 80, 0.32, 0.92, 0.6],
-    [140, 51, 0.18, 0.62, 0.4, 0.18],
+    [780, 300, 0.24, 1, 0.18],
+    [260, 100, 0.34, 1, 0.31, 0.045],
+    [86, 43, 0.17, 0.88, 0.39, 0.19],
   ],
   down: [[360, 65, 0.66, 0.14, 0.45]],
   revive: [
@@ -153,7 +154,9 @@ export function synth(ctx: BaseAudioContext, name: Cue | Bed) {
       const index = i + Math.floor(delay * rate);
       data[index] =
         (data[index] ?? 0) +
-        volume * Math.min(1, t * 800) * (1 - u) ** 3 * (tone * (1 - mix) + low * mix * 1.8);
+        volume *
+          (name === "dodge" ? Math.sin(Math.PI * u) ** 2 : Math.min(1, t * 800) * (1 - u) ** 3) *
+          (tone * (1 - mix) + low * mix * 1.8);
     }
   }
   if (!layers.length) {

@@ -223,8 +223,8 @@ test("co-op downing blocks controls, pays once on respawn and requires both sepa
     ),
   ).toBe(false);
   step();
-  expect(before).toMatchObject({ life: "downed", bleed: 900 });
-  expect(sim.snapshot("s").players.b).toEqual({ ...before, bleed: 899 });
+  expect(before).toMatchObject({ life: "downed", bleed: 1350 });
+  expect(sim.snapshot("s").players.b).toEqual({ ...before, bleed: 1349 });
   const e = sim.waves.active[0];
   if (!e) throw Error("Walker missing");
   e.health = 0;

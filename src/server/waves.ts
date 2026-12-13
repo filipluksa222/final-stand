@@ -117,8 +117,14 @@ export class Waves {
     this.rules = rules;
     this.random = random;
   }
-  restore(completed: number, ticks: number, difficulty: Difficulty) {
-    const total = count(completed, true, this.rules, difficulty);
+  restore(
+    completed: number,
+    ticks: number,
+    difficulty: Difficulty,
+    solo = true,
+    remaining = this.rules.intermission,
+  ) {
+    const total = count(completed, solo, this.rules, difficulty);
     this.run = {
       phase: "intermission",
       wave: completed,
@@ -130,7 +136,7 @@ export class Waves {
       pending: 0,
       ready: [],
       bossWave: completed % this.rules.bossInterval === 0,
-      intermission: this.rules.intermission,
+      intermission: remaining,
     };
   }
   begin(players: ReadonlyMap<string, Survivor>) {
@@ -143,6 +149,14 @@ export class Waves {
     r.ready = [];
     r.intermission = r.killed = this.spawnIn = 0;
     this.spawn(players);
+  }
+  jump(players: ReadonlyMap<string, Survivor>, wave: number) {
+    this.active = [];
+    this.hazards = [];
+    this.run.phase = "intermission";
+    this.run.wave = wave - 1;
+    this.run.completed = wave - 1;
+    this.begin(players);
   }
   private spawn(players: ReadonlyMap<string, Survivor>) {
     const { caps, locations, spawnInterval, spawnDelay } = this.rules;

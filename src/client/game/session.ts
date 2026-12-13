@@ -88,11 +88,13 @@ export function startGame(
     resize();
   }
   const combat = combatView(scene, container, settings);
-  const actors = participants(scene, container);
+  const actors = participants(scene, container, settings, ui.watching);
   let player: ReturnType<typeof actors.sync>;
   const prediction = new Prediction();
   let confirmed = spawn();
   let reviveHeld = false;
+  let sentHold = false,
+    nextHold = 0;
   let alive = true,
     run: Run | undefined,
     members: Member[] = [];
@@ -121,7 +123,8 @@ export function startGame(
       resetInput();
       prediction.reset(sample);
     }
-    if (!sample.canRevive) reviveHeld = false;
+    if (!sample.canRevive) reviveHeld = sentHold = false;
+    if (sample.stun) resetInput();
     combat.apply(frame, local, reset);
     if (!ui.watching) shop.update(frame, local, members);
     if (run.phase === "over") suspend();
@@ -168,7 +171,7 @@ export function startGame(
     shop.update(latest, local, members);
   }
   function press(type: Intent["type"]) {
-    if (alive && !paused && !disposed)
+    if (alive && !paused && !disposed && !latest?.players[local]?.stun)
       ui.combat({
         type,
         sessionId,
@@ -235,7 +238,8 @@ export function startGame(
     }),
   });
   function tick() {
-    if (!alive || ui.watching) return;
+    if (!alive || ui.watching || latest?.players[local]?.stun) return;
+    if (reviveHeld && !sentHold) rescue(true);
     const command = prediction.predict(input, round);
     if (diagnostic && !document.hidden) perf.input(command.seq, performance.now());
     ui.send(command);
@@ -244,20 +248,24 @@ export function startGame(
   function draw(dt: number) {
     if (!player) return;
     const root = player.root;
-    const state = prediction.state;
-    const visual = prediction.visual(remainder, dt);
-    root.position.set(visual.x, 0, visual.z);
-    root.rotation.y = -visual.yaw;
+    actors.animate(performance.now(), dt);
+    const state = actors.pose(local) ?? prediction.state;
     const life = latest?.players[local]?.life;
     const shown = preview(recoil, ((performance.now() - recoilAt) * config.targetHz) / 1000);
     const aim = ui.watching
       ? { yaw: input.yaw, pitch: keys.pitch }
       : displaced(input.yaw, keys.pitch, shown);
-    player.pose(state, dt, aim.pitch, remainder, life === "downed");
-    const observer =
+    if (!ui.watching) {
+      const visual = prediction.visual(remainder, dt);
+      root.position.set(visual.x, 0, visual.z);
+      root.rotation.y = -visual.yaw;
+      player.pose(state, dt, aim.pitch, remainder, life === "downed");
+    }
+    const target =
       life === "dead" && latest
-        ? Object.values(latest.players).find((p) => p.alive)?.state
+        ? Object.keys(latest.players).find((id) => latest?.players[id]?.alive)
         : undefined;
+    const observer = target ? actors.pose(target) : undefined;
     const distance = follow(
       observer ?? root.position,
       observer?.yaw ?? aim.yaw,
@@ -292,7 +300,7 @@ export function startGame(
       stamina = value;
       ui.stamina(value, max);
     }
-    actors.draw(camera, dt, performance.now());
+    actors.draw(camera, paused);
     combat.draw(camera, dt);
     renderer.render(scene, camera);
   }
@@ -345,8 +353,12 @@ export function startGame(
   }
   function rescue(held: boolean) {
     reviveHeld = held;
-    if (!paused && !disposed && alive && run?.phase === "active")
-      ui.revive(sessionId, round, run.wave, held);
+    if (paused || disposed || !alive || run?.phase !== "active" || held === sentHold) return;
+    // Release immediately. Collapse switch bounce into one new press if still held.
+    if (held && performance.now() < nextHold) return;
+    sentHold = held;
+    if (held) nextHold = performance.now() + 100;
+    ui.revive(sessionId, round, run.wave, held);
   }
   function resetInput() {
     releaseTrigger();
@@ -368,6 +380,7 @@ export function startGame(
     hideMetrics();
     rebase();
     ui.mixer.stop();
+    actors.hideLabels();
     renderer.setAnimationLoop(null);
     const held = reviveHeld;
     resetInput();
@@ -412,6 +425,8 @@ export function startGame(
     if (!round && frame.round) input.yaw = frame.players[id]?.state.yaw ?? 0;
     if (round !== frame.round) {
       rebase();
+      sentHold = false;
+      nextHold = 0;
       orderSeq = combatSeq = 0;
     }
     round = frame.round;
@@ -448,7 +463,7 @@ export function startGame(
     confirmed = sample.state;
     const now = performance.now();
     if (diagnostic && !document.hidden) perf.snapshot(now, frame.tickIntervalMs);
-    if (ui.watching) prediction.reset(sample);
+    if (ui.watching || sample.stun) prediction.reset(sample);
     else if (alive) {
       const old = prediction.state;
       prediction.reconcile(sample);
@@ -510,7 +525,12 @@ export function startGame(
         return;
       }
       if (paused) {
-        if (event.code === "KeyE" && !event.repeat && latest?.players[local]?.canRevive)
+        if (
+          !(event.target instanceof HTMLInputElement) &&
+          event.code === "KeyE" &&
+          !event.repeat &&
+          latest?.players[local]?.canRevive
+        )
           reviveHeld = true;
         return;
       }

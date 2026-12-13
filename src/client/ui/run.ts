@@ -43,8 +43,11 @@ export function showRun(frame: Frame, id: string, members: Member[], settings: P
   const danger = frame.hazards.some(
     (h) => Math.hypot(me.state.x - h.x, me.state.z - h.z) <= toxicZone.radius,
   );
-  element("danger").hidden = !me.alive || (!danger && !me.protection);
-  text("danger", me.protection ? t.protected : t.poison);
+  element("danger").hidden = !me.alive || (!danger && !me.protection && !me.stun);
+  text(
+    "danger",
+    me.stun ? `${t.stunned} · ${secondsLeft(me.stun)} s` : me.protection ? t.protected : t.poison,
+  );
   text("remaining", `${t.remaining} ${run.total - run.killed}`);
   text("kills", `${t.kills} ${me.score.kills}`);
   element("transition").hidden = run.phase !== "intermission";

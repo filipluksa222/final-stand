@@ -30,10 +30,10 @@ export const handling = {
 // Angles are radians. Growth and bloom are per previous shot up to the heat limit.
 export const profiles = {
   pistol: { up: 0.031, side: 0.008, growth: 0.08, bloom: 0.003, delay: 5, recovery: 9 },
-  smg: { up: 0.011, side: 0.007, growth: 0.06, bloom: 0.002, delay: 4, recovery: 10 },
+  smg: { up: 0.011 * 0.8, side: 0.007 * 0.8, growth: 0.06, bloom: 0.002, delay: 4, recovery: 10 },
   shotgun: { up: 0.075, side: 0.014, growth: 0.04, bloom: 0.004, delay: 8, recovery: 16 },
-  ar: { up: 0.018, side: 0.008, growth: 0.08, bloom: 0.0025, delay: 5, recovery: 11 },
-  lmg: { up: 0.022, side: 0.012, growth: 0.14, bloom: 0.004, delay: 6, recovery: 15 },
+  ar: { up: 0.018 * 0.67, side: 0.008 * 0.67, growth: 0.08, bloom: 0.0025, delay: 5, recovery: 11 },
+  lmg: { up: 0.022 * 0.67, side: 0.012 * 0.67, growth: 0.14, bloom: 0.004, delay: 6, recovery: 15 },
   sniper: { up: 0.09, side: 0.016, growth: 0.04, bloom: 0.004, delay: 9, recovery: 18 },
 };
 export function steady() {

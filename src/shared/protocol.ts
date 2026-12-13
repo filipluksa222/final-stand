@@ -52,7 +52,7 @@ export interface Frame extends Snapshot {
 
 export type Life = "alive" | "downed" | "dead";
 export const rescue = {
-  bleed: 30 * config.targetHz,
+  bleedSeconds: { easy: 60, normal: 45, hard: 30, nightmare: 15 },
   hold: 4 * config.targetHz,
   range: 2.5,
   protection: 2 * config.targetHz,
@@ -104,6 +104,8 @@ export interface Snapshot {
       balance: number;
       alive: boolean;
       life: Life;
+      stun?: number;
+      god?: boolean;
       bleed: number;
       revive: number;
       protection: number;
@@ -126,6 +128,8 @@ export interface Member {
   ready: boolean;
 }
 export interface SessionView {
+  team?: { choiceId: string; save?: SavedGame; choice?: SoloChoice };
+  cheated?: boolean;
   mode: Mode;
   phase: Phase;
   difficulty: Difficulty;
@@ -140,6 +144,7 @@ export interface Ticket {
   token: string;
 }
 export type Action =
+  | { type: "teamChoice"; choice: SoloChoice; choiceId: string }
   | { type: "revive"; sessionId: string; round: number; wave: number; held: boolean }
   | { type: "nextWave"; sessionId: string; round: number; wave: number }
   | { type: "loaded" | "pause" | "resume" | "leave" }
@@ -147,7 +152,15 @@ export type Action =
   | { type: "rename"; value: string }
   | { type: "difficulty"; value: Difficulty };
 
+export type AdminCommand = {
+  target: string;
+  type: "money" | "health" | "armor" | "ammo" | "god" | "skip" | "wave";
+  value: number;
+};
 export interface ClientEvents {
+  authenticate: (password: string) => void;
+  admin: (command: AdminCommand) => void;
+  save: () => void;
   transact: (request: Transaction) => void;
   join: (mode: Mode, name: string, difficulty?: Difficulty, choice?: SoloChoice) => void;
   spectate: () => void;
@@ -169,6 +182,8 @@ export type Failure =
   | "occupied"
   | "ended";
 export interface ServerEvents {
+  adminAccess: (state: "locked" | "authorized" | "denied" | "invalid" | "applied") => void;
+  blocked: () => void;
   observing: (sessionId: string, playerId: string) => void;
   profile: (view: ProfileView) => void;
   persistence: (status: SaveStatus) => void;
@@ -213,5 +228,14 @@ export interface ProfileView {
   records: Records[];
   recent: Result[];
 }
-export type SaveStatus = "saving" | "saved" | "saveFailed" | "invalidSave";
+export type SaveStatus =
+  | "saveBusy"
+  | "noSave"
+  | "lastWave"
+  | "development"
+  | "unchanged"
+  | "saving"
+  | "saved"
+  | "saveFailed"
+  | "invalidSave";
 export type SoloChoice = "continue" | "replace";

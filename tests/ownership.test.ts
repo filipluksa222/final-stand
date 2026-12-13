@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { io, type Socket } from "socket.io-client";
 import { expect, type TestContext, test, vi } from "vitest";
@@ -84,7 +85,19 @@ async function setup({ onTestFinished }: TestContext, secure = false) {
     app = start(new JsonStorage(temp.directory));
     await listen();
   }
-  return { url, writes, client, connect, restart, tick };
+  return {
+    url,
+    writes,
+    client,
+    connect,
+    restart,
+    tick,
+    advance: (ms: number) => {
+      now += ms;
+    },
+    storage,
+    diagnostics: app.diagnostics,
+  };
 }
 
 test("bootstrap enforces same-origin POST and sets a persistent host-only secure cookie behind HTTPS", async (ctx) => {
@@ -295,3 +308,264 @@ test("authoritative solo save, spectator restrictions, discarded progress and ow
   recovery.s.emit("action", { type: "leave" });
   expect((await ended).phase).toBe("ended");
 });
+
+async function joinCoop(s: Socket) {
+  const admission = receive(s, "admitted");
+  s.emit("join", "cooperative", "Ana");
+  const ticket = await admission;
+  const loaded = receive(s, "session");
+  s.emit("action", { type: "loaded" });
+  await loaded;
+  await barrier(s);
+  return ticket;
+}
+async function begin(a: Socket, b: Socket, advance: (ms: number) => void) {
+  const countdown = phase(a, "countdown");
+  for (const s of [a, b]) s.emit("action", { type: "ready", value: true });
+  await countdown;
+  const started = phase(a, "running");
+  advance(3000);
+  return (await started).snapshot;
+}
+function saved(s: Socket) {
+  return new Promise<void>((resolve, reject) => {
+    const watch = (value: string) => {
+      if (value === "saving") return;
+      s.off("persistence", watch);
+      if (value === "saved") resolve();
+      else reject(Error(value));
+    };
+    s.on("persistence", watch);
+  });
+}
+test("a real pair saves both wallets, resumes reversed after restart and never reapplies rewards", async (ctx) => {
+  const { url, connect, restart, tick, advance, storage } = await setup(ctx);
+  const owners = await Promise.all([cookie(url), cookie(url), cookie(url)] as const);
+  const a = (await connect(owners[0])).s,
+    b = (await connect(owners[1])).s;
+  const host = await joinCoop(a),
+    peer = await joinCoop(b);
+  a.emit("action", { type: "difficulty", value: "easy" });
+  await barrier(a);
+  let frame = await begin(a, b, advance);
+  const pause = phase(a, "paused");
+  a.emit("action", { type: "pause" });
+  await pause;
+  const none = receive(b, "persistence");
+  b.emit("save");
+  expect(await none).toBe("noSave");
+  const back = phase(a, "running");
+  for (const s of [a, b]) s.emit("action", { type: "resume" });
+  frame = (await back).snapshot;
+  const stored = saved(b);
+  for (let seq = 1; seq <= 6; seq++) {
+    a.emit("combat", {
+      sessionId: host.sessionId,
+      round: frame.round,
+      type: "fire",
+      tick: frame.tick,
+      seq,
+      yaw: 0.17,
+      pitch: -0.14 - (frame.players[host.playerId]?.recoil?.pitch ?? 0),
+    });
+    frame = await tick(a);
+    if (seq < 6) {
+      frame = await tick(a);
+      frame = await tick(a);
+    }
+  }
+  expect(frame.run.phase).toBe("intermission");
+  await stored;
+  const send = receive(a, "receipt");
+  a.emit("transact", {
+    type: "send",
+    round: frame.round,
+    sessionId: host.sessionId,
+    recipient: peer.playerId,
+    amount: 50,
+    seq: 1,
+  });
+  expect(await send).toBe("sent");
+  a.emit("combat", {
+    sessionId: host.sessionId,
+    round: frame.round,
+    type: "reload",
+    tick: frame.tick,
+    seq: 7,
+    yaw: 0,
+    pitch: 0,
+  });
+  await tick(a);
+  const frozen = phase(a, "paused");
+  a.emit("action", { type: "pause" });
+  const before = (await frozen).snapshot;
+  expect(before.players[host.playerId]).toMatchObject({ balance: 725, combat: { magazine: 6 } });
+  expect(before.players[host.playerId]?.combat.reload).toBeGreaterThan(0);
+  expect(before.players[peer.playerId]?.balance).toBe(775);
+  const manual = saved(a);
+  b.emit("save");
+  await manual;
+  const duplicate = receive(a, "persistence");
+  a.emit("save");
+  expect(await duplicate).toBe("unchanged");
+  const spy = vi.spyOn(storage, "team");
+  const visitor = (await connect(owners[2])).s;
+  visitor.emit("save");
+  await barrier(visitor);
+  expect(spy).not.toHaveBeenCalled();
+  await restart();
+  const other = (await connect(owners[2])).s;
+  const denied = receive(other, "rejected");
+  other.emit("join", "cooperative", "Ana", "easy", "continue");
+  expect(await denied).toBe("invalidSave");
+  const hostAgain = (await connect(owners[1])).s;
+  const first = await joinCoop(hostAgain);
+  await joinCoop(other);
+  const unrelated = receive(other, "session");
+  other.emit("action", { type: "rename", value: "Other" });
+  expect((await unrelated).team?.save).toBeUndefined();
+  other.emit("action", { type: "leave" });
+  await barrier(other);
+  const returning = (await connect(owners[0])).s;
+  const offer = receive(hostAgain, "session");
+  const second = await joinCoop(returning);
+  const team = (await offer).team;
+  expect(team?.save).toMatchObject({ completed: 1, next: 2, difficulty: "easy" });
+  expect(JSON.stringify(team)).not.toMatch(/[0-9a-f]{64}/);
+  returning.emit("action", { type: "teamChoice", choice: "continue", choiceId: team?.choiceId });
+  await barrier(returning);
+  const chosen = receive(hostAgain, "session");
+  hostAgain.emit("action", { type: "teamChoice", choice: "continue", choiceId: team?.choiceId });
+  expect((await chosen).team?.choice).toBe("continue");
+  const restored = await begin(hostAgain, returning, advance);
+  expect(restored.run).toEqual(before.run);
+  for (const [prior, current] of [
+    [host, second],
+    [peer, first],
+  ] as const) {
+    const old = before.players[prior.playerId];
+    expect(restored.players[current.playerId]).toMatchObject({
+      combat: old?.combat,
+      balance: old?.balance,
+      score: old?.score,
+    });
+  }
+  for (const s of [hostAgain, returning])
+    s.emit("action", {
+      type: "nextWave",
+      round: restored.round,
+      sessionId: first.sessionId,
+      wave: 1,
+    });
+  await barrier(returning);
+  const next = await tick(hostAgain);
+  expect(next.run.wave).toBe(2);
+  expect(next.players[first.playerId]?.balance).toBe(775);
+  const paused = phase(hostAgain, "paused");
+  hostAgain.emit("action", { type: "pause" });
+  await paused;
+  const kept = receive(hostAgain, "persistence");
+  hostAgain.emit("save");
+  expect(await kept).toBe("lastWave");
+});
+test("control flooding revokes recovery and reports fixed diagnostics only", async (ctx) => {
+  const { url, connect, client, diagnostics } = await setup(ctx);
+  const key = await cookie(url);
+  const { s } = await connect(key);
+  const closed = new Promise((resolve) => s.once("disconnect", resolve));
+  for (let i = 0; i < 31; i++) s.emit("action", { type: "revive", held: true });
+  await closed;
+  expect(diagnostics).toMatchObject([{ abusive: true, events: { revive: 31 }, phase: "menu" }]);
+  const retry = client(key);
+  const error = new Promise<Error>((resolve) => retry.once("connect_error", resolve));
+  retry.connect();
+  expect((await error).message).toBe("blocked");
+});
+test.for([false, true])(
+  "development controls require a configured host, enabled=%s",
+  async (enabled, ctx) => {
+    const secret = randomUUID();
+    vi.stubEnv("FINAL_STAND_DEV_ADMIN", enabled ? "1" : undefined);
+    vi.stubEnv("FINAL_STAND_DEV_ADMIN_PASSWORD", secret);
+    ctx.onTestFinished(() => {
+      vi.unstubAllEnvs();
+    });
+    const { url, connect, advance, storage } = await setup(ctx);
+    const profile = await cookie(url);
+    const a = (await connect(profile)).s,
+      b = (await connect(await cookie(url))).s;
+    const host = await joinCoop(a),
+      peer = await joinCoop(b);
+    await begin(a, b, advance);
+    const access: string[] = [],
+      guest: string[] = [];
+    a.on("adminAccess", (v) => access.push(v));
+    b.on("adminAccess", (v) => guest.push(v));
+    const paused = phase(a, "paused");
+    b.emit("action", { type: "pause" });
+    await paused;
+    const money = { target: peer.playerId, type: "money", value: 500 };
+    b.emit("authenticate", secret);
+    b.emit("admin", money);
+    a.emit("admin", money);
+    await Promise.all([barrier(a), barrier(b)]);
+    expect(guest).toEqual([]);
+    expect(access).toEqual(enabled ? ["locked"] : []);
+    a.emit("authenticate", randomUUID());
+    a.emit("authenticate", secret);
+    await barrier(a);
+    if (!enabled) {
+      expect(access).toEqual([]);
+      return;
+    }
+    expect(access.slice(-2)).toEqual(["denied", "authorized"]);
+    for (const command of [
+      { ...money, value: -1 },
+      { ...money, value: 1.5 },
+      { ...money, target: "invalid" },
+      { ...money, type: "wave", value: 101 },
+    ]) {
+      const invalid = receive(a, "adminAccess");
+      a.emit("admin", command);
+      expect(await invalid).toBe("invalid");
+    }
+    const writes = vi.spyOn(storage, "team");
+    for (const [type, value] of [
+      ["money", 500],
+      ["health", 0],
+      ["armor", 0],
+      ["ammo", 0],
+      ["god", 0],
+      ["skip", 0],
+      ["wave", 10],
+    ] as const) {
+      const changed = receive(b, "session");
+      a.emit("admin", { ...money, type, value });
+      const view = await changed;
+      expect(view.cheated).toBe(true);
+      expect(view.snapshot.players[peer.playerId]?.balance).toBe(1000);
+      expect(view.snapshot.players[host.playerId]?.score.earnings).toBe(0);
+      if (type === "wave") {
+        expect(view.snapshot.run).toMatchObject({ wave: 10, bossWave: true });
+        expect(view.snapshot.players[peer.playerId]?.god).toBe(true);
+        expect(view.snapshot.enemies.length).toBeLessThanOrEqual(60);
+      }
+    }
+    const status = receive(a, "persistence");
+    a.emit("save");
+    expect(await status).toBe("development");
+    expect(writes).not.toHaveBeenCalled();
+    const lost = phase(b, "reconnecting");
+    a.close();
+    await lost;
+    const reconnect = (await connect(profile)).s;
+    const locked = receive(reconnect, "adminAccess");
+    reconnect.emit("restore", host);
+    expect(await locked).toBe("locked");
+    for (let i = 0; i < 3; i++) reconnect.emit("authenticate", randomUUID());
+    await barrier(reconnect);
+    const denied = receive(reconnect, "adminAccess");
+    reconnect.emit("authenticate", secret);
+    expect(await denied).toBe("denied");
+  },
+);

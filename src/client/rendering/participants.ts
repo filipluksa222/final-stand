@@ -1,24 +1,36 @@
 import { type PerspectiveCamera, type Scene, Vector3 } from "three";
-import { spawn } from "../../shared/movement.ts";
+import { type PlayerState, spawn } from "../../shared/movement.ts";
 import type { Frame, Member, Snapshot } from "../../shared/protocol.ts";
 import { RemoteBuffer } from "../game/sync.ts";
+import { translate } from "../ui/language.ts";
+import type { Preferences } from "../ui/settings.ts";
 import { character } from "./character.ts";
 
 interface Actor {
   accent: number;
   model: ReturnType<typeof character>;
   marker?: HTMLElement;
+  reload: HTMLElement;
+  loading?: boolean;
+  remote: boolean;
+  pose?: PlayerState;
   downed?: boolean;
   dead?: boolean;
   buffer: RemoteBuffer;
 }
 
-export function participants(scene: Scene, container: HTMLElement) {
+export function participants(
+  scene: Scene,
+  container: HTMLElement,
+  settings: Preferences,
+  watching: boolean,
+) {
   const actors = new Map<string, Actor>();
   const point = new Vector3();
 
   function remove(id: string, actor: Actor) {
     actor.marker?.remove();
+    actor.reload.remove();
     actor.model.dispose();
     actors.delete(id);
   }
@@ -31,7 +43,17 @@ export function participants(scene: Scene, container: HTMLElement) {
         actor = undefined;
       }
       if (!actor) {
-        actor = { accent: index, model: character(scene, index), buffer: new RemoteBuffer() };
+        const reload = document.createElement("span");
+        reload.hidden = true;
+        reload.className = "reloadLabel";
+        container.append(reload);
+        actor = {
+          reload,
+          remote: watching || id !== local,
+          accent: index,
+          model: character(scene, index),
+          buffer: new RemoteBuffer(),
+        };
         if (id !== local) {
           actor.marker = document.createElement("span");
           actor.marker.className = "marker";
@@ -44,6 +66,7 @@ export function participants(scene: Scene, container: HTMLElement) {
       const p = frame.players[id]?.state ?? spawn();
       actor.model.root.position.set(p.x, 0, p.z);
       actor.model.root.rotation.y = -p.yaw;
+      actor.model.facing.reset(p.yaw);
       actor.model.pose(p, 0, 0, 1);
     });
     push(frame, performance.now());
@@ -54,40 +77,63 @@ export function participants(scene: Scene, container: HTMLElement) {
       const actor = actors.get(id);
       actor?.model.updateWeapon(
         combat,
-        frame.shots?.find((s) => s.shooter === id),
+        frame.shots?.findLast((s) => s.shooter === id),
         !!frame.players[id]?.canRevive && Object.values(frame.players).some((p) => p.revive > 0),
         life === "dead",
       );
-      if (actor?.marker) {
-        if (!actor.model.root.visible || actor.downed !== (life === "downed"))
+      if (!actor) continue;
+      actor.loading = frame.players[id]?.alive && combat.reload > 0 && !combat.switching;
+      if (actor.remote) {
+        if (actor.dead !== (life === "dead") || actor.downed !== (life === "downed"))
           actor.buffer = new RemoteBuffer();
         actor.dead = life === "dead";
         actor.downed = life === "downed";
-        actor.marker.classList.toggle("downed", actor.downed);
+        actor.marker?.classList.toggle("downed", actor.downed);
         actor.model.root.visible = true;
-        actor.buffer.push(state, now);
+        actor.buffer.push({ ...state, tick: frame.tick }, now);
       }
     }
   }
-  function draw(camera: PerspectiveCamera, dt: number, now: number) {
-    camera.updateMatrixWorld();
-    for (const { model, marker, buffer, downed, dead } of actors.values()) {
-      if (!marker) continue;
-      const p = buffer.sample(now);
-      if (!p || !model.root.visible) {
-        marker.hidden = true;
-        continue;
-      }
+  function animate(now: number, dt: number) {
+    for (const actor of actors.values()) {
+      if (!actor.remote) continue;
+      const p = actor.buffer.sample(now);
+      actor.pose = p;
+      if (!p) continue;
+      const { model } = actor;
       model.root.position.set(p.x, 0, p.z);
       model.root.rotation.y = -p.yaw;
-      model.pose(p, dt, 0, 1, downed);
-      point.set(p.x, downed ? 1.4 : p.crouched ? 1.7 : 2.1, p.z).project(camera);
-      const hidden =
-        !!dead || Math.abs(point.z) > 1 || Math.abs(point.x) > 1 || Math.abs(point.y) > 1;
-      if (marker.hidden !== hidden) marker.hidden = hidden;
-      if (hidden) continue;
-      marker.style.left = `${(1 + point.x) * 50}%`;
-      marker.style.top = `${(1 - point.y) * 50}%`;
+      model.pose(p, dt, 0, 1, actor.downed);
+    }
+  }
+  function place(node: HTMLElement, visible: boolean, above = 0) {
+    if (node.hidden === visible) node.hidden = !visible;
+    if (!visible) return;
+    const left = `${Math.round(((1 + point.x) * innerWidth) / 2)}px`;
+    const top = `${Math.round(((1 - point.y) * innerHeight) / 2 - above)}px`;
+    if (node.style.left !== left) node.style.left = left;
+    if (node.style.top !== top) node.style.top = top;
+  }
+  function draw(camera: PerspectiveCamera, paused: boolean) {
+    camera.updateMatrixWorld();
+    for (const { model, marker, dead, reload, loading } of actors.values()) {
+      if (!marker && !loading && reload.hidden) continue;
+      model.head.getWorldPosition(point);
+      point.y += 0.54;
+      point.project(camera);
+      const visible =
+        model.root.visible &&
+        !dead &&
+        Math.abs(point.z) <= 1 &&
+        Math.abs(point.x) <= 1 &&
+        Math.abs(point.y) <= 1;
+      if (marker) place(marker, visible);
+      const show = !!loading && visible && !paused;
+      if (show) {
+        const label = `${translate(settings.language).reloading}...`;
+        if (reload.textContent !== label) reload.textContent = label;
+      }
+      place(reload, show, marker ? 30 : 0);
     }
   }
   function positions() {
@@ -102,6 +148,11 @@ export function participants(scene: Scene, container: HTMLElement) {
     push,
     draw,
     positions,
+    animate,
+    pose: (id: string) => actors.get(id)?.pose,
+    hideLabels() {
+      for (const { reload } of actors.values()) if (!reload.hidden) reload.hidden = true;
+    },
     dispose() {
       for (const [id, actor] of actors) remove(id, actor);
     },
