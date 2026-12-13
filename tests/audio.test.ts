@@ -278,3 +278,16 @@ it("reports bounded acknowledgement, correction and tick samples without reusing
   meter.reset();
   expect(report().ackMs.samples).toBe(0);
 });
+it("a confirmed roll has one positional cue and a soft attack", () => {
+  const { context } = graph();
+  const data = synth(context as unknown as AudioContext, "dodge").getChannelData(0);
+  expect(Math.max(...data.slice(0, 220).map(Math.abs))).toBeLessThan(0.02);
+  expect(Math.max(...data.map(Math.abs))).toBeGreaterThan(0.1);
+  const { sound, frame, mixer } = frames();
+  const next = structuredClone(frame);
+  const player = next.players.a;
+  if (!player) throw Error("missing player");
+  player.state.mode = "dodge";
+  for (let tick = 1; tick <= 10; tick++) sound.apply({ ...next, tick }, "a");
+  expect(mixer.play.mock.calls).toEqual([["dodge", "environment", player.state, 3]]);
+});

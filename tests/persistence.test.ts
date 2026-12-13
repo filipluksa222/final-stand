@@ -549,3 +549,106 @@ test("v2 boundary preserves fractional reload, switch lock, bonus reserve, stami
     );
   }
 });
+
+test("pair writes are atomic, ordered and independent from solo, including a failed replacement and defeat", async ({
+  onTestFinished,
+}) => {
+  const temp = temporary();
+  onTestFinished(temp.dispose);
+  const store = new JsonStorage(temp.directory);
+  await store.create(id);
+  await store.create(other);
+  const solo = checkpoint();
+  await store.update(id, (p) => {
+    startRun(p, "singleplayer", solo.runId);
+    return saveWave(p, solo);
+  });
+  const notices: string[] = [];
+  const persistence = new Persistence(store, (owner, status) => {
+    if (owner === id) notices.push(status);
+  });
+  const current = await persistence.team([id, other]);
+  const stale = await persistence.team([other, id]);
+  const run = randomUUID();
+  const sim = new Simulation(encounter, () => 0);
+  sim.start(["a", "b"], 0);
+  const enemy = sim.waves.active[0];
+  assert(enemy);
+  enemy.health = 0;
+  for (let i = 0; i < 24; i++) sim.waves.hazards.push({ id: i, x: 1.9, z: 11, remaining: 1 });
+  sim.onTeamBoundary = (players, left) => current.checkpoint(run, "normal", players, left);
+  sim.update(34);
+  expect(notices).toEqual(["saving"]);
+  await persistence.drain();
+  expect(notices).toEqual(["saving", "saved"]);
+  const resume = await persistence.team([other, id]);
+  const original = resume.previous;
+  assert(original?.save);
+  expect(original.save.players[0]?.balance).toBe(725);
+  expect(original.save.players[1]).toMatchObject({
+    balance: 580,
+    combat: { health: 75, armor: 15 },
+    score: { deaths: 1 },
+  });
+  expect(resume.waiting).toBe(true);
+  expect(resume.select("continue")).toBe(true);
+  expect(resume.select("replace")).toBe(false);
+  expect(resume.owners).toEqual([id, other]);
+  expect((await store.read(id)).checkpoint).toEqual(solo);
+  const malformed = structuredClone(original);
+  assert(malformed.save?.players[1]);
+  malformed.save.players[1].ticks++;
+  await expect(store.team(original.teamId, () => malformed)).rejects.toThrow(InvalidProfile);
+  const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+  onTestFinished(() => quiet.mockRestore());
+  sim.update(134);
+  const players = sim.boundaries();
+  vi.mocked(rename).mockRejectedValueOnce(new Error("storage failure"));
+  resume.checkpoint(run, "normal", players, 597);
+  await persistence.drain();
+  expect(notices.at(-1)).toBe("saveFailed");
+  expect(await store.team(original.teamId)).toEqual(original);
+  stale.checkpoint(randomUUID(), "normal", players, 597);
+  await persistence.drain();
+  expect(notices.at(-1)).toBe("invalidSave");
+  expect(await store.team(original.teamId)).toEqual(original);
+  resume.checkpoint(run, "normal", players, 597);
+  const results = new Map(
+    [id, other].map((owner) => [owner, { ...result(), mode: "cooperative" as const }]),
+  );
+  resume.write(resume.file(run, null), results);
+  await persistence.drain();
+  const fresh = new JsonStorage(temp.directory);
+  expect((await fresh.team(original.teamId))?.save).toBeNull();
+  for (const owner of [id, other]) expect((await fresh.read(owner)).recent).toHaveLength(1);
+  expect((await fresh.read(id)).checkpoint).toEqual(solo);
+  expect((await readdir(temp.directory)).filter((name) => name.startsWith("team-"))).toHaveLength(
+    1,
+  );
+  expect(quiet).toHaveBeenCalled();
+});
+test("admin changes freeze ordinary checkpoints and exclude the run from finalization", () => {
+  let now = 0;
+  const events = { checkpoint: vi.fn(), complete: vi.fn() };
+  const manager = new SessionManager(
+    () => now,
+    { ...encounter, locations: [{ x: 0, z: 10 }], safeDistance: 0, spawnDelay: 0, solo: 1 },
+    events,
+  );
+  const ticket = manager.join("a", "singleplayer", "Ana", "normal", id);
+  assert(typeof ticket !== "string");
+  manager.action("a", { type: "loaded" });
+  manager.action("a", { type: "pause" });
+  const command = { target: ticket.playerId, type: "money" as const, value: 10 };
+  expect(manager.admin("a", command)).toBe(true);
+  expect(manager.save("a")).toBe("development");
+  manager.action("a", { type: "resume" });
+  let ended = false;
+  for (let i = 0; i < 400 && !ended; i++) {
+    now += 100;
+    ended = manager.update()?.run.phase === "over";
+  }
+  expect(ended).toBe(true);
+  expect(events.checkpoint).not.toHaveBeenCalled();
+  expect(events.complete).not.toHaveBeenCalled();
+});

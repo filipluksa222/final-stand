@@ -7,6 +7,7 @@ import { distance, grid, visible } from "./navigation.ts";
 
 export interface Survivor {
   state: Position;
+  god?: boolean;
   protection?: number;
   combat: { state: CombatState };
 }
@@ -100,7 +101,7 @@ function steer(e: Walker, goal: Position, horde: Walker[], speed: number) {
 }
 
 export function hurt(p: Survivor, damage: number) {
-  if (!p.protection && p.combat.state.health)
+  if (!p.god && !p.protection && p.combat.state.health)
     Object.assign(p.combat.state, resolveDamage(p.combat.state, damage));
 }
 

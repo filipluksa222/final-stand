@@ -2,7 +2,7 @@
 
 Browser-based 3D third-person horde survival shooter with singleplayer and online co-op.
 
-**v0.9.1-alpha.1 · Movement & Gunplay** adds crouch, recoil, moving reloads and a performance display. Play solo or survive with a teammate in a 60 × 60 m clearing. The server hosts one run at a time. Both cabin entrances work for players and enemies.
+**v0.9.1-alpha.1.1 · CO-OP Playtest Refinement & Stability** adds team saves, bounded automatic reconnection, smoother observation and difficulty-specific rescue rules. Play solo or survive with a teammate in a 60 × 60 m clearing. The server hosts one run at a time. Both cabin entrances work for players and enemies.
 
 ![Co-op at sunset on wave ten](docs/visuals/horde.jpg)
 
@@ -53,11 +53,11 @@ Fast orange Runners join on wave 3, armored Brutes on wave 5 and green Toxics on
 
 On Normal the first wave has 8 Walkers solo or 12 in co-op. Remaining includes enemies still to spawn. Everyone earns 225 for the first clear. Move during the 20-second break or vote Ready to start early. Supplies carry over. Dead and downed teammates return with 75% of maximum health and 30% of maximum armor, keeping weapons, ammunition, upgrades and grenades after losing 20% of their post-reward balance, rounded down.
 
-In co-op you have 30 seconds to reach a downed teammate and finish a rescue. Stay within 2.5 m with a clear path and hold **E** for four seconds. Keep holding through a pause or hold again before resuming after reconnect. A revive restores half maximum HP and grants two seconds of protection. If you bleed out, the camera follows the survivor. Solo death without self-revive or losing the last standing teammate ends the run. Then review the run results, return to the menu and choose a new run.
+In co-op you have 60, 45, 30 or 15 seconds on Easy, Normal, Hard or Nightmare respectively to reach a downed teammate and finish a rescue. Stay within 2.5 m with a clear path and hold **E** for four seconds. Keep holding through a pause or hold again before resuming after reconnect. A revive restores half maximum HP and grants two seconds of protection. If you bleed out, the camera follows the survivor. Solo death without self-revive or losing the last standing teammate ends the run. Then review the run results, return to the menu and choose a new run.
 
 Start with 500. Earn currency from kills, assists and waves. Look for the striped mat and teal lockers inside the cabin. Press **B** when prompted to buy a primary, replenish reserves, restore missing health or armor, or send funds to your living teammate. Buying a different primary discards the old one and its ammo without a refund. The store stays open during waves and enemies can still attack. Use the store’s Ready button during intermission or press **E** outside the store zone. A new run resets equipment and money.
 
-Buy up to five levels in each [upgrade category](docs/GAME_DESIGN.md#task-005b-rules). Capacity upgrades leave current supplies unchanged. Carry three grenades of each type. Press **H** to move the HUD selector and **G** to throw during combat. Grenades have a two-second fuse. Walls stop both throws and damage. In solo, spend 1,500 to automatically survive one lethal hit at half maximum health with three seconds of protection.
+Buy up to five levels in each [upgrade category](docs/GAME_DESIGN.md#task-005b-rules). On Easy and Normal a max HP or armor purchase adds only the new capacity to the current amount. On Hard and Nightmare it increases only the maximum. Carry three grenades of each type. Press **H** to move the HUD selector and **G** to throw during combat. Grenades have a two-second fuse. Walls stop both throws and damage. All three grenades can hurt the other player on Hard and Nightmare. Shock also stuns. The thrower, firearms and melee keep their original friendly-fire rules. In solo, spend 1,500 to automatically survive one lethal hit at half maximum health with three seconds of protection.
 
 Walk near drops to collect a magazine of reserve, up to 25 health from a red medical kit or 50 currency from a green bundle. Either survivor can collect. Unused drops disappear after 45 seconds or at the next wave. Hold **Tab** to see run statistics.
 
@@ -79,9 +79,11 @@ No external services, accounts or environment file are required. To change the b
 
 ## Saves, statistics and spectating
 
-- Use matching protocol 9 clients and server. Version 0.9.0 checkpoints are preserved but cannot resume under these rules. Confirm New Game only when ready to replace the old save.
-- **Singleplayer** offers New Game and Continue Game. Wait for **Saved** after a wave. Continue restores the start of the shopping break with that wave paid, your equipment and the original difficulty. After leaving or a restart, later purchases and unfinished-wave progress are lost. Confirming a new run replaces the save when the admitted scene loads. Personal records remain.
-- **Statistics** filters completed runs by mode and difficulty. Defeat records individual results and clears the matching solo save. Leaving or timing out before defeat earns no completion. Co-op starts fresh every time.
+- Use matching protocol 10 clients and server. Version 0.9.0 checkpoints are preserved but cannot resume under these rules. Confirm New Game only when ready to replace the old save.
+- **Singleplayer** offers New Game and Continue Game. Wait for **Saved** after a wave. Continue restores the start of the shopping break with that wave paid, your equipment and the original difficulty. After leaving or a restart, only progress through the latest successful save returns. Confirming a new run replaces the save when the admitted scene loads. Personal records remain.
+- **Statistics** filters completed runs by mode and difficulty. Defeat records individual results and clears the matching save. Leaving or timing out before defeat earns no completion.
+- **Co-op Survival** looks up one team save when both original browser profiles enter the lobby. Either player may host. Choose **Continue Game** to recover each saved seat or confirm **New Game** to start over. Both players must ready up. A fresh pair can simply ready up. Both wallets, inventories and stats save together after each clear.
+- **Escape → Save Game** updates a shopping break. In combat the last completed-wave checkpoint stays unchanged. Before a first clear there is nothing to restore. Wait for **Saved** before exiting. A network reconnect preserves the actual frozen moment.
 - **Spectate** lets a second connection watch a solo run. Drag to turn the camera. Escape opens local settings and leave controls. The player retains control and the observer earns no credit. Co-op uses both seats.
 - A one-year HttpOnly cookie identifies your anonymous profile. Clearing cookies, using a different browser or losing the cookie can permanently remove access. Display names cannot recover a profile. Use separate browser profiles for two players.
 - Local HTTP works by default. For HTTPS behind a trusted proxy set `NODE_ENV=production` or `HTTPS=1` for the compiled server. Forward the public Host and Origin. Keep the server private and never log cookies. Set `DATA_DIR` to an absolute private directory outside the web root, or use the Git-ignored local `data/`. One Node process owns the files. Back them up regularly. Windows syncs each file before atomic replacement but cannot guarantee the latest rename survives power loss. See the [Windows restart check](docs/QA.md#windows-storage-check-007b).
@@ -93,9 +95,11 @@ No external services, accounts or environment file are required. To change the b
 2. Edit each display name in the lobby and click outside the field to apply it. Names are remembered locally. The first player hosts and chooses Easy, Normal, Hard or Nightmare. Changes reset both ready states.
 3. Both players click **Ready**. After both scenes load, the server counts down from three. Cancel readiness to stop the countdown. Leaving before play frees the seat and passes hosting to the remaining player.
 4. Move in both windows and watch the named teammate. Shoot a Walker and check that both windows show its new health and damage. Reload and watch your teammate’s pistol pose. For a one-computer check, drag to look around without capturing the pointer. Press Escape in either window to pause. Both players must click **Resume**.
-5. Reload one active tab to test reconnection. The server freezes play on disconnect and reserves the seat for 60 seconds. The same tab can restore the player using its private session credential when session storage is available. Both players confirm resume again. On expiry the run ends. Explicitly return to the menu to free the session immediately while connected.
+5. Interrupt the connection briefly and restore it without refreshing. The server freezes play on disconnect and reserves the seat for 60 seconds. The same tab can restore the player using its private session credential when session storage is available. Both players confirm resume again. On expiry the run ends. Explicitly return to the menu to free the session immediately while connected.
 
 Singleplayer starts after loading without a teammate or countdown. It requires the server connection, uses the same reconnect window and needs one resume confirmation. An occupied mode blocks the other until the run ends.
+
+For two devices, use the [Windows LAN procedure](docs/QA.md#two-device-windows-lan). The optional [development Admin Menu](docs/QA.md#development-admin-menu) requires explicit local configuration and password authentication. Modified runs cannot save or record results.
 
 ## Build and smoke test locally
 

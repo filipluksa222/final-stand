@@ -16,7 +16,12 @@ const { economy }: typeof import("../src/shared/economy.ts") = await import(econ
 const { drops }: typeof import("../src/shared/equipment.ts") = await import(equipmentPath);
 
 export const test = base.extend<{
-  server: { url: string; restart: () => Promise<void> };
+  server: {
+    url: string;
+    dropPlayer: (id: string, transport?: boolean) => void;
+    diagnostics: () => object[];
+    restart: () => Promise<void>;
+  };
   rules: Rules | undefined;
   funds: number;
   moneyDrops: boolean;
@@ -47,6 +52,13 @@ export const test = base.extend<{
       if (!address || typeof address === "string") throw new Error("Missing port");
       await use({
         url: `http://127.0.0.1:${address.port}`,
+        diagnostics: () => app.diagnostics,
+        dropPlayer: (id, transport) => {
+          const socket = app.playerSocket(id);
+          if (!socket) throw Error("No live socket");
+          if (transport) socket.conn.close();
+          else socket.disconnect();
+        },
         restart: async () => {
           await app.close();
           app = start();

@@ -13,12 +13,23 @@ import type { Intent } from "../shared/protocol.ts";
 import { arena, type Position } from "../shared/world.ts";
 import type { Combat } from "./combat.ts";
 import { distance, grid, visible } from "./navigation.ts";
-import type { Walker } from "./walkers.ts";
+import { hurt, type Walker } from "./walkers.ts";
 
 // The existing Brute grid clears the player footprint, including both doors.
 const walkable = grid("brute");
 const spawn = { x: arena.spawnX, z: arena.spawnZ };
-type Players = ReadonlyMap<string, { state: Position; combat: Combat }>;
+type Players = ReadonlyMap<
+  string,
+  {
+    state: Position;
+    combat: Combat;
+    god?: boolean;
+    protection?: number;
+    stun?: number;
+    immunity?: number;
+    burn?: number;
+  }
+>;
 type Kill = (enemy: Walker, owner: string) => void;
 type Owned<T> = T & { owner: string };
 type Flight = Owned<Projectile> & { dx: number; dz: number };
@@ -92,7 +103,24 @@ export class Field {
     p.z = next.z;
     p.y = (1 - t) * (1.35 + 4.4 * t);
   }
-  step(players: Players, targets: Walker[], kill: Kill) {
+  step(players: Players, targets: Walker[], kill: Kill, friendly = false) {
+    const teammateDamage = (zone: Owned<Timed>, type: Projectile["type"]) => {
+      if (!friendly) return;
+      const def = grenades[type];
+      for (const [id, p] of players) {
+        if (id === zone.owner || p.god || p.protection || !p.combat.state.health) continue;
+        const d = distance(zone, p.state);
+        if (d > def.radius || !visible(zone, p.state)) continue;
+        if (type === "incendiary") {
+          if (p.burn) continue;
+          p.burn = config.targetHz;
+        }
+        hurt(p, def.damage * (type === "frag" ? 1 - d / def.radius : 1));
+        if (type === "shock" && p.combat.state.health && !p.stun && !p.immunity)
+          p.stun = grenades.shock.stun;
+      }
+    };
+    for (const p of players.values()) if (p.burn) p.burn--;
     for (const { combat } of players.values())
       if (combat.state.throwCooldown) combat.state.throwCooldown--;
     this.loot = this.loot.filter((item) => {
@@ -114,7 +142,8 @@ export class Field {
     };
     for (const e of targets) if (e.burn) e.burn--;
     this.fires = this.fires.filter((zone) => {
-      if (--zone.remaining % config.targetHz === 0)
+      if (--zone.remaining % config.targetHz === 0) {
+        teammateDamage(zone, "incendiary");
         for (const e of targets)
           if (
             e.health &&
@@ -125,6 +154,7 @@ export class Field {
             damage(zone, e, grenades.incendiary.damage);
             e.burn = config.targetHz;
           }
+      }
       return zone.remaining > 0;
     });
     this.projectiles = this.projectiles.filter((p) => {
@@ -141,6 +171,7 @@ export class Field {
         });
         return false;
       }
+      teammateDamage(p, p.type);
       const def = grenades[p.type];
       for (const enemy of targets) {
         const d = distance(p, enemy);

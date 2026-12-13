@@ -435,6 +435,7 @@ dialog output {
 #rtt:empty {
   display: none;
 }
+.reloadLabel,
 .marker {
   position: absolute;
   pointer-events: none;
@@ -1225,4 +1226,30 @@ body.observing :is(#shopHint, #skip, #keyGuide, #crosshair) {
 #mute {
   width: 20px;
   height: 20px;
+}
+.reloadLabel {
+  color: var(--gold);
+  border-color: currentColor;
+  font-size: 16px;
+  padding: 2px 8px;
+}
+#teamChoice {
+  font-size: 16px;
+  margin-top: 12px;
+}
+#adminEntry {
+  width: auto;
+  display: block;
+  margin: 16px 0 0 auto;
+  padding: 6px 10px;
+  font-size: 14px;
+}
+#adminPanel :is(input, select) {
+  padding: 8px;
+  font-size: 16px;
+  min-width: 0;
+}
+
+#adminPanel p {
+  color: var(--gold);
 }

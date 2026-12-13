@@ -3,6 +3,7 @@ import type { Socket } from "node:net";
 import { Server } from "socket.io";
 import { config } from "../shared/config.ts";
 import { type ClientEvents, compatible, type ServerEvents } from "../shared/protocol.ts";
+import { adminGate } from "./admin.ts";
 import { bootstrap, identify, sameOrigin } from "./identity.ts";
 import { failure, Persistence } from "./persistence.ts";
 import { type Profile, startRun, summary } from "./profiles.ts";
@@ -55,11 +56,42 @@ export function createApp(
       else next(new Error("Origin denied"));
     },
   );
+  // Only fixed labels and counters are retained. Never copy a packet or credential.
+  const eventLabels = new Set([
+    "input",
+    "combat",
+    "transact",
+    "join",
+    "spectate",
+    "restore",
+    "latency",
+    "revive",
+    "pause",
+    "resume",
+    "ready",
+    "loaded",
+    "leave",
+    "save",
+    "admin",
+    "authenticate",
+    "rename",
+    "difficulty",
+    "nextWave",
+    "teamChoice",
+  ]);
+  const diagnostics: object[] = [];
+  const blocked = new Map<string, number>();
+  function record(data: object) {
+    if (diagnostics.length >= 32) diagnostics.shift();
+    diagnostics.push(data);
+    if (process.env.FINAL_STAND_DIAGNOSTICS === "1") console.info("Connection", data);
+  }
   const identities = new WeakMap<object, Profile>();
   io.use((socket, next) => {
     if (!compatible(socket.handshake.auth)) return next(new Error("Incompatible protocol"));
     const id = identify(socket.request, secure);
     if (!id) return next(new Error("invalidSave"));
+    if ((blocked.get(id) ?? 0) > performance.now()) return next(new Error("blocked"));
     store
       .read(id)
       .then((profile) => {
@@ -73,6 +105,7 @@ export function createApp(
     if (p) io.to(id).emit("profile", summary(p));
   });
   const sessions = new SessionManager(clock, rules, persistence);
+  const admin = adminGate(sessions, secure);
   let timer: ReturnType<typeof setInterval> | undefined;
   function stopPump() {
     clearInterval(timer);
@@ -87,7 +120,11 @@ export function createApp(
     ) {
       stopPump();
     } else timer ??= setInterval(pump, 1000 / (2 * config.targetHz));
-    for (const id of change.connections) io.sockets.sockets.get(id)?.emit("session", change.view);
+    for (const id of change.connections) {
+      const socket = io.sockets.sockets.get(id);
+      socket?.emit("session", change.view);
+      if (socket) admin?.offer(socket);
+    }
   }
   let lastPhase = "";
   function pump() {
@@ -119,16 +156,28 @@ export function createApp(
     let windowStart = performance.now(),
       inputs = 0,
       controls = 0;
-    socket.use(([event], next) => {
+    let abusive = false;
+    const counts = new Map<string, number>();
+    socket.use(([event, value], next) => {
       const now = performance.now();
       if (now - windowStart >= 1000) {
         windowStart = now;
         inputs = controls = 0;
+        counts.clear();
       }
+      const type = event === "action" ? value?.type : event;
+      const label = eventLabels.has(type) ? type : "other";
+      counts.set(label, (counts.get(label) ?? 0) + 1);
       if (event === "input" || event === "combat") {
         if (++inputs <= config.inputRate) next();
       } else if (++controls <= 30) next();
-      else socket.disconnect(true);
+      else {
+        abusive = true;
+        if (blocked.size >= 256) blocked.delete(blocked.keys().next().value ?? "");
+        blocked.set(owner, now + config.reconnectMs);
+        socket.emit("blocked");
+        socket.disconnect(true);
+      }
     });
     function admit(result: ReturnType<SessionManager["join"]>) {
       if (typeof result === "string") socket.emit("rejected", result);
@@ -149,6 +198,12 @@ export function createApp(
         const p = await persistence.admission(owner);
         if (!socket.connected) return;
         const solo = mode === "singleplayer";
+        if (!solo && choice != null) return admit("invalidSave");
+        if (!sessions.canJoin(id, mode, owner)) return admit("full");
+        const partner = mode === "cooperative" ? sessions.partner() : undefined;
+        const team = partner ? await persistence.team([partner.owner, owner]) : undefined;
+        if (!socket.connected) return;
+        if (partner && partner.id !== sessions.partner()?.id) return admit("full");
         if (solo && choice === "continue" && p.checkpoint?.version !== 2)
           return admit("invalidSave");
         if (solo && p.checkpoint && choice !== "continue" && choice !== "replace") {
@@ -163,6 +218,7 @@ export function createApp(
             difficulty,
             owner,
             solo && choice === "continue" ? (p.checkpoint ?? undefined) : undefined,
+            team,
           ),
         );
       } catch (error) {
@@ -179,7 +235,14 @@ export function createApp(
       socket.emit("session", view);
     });
     socket.on("restore", (ticket) => {
-      if (!joining && !loading) admit(sessions.restore(id, ticket, owner));
+      if (!joining && !loading) {
+        const outcome = sessions.restore(id, ticket, owner);
+        record({
+          restore: typeof outcome === "string" ? outcome : "admitted",
+          ...sessions.diagnostic(id),
+        });
+        admit(outcome);
+      }
     });
     socket.on("action", async (action) => {
       const initial = action?.type === "loaded" && sessions.initialRun(id);
@@ -202,6 +265,15 @@ export function createApp(
       if (error) socket.emit("rejected", error);
       flush();
     });
+    admin?.bind(socket, flush);
+    socket.on("save", () => {
+      const status = sessions.save(id);
+      if (status === "lastWave" || status === "noSave") {
+        for (const member of sessions.connections)
+          if (sessions.isPlayer(member))
+            io.sockets.sockets.get(member)?.emit("persistence", status);
+      } else if (status) socket.emit("persistence", status);
+    });
     socket.on("transact", (request) => socket.emit("receipt", sessions.transact(id, request)));
     socket.on("combat", (intent) => {
       sessions.combat(id, intent);
@@ -209,13 +281,19 @@ export function createApp(
     socket.on("input", (input) => {
       sessions.input(id, input);
     });
-    socket.on("disconnect", () => {
-      sessions.disconnect(id);
+    socket.on("disconnect", (reason) => {
+      record({ reason, abusive, events: Object.fromEntries(counts), ...sessions.diagnostic(id) });
+      sessions.disconnect(id, abusive);
       flush();
     });
   });
   return {
     http,
+    diagnostics,
+    playerSocket: (playerId: string) => {
+      const socket = sessions.playerSocket(playerId);
+      if (socket) return io.sockets.sockets.get(socket);
+    },
     close: async () => {
       clearInterval(timer);
       sessions.close();

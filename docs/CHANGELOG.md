@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.1-alpha.1.1 — CO-OP Playtest Refinement & Stability
+
+- Added one atomic checkpoint per two-profile team, Continue, manual intermission saves and localized feedback. Protocol 10 requires matching builds. Solo checkpoint schema 2 remains supported.
+- Added bounded seat recovery, sanitized diagnostics, revive edge filtering, shared spectator interpolation, smoother correction and firing turns, overhead reload labels and softer roll audio.
+- Reduced angular recoil by 20% for SMG and 33% for AR and LMG. Shotgun now deals 8 × 16 base damage. Added grenade teammate damage on Hard and Nightmare, capacity-delta refills on Easy and Normal, and bleed-out timers of 60 / 45 / 30 / 15 seconds.
+- Added an opt-in development host menu. Modified runs cannot write saves or results. See [LAN QA](QA.md#two-device-windows-lan).
+
 ## 0.9.1-alpha.1 — Movement & Gunplay (unreleased)
 
 - Smoothed local presentation after prediction corrections. Added hold-to-crouch, difficulty-based stamina recovery and an optional localized FPS, ping and frame-time display.

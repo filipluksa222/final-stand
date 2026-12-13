@@ -30,7 +30,10 @@ const intent: Intent = {
   yaw: 0,
   pitch: 0,
 };
-function customer(solo = true) {
+function customer(
+  solo = true,
+  difficulty: import("../src/shared/protocol.ts").Difficulty = "normal",
+) {
   const c = new Combat();
   c.wallet.balance = 100000;
   let seq = 0;
@@ -43,6 +46,7 @@ function customer(solo = true) {
       1,
       () => undefined,
       solo,
+      difficulty,
     );
   }
   return { c, s: c.state, buy };
@@ -112,8 +116,8 @@ test.each([1, 2, 3, 4, 5])(
     }
   },
 );
-test("no refill on purchase, upgraded health and armor pricing and absorption", () => {
-  const { c, s, buy } = customer();
+test("Hard no refill on purchase, upgraded health and armor pricing and absorption", () => {
+  const { c, s, buy } = customer(true, "hard");
   buy("upgrade-maxHealth");
   buy("upgrade-maxArmor");
   expect(s).toMatchObject({ health: 100, armor: 50 });
@@ -179,7 +183,7 @@ test("shotgun casts count individually and misses never add hits", () => {
   while (s.switching) advanceWeapon(s);
   c.accept({ ...intent, type: "fire", pitch: -0.14 }, "s", 1, 0, 0);
   c.step("a", spawn(), [createWalker(1, { x: 0.68, z: 6.9 }, 0, "walker", 2)], 0, () => 0.5);
-  expect(c.score).toMatchObject({ hits: 8, shots: 8, damage: 160 });
+  expect(c.score).toMatchObject({ hits: 8, shots: 8, damage: 128 });
   expect(s.health).toBe(51);
   expect(accuracy(c.score)).toBe(100);
   s.cooldown = 0;
@@ -335,6 +339,7 @@ test("first eligible player wins once, unusable drops stay, upgraded ammo and he
   expect(field.snapshot().loot).toHaveLength(2);
   b.buy("upgrade-capacity");
   b.buy("upgrade-maxHealth");
+  b.s.health = 100;
   b.s.reserve = 0;
   step();
   expect(b.s.reserve).toBe(13);
@@ -412,7 +417,7 @@ test.each(["toxic", "boss", "walker"])(
     buy("upgrade-maxHealth");
     buy("smg");
     function lethal() {
-      for (let i = 0; i < 20; i++) {
+      for (let i = 0; i < 24; i++) {
         if (source === "toxic") sim.waves.hazards.push({ id: i, x: pos.x, z: pos.z, remaining: 1 });
         else
           sim.waves.active.push({
@@ -454,7 +459,7 @@ test("co-op refuses self-revive and retains equipment on paid respawn", () => {
     "smg",
   ] as const)
     expect(buy(item)).toBe("bought");
-  for (let i = 0; i < 20; i++) sim.waves.hazards.push({ id: i, x: pos.x, z: pos.z, remaining: 1 });
+  for (let i = 0; i < 24; i++) sim.waves.hazards.push({ id: i, x: pos.x, z: pos.z, remaining: 1 });
   expect(step().players.a?.life).toBe("downed");
   for (const enemy of sim.waves.active) enemy.health = 0;
   expect(step().players.a).toMatchObject({
@@ -574,7 +579,7 @@ test("lethal clearing tick still credits solo completion and preserves protectio
   const { sim, buy, step, pos, send } = cabin();
   buy("selfRevive");
   buy("frag");
-  for (let i = 0; i < 20; i++) sim.waves.hazards.push({ id: i, x: pos.x, z: pos.z, remaining: 1 });
+  for (let i = 0; i < 24; i++) sim.waves.hazards.push({ id: i, x: pos.x, z: pos.z, remaining: 1 });
   for (const enemy of sim.waves.active) enemy.health = 0;
   const clear = step();
   expect(clear.run.phase).toBe("intermission");

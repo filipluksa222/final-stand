@@ -1,6 +1,6 @@
-import { heal, loaded, reload, select } from "../shared/combat.ts";
+import { heal, loaded, maximum, reload, select } from "../shared/combat.ts";
 import { economy, inShop, quote, type Receipt, type Transaction } from "../shared/economy.ts";
-import type { Score } from "../shared/protocol.ts";
+import type { Difficulty, Score } from "../shared/protocol.ts";
 import type { Position } from "../shared/world.ts";
 import type { Combat } from "./combat.ts";
 import type { Walker } from "./walkers.ts";
@@ -63,6 +63,7 @@ export function transact(
   round: number,
   recipient: (id: string) => Combat | undefined,
   solo = false,
+  difficulty: Difficulty = "normal",
 ): Receipt {
   if (!value || typeof value !== "object") return "invalid";
   const request = value as Transaction;
@@ -91,8 +92,16 @@ export function transact(
   if (offer.kind === "primary") {
     sender.stop();
     select(state, loaded(offer.weapon, state.levels));
-  } else if (offer.kind === "upgrade") state.levels[offer.key]++;
-  else if (offer.kind === "grenade") state.grenades[offer.grenade]++;
+  } else if (offer.kind === "upgrade") {
+    const before = maximum(state.levels);
+    state.levels[offer.key]++;
+    if (state.health && (difficulty === "easy" || difficulty === "normal")) {
+      const after = maximum(state.levels);
+      if (offer.key === "maxHealth") heal(state, after.health - before.health);
+      if (offer.key === "maxArmor")
+        state.armor = Math.min(after.armor, state.armor + after.armor - before.armor);
+    }
+  } else if (offer.kind === "grenade") state.grenades[offer.grenade]++;
   else if (offer.kind === "selfRevive") state.selfRevive = true;
   else if (offer.kind === "vital") {
     if (offer.item === "health") heal(state, offer.quantity);

@@ -22,7 +22,7 @@ test("public defaults match the release", () => {
   expect(config.version).toBe(JSON.parse(readFileSync("package.json", "utf8")).version);
   expect(config.targetHz).toBe(30);
   expect(config.languages).toEqual(["en", "hr"]);
-  expect(config.protocol).toBe(9);
+  expect(config.protocol).toBe(10);
 });
 test("V1 limits active and participating users", () => {
   expect(config.capacity).toEqual({ singleplayer: 1, cooperative: 2, participants: 2 });
@@ -676,7 +676,7 @@ test("real sockets transfer once, buy in the cabin and restore authoritative inv
   expect(thrown.players[a.playerId]).toMatchObject({
     balance: 50,
     combat: {
-      health: 100,
+      health: 120,
       levels: { maxHealth: 1 },
       selected: "incendiary",
       grenades: { incendiary: 1 },

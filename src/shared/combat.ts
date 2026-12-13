@@ -57,7 +57,7 @@ export const weapons = {
     retention: [100, 100, 85, 50, 30, 20],
   },
   shotgun: {
-    damage: 20,
+    damage: 16,
     capacity: 8,
     rpm: 90,
     price: 1200,

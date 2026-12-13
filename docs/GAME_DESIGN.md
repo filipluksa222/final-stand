@@ -4,7 +4,7 @@
 
 A lightweight, visually appealing browser-based 3D third-person horde survival shooter for two friends on desktop. Survival play draws inspiration from Killing Floor and the shoulder camera from Fortnite. Aim for quick launch, enjoyable repeat runs and easy maintenance. Use original or properly licensed content.
 
-This document defines the **approved V1 destination**. Version 0.9.1-alpha.1 implements endless solo and co-op waves, five enemy types, four difficulties, rescues, intermissions, results, pause and reconnect. The Weapons & Economy milestone includes the firearm roster, melee, cabin purchases, transfers, upgrades, grenades, drops and solo self-revive. Anonymous profiles now retain solo wave boundaries and personal records. A second participant can observe solo play.
+This document defines the **approved V1 destination**. Version 0.9.1-alpha.1.1 implements endless solo and co-op waves, five enemy types, four difficulties, rescues, intermissions, results, pause and reconnect. The Weapons & Economy milestone includes the firearm roster, melee, cabin purchases, transfers, upgrades, grenades, drops and solo self-revive. Anonymous profiles now retain solo and team wave boundaries and personal records. A second participant can observe solo play.
 
 Eventually self-host on an existing Linux VPS with CloudPanel and NGINX. Keep infrastructure small. No paid services or assets, AI APIs, external databases, generative AI, LLM integrations, machine learning or external inference. Use ordinary programmed behaviors, state machines and navigation. The scenery and sound are procedural.
 
@@ -12,7 +12,7 @@ Eventually self-host on an existing Linux VPS with CloudPanel and NGINX. Keep in
 
 ### Modes and access
 
-- One active game session at a time, at most two participating users total. Solo survival has one active player without NPC teammates. A second user may only spectate a solo run. Co-op always starts a new session with two active players.
+- One active game session at a time, at most two participating users total. Solo survival has one active player without NPC teammates. A second user may only spectate a solo run. Co-op starts a new or continued run with two active players.
 - Endless waves without a final wave. Easy, Normal, Hard and Nightmare with separate singleplayer and co-op balancing.
 - Main menu offers Singleplayer, Co-op Survival, Spectate, Statistics and Settings. Editable display names are remembered locally. No public matchmaking, registration or login UI. URL access provides no authentication or privacy guarantee, even with a two-user limit.
 - Both cooperative players click Ready. Wait for both clients to load required assets before starting a synchronized 3, 2, 1 countdown.
@@ -44,7 +44,7 @@ Third-person over-the-shoulder view with free 360-degree mouse rotation, aim-dow
 
 ### Player, equipment and economy
 
-All players start equally with health, armor, stamina and currency. No permanent classes. Sprinting and dodging consume stamina. Firing while sprinting reduces accuracy. Partially recovering recoil, extra headshot damage, automatic reload on empty and limited reserves. Friendly fire disabled.
+All players start equally with health, armor, stamina and currency. No permanent classes. Sprinting and dodging consume stamina. Firing while sprinting reduces accuracy. Partially recovering recoil, extra headshot damage, automatic reload on empty and limited reserves. Only grenades on Hard and Nightmare can hurt teammates.
 
 Carry one primary weapon plus a pistol. The physical shop sells weapons. The roster includes pistol, SMG, shotgun, assault rifle, LMG and sniper. Frag, incendiary and shock grenades plus a simple melee attack round out the equipment.
 
@@ -66,7 +66,7 @@ Intermissions can be skipped via Ready. Both players must be ready in co-op. The
 
 ### Death, revival and continuity
 
-Co-op players enter a timed downed state and can be revived through a timed interaction. Dead players spectate surviving teammates and respawn after a successful wave with a current-money penalty. Preserve purchased weapons and upgrades across respawns. End the game when nobody can continue or revive. Solo players may buy self-revive and carry at most one at a time.
+Co-op bleed-out lasts 60 seconds on Easy, 45 on Normal, 30 on Hard and 15 on Nightmare. Hold E for four active seconds with line of sight within 2.5 m. Pause and disconnect freeze both timers. Dead players spectate surviving teammates and respawn after a successful wave with a current-money penalty. Preserve purchased weapons and upgrades across respawns. End the game when nobody can continue or revive. Solo players may buy self-revive and carry at most one at a time.
 
 Singleplayer supports true pause. Either co-op player may request a global pause and both confirm resume. Pause on disconnection and reserve the disconnected player's slot. Restore authoritative state on successful reconnect or end the cooperative session on timeout. A spectator cannot modify gameplay.
 
@@ -74,7 +74,7 @@ Singleplayer supports true pause. Either co-op player may request a global pause
 
 Issue a persistent anonymous profile identifier on the server. Keep player identity separate from socket connection identity. Without registered accounts, clearing local identity data or changing devices can make a profile unrecoverable. A display name is insufficient proof of ownership.
 
-Automatically checkpoint solo play after each completed wave. Resume from that boundary with player stats, equipment, upgrades, currency, difficulty, inventory, wave and world time. Never persist partial rewards from unfinished waves. Delete the active checkpoint at game over and keep completed-game statistics. Initially use server-side JSON with versioned schemas and atomic file replacement. No database required.
+Automatically checkpoint solo and cooperative play after each completed wave. Resume from that boundary with player stats, equipment, upgrades, currency, difficulty, inventory, wave and world time. Never persist partial rewards from unfinished waves. Delete the active checkpoint at game over and keep completed-game statistics. Initially use server-side JSON with versioned schemas and atomic file replacement. No database required.
 
 Track highest wave, kills, headshots, damage dealt, accuracy, active playtime, money earned, revives and deaths where applicable. Keep separate records by mode and difficulty and show a final results screen.
 
@@ -102,7 +102,7 @@ These are the proposed damage, head, RPM and retention values under test. Other 
 | ------------- | -----: | -----: | --: | ------- | --------------------: | -------: | ---------------: | ------: | -----------------: |
 | Pistol        |     14 |   1.75 | 220 | Semi    |               12 / 96 |      1.5 |         0.20 / 6 |      65 |              0 / 1 |
 | SMG           |     13 |    1.5 | 900 | Auto    |              35 / 175 |      2.1 |         0.30 / 9 |      48 |            750 / 2 |
-| Shotgun       | 8 × 20 |      2 |  90 | Semi    |                8 / 40 |      3.0 |        0.45 / 14 |      30 |           1200 / 7 |
+| Shotgun       | 8 × 16 |      2 |  90 | Semi    |                8 / 40 |      3.0 |        0.45 / 14 |      30 |           1200 / 7 |
 | Assault rifle |     34 |      2 | 600 | Auto    |              30 / 150 |      2.4 |        0.35 / 11 |      76 |           1500 / 3 |
 | LMG           |     24 |    1.5 | 700 | Auto    |             100 / 300 |     4.75 |        0.65 / 20 |      70 |           2800 / 2 |
 | Sniper        |    150 |      3 |  40 | Semi    |                5 / 40 |      3.3 |        0.50 / 15 |      90 |          3500 / 12 |
@@ -124,14 +124,14 @@ Interpolate linearly and hold the final value beyond 50 m. Maximum range and sol
 
 Angles are radians. Each shot adds one heat up to eight. Scale both kick axes by 1 + growth × prior heat, then by stance. Side kick is uniform within ±side. Wait the delay in ticks, then linearly return 62% of accumulated kick and clear heat over the recovery ticks. The remaining 38% requires mouse compensation. Another shot postpones recovery.
 
-| Weapon        |   Up | Side | Growth | Bloom per heat | Delay / recovery ticks | Spread hip / ADS / sprint |
-| ------------- | ---: | ---: | -----: | -------------: | ---------------------: | ------------------------- |
-| Pistol        | .031 | .008 |    .08 |           .003 |                  5 / 9 | .008 / .0015 / .045       |
-| SMG           | .011 | .007 |    .06 |           .002 |                 4 / 10 | .019 / .006 / .066        |
-| Shotgun       | .075 | .014 |    .04 |           .004 |                 8 / 16 | .071 / .052 / .105        |
-| Assault rifle | .018 | .008 |    .08 |          .0025 |                 5 / 11 | .012 / .003 / .055        |
-| LMG           | .022 | .012 |    .14 |           .004 |                 6 / 15 | .024 / .008 / .080        |
-| Sniper        | .090 | .016 |    .04 |           .004 |                 9 / 18 | .033 / .0005 / .090       |
+| Weapon        |     Up |   Side | Growth | Bloom per heat | Delay / recovery ticks | Spread hip / ADS / sprint |
+| ------------- | -----: | -----: | -----: | -------------: | ---------------------: | ------------------------- |
+| Pistol        |   .031 |   .008 |    .08 |           .003 |                  5 / 9 | .008 / .0015 / .045       |
+| SMG           | .00880 | .00560 |    .06 |           .002 |                 4 / 10 | .019 / .006 / .066        |
+| Shotgun       |   .075 |   .014 |    .04 |           .004 |                 8 / 16 | .071 / .052 / .105        |
+| Assault rifle | .01206 | .00536 |    .08 |          .0025 |                 5 / 11 | .012 / .003 / .055        |
+| LMG           | .01474 | .00804 |    .14 |           .004 |                 6 / 15 | .024 / .008 / .080        |
+| Sniper        |   .090 |   .016 |    .04 |           .004 |                 9 / 18 | .033 / .0005 / .090       |
 
 - Walking and sprinting multiply kick by 1.30 and 2.00 except for shotgun. ADS interpolates kick to 0.72 and base spread to the aimed value. Walking multiplies base spread by 1.25. Sprint uses its own cone. Add bloom × heat before crouch. No separate stationary bonus.
 - Crouch multiplies walk speed by 0.55, kick by 0.70 and spread by 0.75. Drop shoulder height by 0.40 m. LMG multiplies walk and sprint speed by 0.85, including crouch. ADS takes nine ticks instead of six.
@@ -151,7 +151,7 @@ Keep one-second spawn spacing configurable. Normal solo starts with eight Walker
 
 ## Task 005B rules
 
-Prices remain provisional. The cabin offers five purchased levels per category. Level N costs round(initial price × 1.5^(N−1)). Bonuses add from the base. Increasing a maximum leaves current amounts unchanged. Weapon bonuses follow both slots and future purchases. Round magazine size to the nearest whole round, with halves up. Reserve limits stay fixed. Divide base reload duration by the speed multiplier and round up to a simulation tick. Current timers finish on their original schedule.
+Prices remain provisional. The cabin offers five purchased levels per category. Level N costs round(initial price × 1.5^(N−1)). Bonuses add from the base. On Easy and Normal, Max Health adds 20 current HP and Max Armor adds 15 current armor up to the new limits. On Hard and Nightmare only the limits rise. Other capacity upgrades never refill supplies. Weapon bonuses follow both slots and future purchases. Round magazine size to the nearest whole round, with halves up. Reserve limits stay fixed. Divide base reload duration by the speed multiplier and round up to a simulation tick. Current timers finish on their original schedule.
 
 | Category                 | Per level | Initial price |
 | ------------------------ | --------: | ------------: |
@@ -168,7 +168,7 @@ Prices remain provisional. The cabin offers five purchased levels per category. 
 
 Dodge distance stays fixed. Life steal counts only firearm and melee damage actually dealt, excludes overkill and carries fractional HP across hits up to the health cap. Area damage has no life steal or weapon scaling.
 
-Start with zero grenades and frag selected. H cycles types in table order. Carry three per type. G spends one on a successful throw during an active wave, with a one-second cooldown. All three use a two-second fuse and a one-second low arc with range 14 × (0.6 + 0.4 × sin(pitch)) meters. Throws stop at the last clear position before ground cover, walls or the arena boundary. Doorways are open. Check horizontal radius and clear ground-level sight to each enemy at every impact or pulse. No player takes grenade damage.
+Start with zero grenades and frag selected. H cycles types in table order. Carry three per type. G spends one on a successful throw during an active wave, with a one-second cooldown. All three use a two-second fuse and a one-second low arc with range 14 × (0.6 + 0.4 × sin(pitch)) meters. Throws stop at the last clear position before ground cover, walls or the arena boundary. Doorways are open. Check horizontal radius and clear ground-level sight to each enemy at every impact or pulse. On Hard and Nightmare apply the same area rules to the other living player with armor absorption and protection. Ignore the thrower. Shock prevents movement, firing, purchases and rescues for three seconds with two seconds of stun immunity afterward. Teammate damage grants no credit, earnings, accuracy, life steal or assists.
 
 | Type       | Price | Radius | Effect                                                                   |
 | ---------- | ----: | -----: | ------------------------------------------------------------------------ |
@@ -186,9 +186,11 @@ Solo players can buy one self-revive at a time for 1,500. A lethal tick consumes
 
 Choose **Singleplayer** to start a new run or continue the displayed save. The save card shows the difficulty, last clear, next wave and local save time. New Game asks before replacing an existing save. Continue restores the saved difficulty and starts a fresh 20-second shopping break with the completed wave already paid. Ready advances exactly once. Purchases, pickups and partial combat progress after that save disappear on a later Continue. The live reconnect window still preserves exact state. Each successful solo clear replaces the boundary. A completed defeat ends that run and removes its save.
 
-**Statistics** shows only this profile's results. Select a mode and difficulty to see completed games, highest completed and attempted wave, totals and single-run highs. Gameplay time includes playable intermission and excludes pauses. Damage uses effective hundredths. Overall accuracy uses total hits divided by total firearm rays with the same rounding and zero-attempt rule as a single game. Single-run highs are independent per statistic, including the largest death count. The recent list filters the last 20 completed games across all categories. Older runs still contribute to records. Leaving or timing out before defeat is an abandonment in either mode, with no completed result. Co-op always starts fresh.
+**Statistics** shows only this profile's results. Select a mode and difficulty to see completed games, highest completed and attempted wave, totals and single-run highs. Gameplay time includes playable intermission and excludes pauses. Damage uses effective hundredths. Overall accuracy uses total hits divided by total firearm rays with the same rounding and zero-attempt rule as a single game. Single-run highs are independent per statistic, including the largest death count. The recent list filters the last 20 completed games across all categories. Older runs still contribute to records. Leaving or timing out before defeat is an abandonment in either mode, with no completed result. Co-op saves one shopping break per authenticated pair. The lobby host chooses Continue or confirms replacement after both join. Save Game in the pause menu captures the current break, including purchases and remaining break time in co-op. During combat the last successfully saved break is retained. Development commands exclude the run from future saves and results.
 
 **Spectate** follows the solo player's camera target and live HUD. Drag to look around and use Escape for local options or departure. Watching never changes the horde size, readiness, rewards or results. Observers receive no credit. The owner's pause, reconnect and end-of-session transitions apply to the observed view.
+
+A confirmed firing ray turns the model along the short arc in about 50 ms, independent of camera or hit timing. Each reloading character has an overhead indicator. Rolls use soft cloth, air and contact layers.
 
 ## Task 007A presentation
 
@@ -214,7 +216,7 @@ Keep all numerical gameplay values in configuration as their systems are introdu
 | Boss interval                             | Every 10 waves                        |
 | Active enemies solo / co-op               | 40 / 60                               |
 | Intermission                              | 20 seconds                            |
-| Downed duration / revive interaction      | 30 / 4 seconds                        |
+| Downed duration / revive interaction      | 60, 45, 30, 15 / 4 seconds            |
 | Respawn penalty                           | 20% of current money                  |
 | Solo self-revive price                    | 1,500 in-game currency                |
 | Disconnected slot reservation             | 60 seconds                            |

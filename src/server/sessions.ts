@@ -1,7 +1,9 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { config } from "../shared/config.ts";
+import type { SaveStatus } from "../shared/protocol.ts";
 import {
   type Action,
+  type AdminCommand,
   type Difficulty,
   difficulties,
   displayName,
@@ -12,12 +14,13 @@ import {
   type SessionView,
   type Ticket,
 } from "../shared/protocol.ts";
-import type { Checkpoint } from "./checkpoint.ts";
+import type { Boundary, Checkpoint } from "./checkpoint.ts";
 import { Simulation } from "./simulation.ts";
+import type { TeamRun } from "./team.ts";
 import type { Rules } from "./waves.ts";
 
 export interface RunEvents {
-  checkpoint: (data: Checkpoint) => void;
+  checkpoint: (data: Checkpoint, manual?: boolean, done?: (saved: boolean) => void) => void;
   complete: (profileId: string, runId: string, result: Result) => void;
 }
 
@@ -36,6 +39,13 @@ class Session {
   id = randomUUID();
   runId: string = randomUUID();
   saved?: Checkpoint;
+  team?: TeamRun;
+  cheated = false;
+  soloPending = 0;
+  durableWave = 0;
+  lastManual = -1;
+  lastRequest = -Infinity;
+  saveSolo?: (boundary: Boundary, manual?: boolean) => void;
   spectator?: string;
   phase: Phase = "lobby";
   difficulty: Difficulty = "normal";
@@ -64,6 +74,7 @@ class Session {
   }
   checkStart(now: number) {
     if (
+      !this.team?.waiting &&
       this.players.size === this.capacity &&
       [...this.players.values()].every((p) => p.socket && p.loaded && p.ready) &&
       difficulties.includes(this.difficulty)
@@ -74,7 +85,16 @@ class Session {
         this.seconds = 3;
       } else {
         this.reset("running");
-        this.simulation.start([...this.players.keys()], now, this.difficulty, this.saved);
+        const restored = this.team?.restored;
+        const ids = this.orderedPlayers().map((p) => p.id);
+        this.simulation.start(
+          ids,
+          now,
+          this.difficulty,
+          this.saved,
+          restored?.players,
+          restored?.remaining,
+        );
         this.saved = undefined;
       }
     } else if (this.phase === "countdown") {
@@ -82,14 +102,37 @@ class Session {
       this.seconds = 0;
     }
   }
+  orderedPlayers() {
+    const players = [...this.players.values()];
+    if (this.team?.restored && players[0]?.profileId !== this.team.owners[0]) players.reverse();
+    return players;
+  }
   view(): SessionView {
+    const save = this.team?.previous?.save;
     return {
+      ...(this.team && !this.simulation.round
+        ? {
+            team: {
+              choiceId: this.team.choiceId,
+              choice: this.team.choice,
+              save: save
+                ? {
+                    difficulty: save.difficulty,
+                    savedAt: save.savedAt,
+                    completed: save.completed,
+                    next: save.next,
+                  }
+                : undefined,
+            },
+          }
+        : {}),
+      ...(this.cheated ? { cheated: true } : {}),
       mode: this.mode,
       phase: this.phase,
       difficulty: this.difficulty,
       host: this.host,
       seconds: this.seconds,
-      members: [...this.players.values()].map(({ id, name, socket, loaded, ready }) => ({
+      members: this.orderedPlayers().map(({ id, name, socket, loaded, ready }) => ({
         id,
         name,
         connected: !!socket,
@@ -123,6 +166,12 @@ export class SessionManager {
     this.changed = true;
     return { sessionId: s.id, playerId: p.id, token: p.token };
   }
+  partner() {
+    const s = this.current;
+    const host = s?.players.get(s.host);
+    if (s?.mode === "cooperative" && s.phase === "lobby" && host?.profileId && s.players.size === 1)
+      return { id: host.id, owner: host.profileId };
+  }
   canJoin(socket: string, mode: Mode, profileId?: string) {
     const s = this.current;
     return (
@@ -141,6 +190,7 @@ export class SessionManager {
     difficulty: Difficulty = "normal",
     profileId?: string,
     saved?: Checkpoint,
+    team?: TeamRun,
   ): Admission {
     if (mode !== "singleplayer" && mode !== "cooperative") return "full";
     const name = displayName(raw);
@@ -148,26 +198,57 @@ export class SessionManager {
     if (saved && (saved.version !== 2 || mode !== "singleplayer" || saved.profileId !== profileId))
       return "invalidSave";
     if (!this.canJoin(socket, mode, profileId)) return "full";
+    if (
+      mode === "cooperative" &&
+      this.current &&
+      this.events &&
+      profileId &&
+      team &&
+      (team.owners[0] !== this.partner()?.owner || team.owners[1] !== profileId)
+    )
+      return "full";
     this.current ??= new Session(mode, this.rules);
     const s = this.current;
+    if (team) {
+      s.team = team;
+      if (team.waiting) s.reset("lobby");
+      s.simulation.onTeamBoundary = (players, remaining) => {
+        if (!s.cheated) team.checkpoint(s.runId, s.difficulty, players, remaining);
+      };
+    }
     if (mode === "singleplayer") {
       if (difficulties.includes(difficulty)) s.difficulty = difficulty;
       if (saved) {
         s.difficulty = saved.difficulty;
         s.runId = saved.runId;
         s.saved = saved;
+        s.durableWave = saved.completed;
+        s.lastManual = saved.ticks;
       }
       if (profileId && this.events)
-        s.simulation.onBoundary = (boundary) =>
-          this.events?.checkpoint({
-            ...boundary,
-            version: 2,
-            profileId,
-            runId: s.runId,
-            difficulty: s.difficulty,
-            next: boundary.completed + 1,
-            savedAt: Date.now(),
-          });
+        s.simulation.onBoundary = s.saveSolo = (boundary: Boundary, manual = false) => {
+          if (s.cheated) return;
+          s.soloPending++;
+          this.events?.checkpoint(
+            {
+              ...boundary,
+              version: 2,
+              profileId,
+              runId: s.runId,
+              difficulty: s.difficulty,
+              next: boundary.completed + 1,
+              savedAt: Date.now(),
+            },
+            manual,
+            (saved) => {
+              s.soloPending--;
+              if (saved) {
+                s.durableWave = boundary.completed;
+                s.lastManual = boundary.ticks;
+              } else s.lastManual = -1;
+            },
+          );
+        };
     }
     const p = {
       id: randomUUID(),
@@ -184,8 +265,48 @@ export class SessionManager {
   initialRun(socket: string) {
     const s = this.current;
     const p = s?.member(socket);
-    if (s && p && !p.loaded && !s.simulation.round && !s.saved)
+    if (s?.mode === "singleplayer" && p && !p.loaded && !s.simulation.round && !s.saved)
       return { mode: s.mode, runId: s.runId };
+  }
+  playerSocket(playerId: string) {
+    return this.current?.players.get(playerId)?.socket;
+  }
+  isPlayer(socket: string) {
+    return !!this.current?.member(socket);
+  }
+  adminSession(socket: string) {
+    const s = this.current;
+    if (s?.phase === "paused" && !s.simulation.over && s.member(socket)?.id === s.host) return s.id;
+  }
+  admin(socket: string, command: AdminCommand) {
+    const s = this.current;
+    if (!s || !this.adminSession(socket) || !s.simulation.modify(command)) return false;
+    s.cheated = true;
+    s.reset("paused");
+    this.changed = true;
+    return true;
+  }
+  save(socket: string): SaveStatus | undefined {
+    const s = this.current;
+    if (!s?.member(socket) || s.phase !== "paused" || s.simulation.over) return;
+    if (s.cheated) return "development";
+    const run = s.simulation.waves.run;
+    if (!run.completed) return "noSave";
+    const state = s.team ?? s;
+    if (s.soloPending || s.team?.pending) return "saving";
+    if (run.phase !== "intermission")
+      return !state.durableWave
+        ? "noSave"
+        : state.durableWave === run.completed
+          ? "lastWave"
+          : "saveFailed";
+    if (state.lastManual === run.ticks) return "unchanged";
+    if (this.clock() - s.lastRequest < 1000) return "saveBusy";
+    s.lastRequest = this.clock();
+    state.lastManual = run.ticks;
+    const players = s.simulation.boundaries();
+    if (s.team) s.team.checkpoint(s.runId, s.difficulty, players, run.intermission);
+    else if (players[0]) s.saveSolo?.(players[0], true);
   }
   spectate(socket: string) {
     const s = this.current;
@@ -228,6 +349,9 @@ export class SessionManager {
     switch (a.type) {
       case "leave":
         s.players.delete(p.id);
+        s.team = undefined;
+        s.runId = randomUUID();
+        s.simulation.onTeamBoundary = undefined;
         // Map insertion order transfers the host role to the oldest remaining member.
         s.reset(lobby && s.players.size ? "lobby" : "ended");
         break;
@@ -246,7 +370,25 @@ export class SessionManager {
         s.checkStart(this.clock());
         break;
       }
+      case "teamChoice": {
+        const team = s.team;
+        if (
+          !lobby ||
+          p.id !== s.host ||
+          !team ||
+          a.choiceId !== team.choiceId ||
+          !team.select(a.choice)
+        )
+          return;
+        if (team.restored && team.previous) {
+          s.runId = team.previous.runId;
+          s.difficulty = team.restored.difficulty;
+        }
+        s.reset("lobby");
+        break;
+      }
       case "difficulty":
+        if (s.team?.restored) return;
         if (
           !lobby ||
           s.mode !== "cooperative" ||
@@ -259,6 +401,7 @@ export class SessionManager {
         s.reset("lobby");
         break;
       case "ready":
+        if (s.team?.waiting) return;
         if (
           !lobby ||
           s.mode !== "cooperative" ||
@@ -291,7 +434,13 @@ export class SessionManager {
     }
     this.changed = true;
   }
-  disconnect(socket: string) {
+  diagnostic(socket: string) {
+    const s = this.current,
+      p = s?.member(socket);
+    if (!s || !p) return { phase: "menu" };
+    return { phase: s.phase, ...s.simulation.rescueState(p.id) };
+  }
+  disconnect(socket: string, blocked = false) {
     const s = this.current;
     const p = s?.member(socket);
     if (s?.spectator === socket) {
@@ -300,6 +449,7 @@ export class SessionManager {
     }
     if (!s || !p || s.phase === "ended") return;
     if (!s.simulation.round) return this.action(socket, { type: "leave" });
+    if (blocked) p.token = randomBytes(32).toString("base64url");
     p.socket = undefined;
     p.loaded = false;
     p.expires = this.clock() + config.reconnectMs;
@@ -347,13 +497,14 @@ export class SessionManager {
     if (before !== s.simulation.waves.run.phase) {
       this.sentTick = s.simulation.tick;
       const frame = s.simulation.frame(s.id);
-      if (s.simulation.over && this.events) {
+      if (s.simulation.over && this.events && !s.cheated) {
+        const results = new Map<string, Result>();
         const { completed, wave, ticks, difficulty } = frame.run;
         const finishedAt = Date.now();
         for (const p of s.players.values()) {
           const player = frame.players[p.id];
           if (player && p.profileId)
-            this.events.complete(p.profileId, s.runId, {
+            results.set(p.profileId, {
               mode: s.mode,
               difficulty,
               completed,
@@ -363,6 +514,8 @@ export class SessionManager {
               finishedAt,
             });
         }
+        if (s.team) s.team.write(s.team.file(s.runId, null), results);
+        else for (const [owner, result] of results) this.events.complete(owner, s.runId, result);
       }
       return frame;
     }

@@ -4,6 +4,7 @@ import { config } from "../../shared/config.ts";
 import { movement, type PlayerState } from "../../shared/movement.ts";
 import type { Shot } from "../../shared/protocol.ts";
 
+import { ShotFacing } from "../game/sync.ts";
 import { batch } from "./batch.ts";
 
 export function character(scene: T.Scene, accent = 0) {
@@ -161,8 +162,8 @@ export function character(scene: T.Scene, accent = 0) {
   let crouch = 0,
     phase = 0,
     time = 0;
+  const facing = new ShotFacing();
   let kick = 0,
-    shotYaw = 0,
     shotPitch = 0;
   let reloadLeft = 0,
     swap = 0,
@@ -194,7 +195,7 @@ export function character(scene: T.Scene, accent = 0) {
     if (shot) {
       kick = weapons[state.weapon].recoil;
       const delta = new T.Vector3().subVectors(shot.point, shot.origin);
-      shotYaw = Math.atan2(delta.x, -delta.z);
+      facing.fire(Math.atan2(delta.x, -delta.z), performance.now());
       shotPitch = Math.atan2(delta.y, Math.hypot(delta.x, delta.z));
     }
   }
@@ -208,8 +209,9 @@ export function character(scene: T.Scene, accent = 0) {
     swingLeft = Math.max(0, swingLeft - dt);
     swap = Math.max(0, swap - (dt * config.targetHz) / switchTicks(current));
     const dodge = p.mode === "dodge";
+    if (downed || dead || dodge) facing.reset(-root.rotation.y);
+    root.rotation.y = -facing.sample(-root.rotation.y, performance.now());
     if (kick && !dodge) {
-      root.rotation.y = -shotYaw;
       pitch = shotPitch;
     }
     crouch = T.MathUtils.damp(crouch, p.crouched ? 1 : 0, 18, dt);
@@ -289,5 +291,5 @@ export function character(scene: T.Scene, accent = 0) {
       mesh.geometry.dispose();
     }
   }
-  return { root, pose, updateWeapon, dispose };
+  return { root, head, facing, pose, updateWeapon, dispose };
 }

@@ -45,8 +45,8 @@ test("uneven rendering and delayed, dropped and coalesced commands keep visual v
   expect(sample.samples).toBe(99);
   expect(sample.corrections).toBe(56);
   expect(sample.errorM.max).toBeCloseTo(0.4);
-  expect(sample.visualSpeedError.p95).toBeLessThan(0.65);
-  expect(sample.visualSpeedError.max).toBeLessThan(1.3);
+  expect(sample.visualSpeedError.p95).toBeLessThan(0.45);
+  expect(sample.visualSpeedError.max).toBeLessThan(0.9);
 });
 test("both Control keys are held independently and reset", () => {
   const keys = controls();
@@ -131,7 +131,7 @@ test("crouch never sprints and LMG handling applies to prediction and both movem
 const tuning = [
   ["pistol", 14, 1.75, 220, 1.5, 6, [1, 1, 0.9, 0.65, 0.4, 0.25]],
   ["smg", 13, 1.5, 900, 2.1, 9, [1, 1, 0.85, 0.5, 0.3, 0.2]],
-  ["shotgun", 20, 2, 90, 3, 14, [1, 1, 0.75, 0.35, 0.15, 0.05]],
+  ["shotgun", 16, 2, 90, 3, 14, [1, 1, 0.75, 0.35, 0.15, 0.05]],
   ["ar", 34, 2, 600, 2.4, 11, [1, 1, 1, 0.95, 0.85, 0.75]],
   ["lmg", 24, 1.5, 700, 4.75, 20, [1, 1, 1, 0.9, 0.8, 0.65]],
   ["sniper", 150, 3, 40, 3.3, 15, [1, 1, 1, 1, 1, 1]],
@@ -216,7 +216,7 @@ test("recoil moves the actual sight line only once, accumulates and recovers par
   const first = c.step("a", state, [], 0, () => 0.5);
   assert(first);
   const before = { ...c.recoil };
-  expect(before.pitch).toBeCloseTo(0.022);
+  expect(before.pitch).toBeCloseTo(0.022 * 0.67, 8);
   expect(spread("lmg", state, before)).toBeGreaterThan(weapons.lmg.spread.hip);
   c.step("a", state, [], 33);
   c.step("a", state, [], 66);
@@ -277,8 +277,8 @@ test("server variation and sniper instant outcome respect eligibility and effect
 });
 test("all eight close pellets resolve before a single bounded stagger and push", () => {
   const { e, c, shot } = trigger("shotgun", -0.018, 0.5);
-  expect(shot?.hit).toEqual({ id: 1, zone: "head", damage: 320 });
-  expect(c.score).toMatchObject({ shots: 8, hits: 8, damage: 320 });
+  expect(shot?.hit).toEqual({ id: 1, zone: "head", damage: 256 });
+  expect(c.score).toMatchObject({ shots: 8, hits: 8, damage: 256 });
   expect(Math.hypot(e.x - 0.68, e.z - 6.9)).toBeCloseTo(0.38);
   for (let i = 0; i < 7; i++) advanceWalkers([e], new Map(), i, 1);
   expect(e.stun).toBe(0);
@@ -336,7 +336,7 @@ test("shotgun push stops at the cabin and immunity blocks a second stagger", () 
       0,
     );
     const hit = c.step("a", p, [e], 0, () => 0.5)?.hit;
-    expect(hit?.damage).toBe(160);
+    expect(hit?.damage).toBe(128);
     expect(e.z).toBeCloseTo(4.46);
     if (seq === 1) {
       expect(e.stun).toBe(7);

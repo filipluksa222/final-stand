@@ -5,6 +5,8 @@ import { constants as osConstants } from "node:os";
 import { isAbsolute, join, resolve, sep } from "node:path";
 import { emptyProfile, InvalidProfile, type Profile, validate, validId } from "./profiles.ts";
 
+import { type TeamFile, validateTeam } from "./team.ts";
+
 const windows = process.platform === "win32";
 const operations = new Set([
   "mkdir",
@@ -33,6 +35,7 @@ export interface Storage {
   create(id: string): Promise<Profile>;
   read(id: string): Promise<Profile>;
   update(id: string, change: (profile: Profile) => boolean): Promise<Profile>;
+  team(id: string, change?: (previous?: TeamFile) => TeamFile): Promise<TeamFile | undefined>;
   drain(): Promise<void>;
 }
 export const maxBytes = 64 * 1024;
@@ -60,7 +63,7 @@ export class JsonStorage implements Storage {
         await unlink(join(this.directory, entry.name));
     }
   }
-  private async ordered(id: string, task: (path: string) => Promise<Profile>) {
+  private async ordered<T>(id: string, task: (path: string) => Promise<T>, team = false) {
     if (!validId(id)) throw new InvalidProfile();
     if (this.pending >= 64) throw new Error("Profile queue full");
     this.pending++;
@@ -70,7 +73,7 @@ export class JsonStorage implements Storage {
         throw error;
       });
       await this.ready;
-      return task(join(this.directory, `${id}.json`));
+      return task(join(this.directory, `${team ? "team-" : ""}${id}.json`));
     });
     const tail = operation.then(
       () => {},
@@ -87,7 +90,7 @@ export class JsonStorage implements Storage {
   async drain() {
     while (this.tails.size) await Promise.all(this.tails.values());
   }
-  private async load(path: string, id: string) {
+  private async load<T>(path: string, id: string, parse: (value: unknown, id: string) => T) {
     // Windows lacks O_NOFOLLOW and O_NONBLOCK. Check the entry before opening,
     // then verify the handle still refers to that regular file before reading.
     const entry = windows ? await lstat(path, { bigint: true }) : undefined;
@@ -104,7 +107,7 @@ export class JsonStorage implements Storage {
       const { bytesRead } = await file.read(bytes);
       if (bytesRead !== Number(info.size)) throw new InvalidProfile();
       try {
-        return validate(JSON.parse(bytes.toString("utf8", 0, bytesRead)), id);
+        return parse(JSON.parse(bytes.toString("utf8", 0, bytesRead)), id);
       } catch {
         throw new InvalidProfile();
       }
@@ -112,7 +115,7 @@ export class JsonStorage implements Storage {
       await file.close();
     }
   }
-  private async commit(path: string, profile: Profile) {
+  private async commit(path: string, profile: Profile | TeamFile) {
     const json = JSON.stringify(profile);
     if (Buffer.byteLength(json) > maxBytes) throw new InvalidProfile();
     const temp = join(this.directory, `.profile-${randomUUID()}.tmp`);
@@ -139,10 +142,28 @@ export class JsonStorage implements Storage {
       }
     }
   }
+  team(id: string, change?: (previous?: TeamFile) => TeamFile) {
+    return this.ordered(
+      id,
+      async (path) => {
+        let current: TeamFile | undefined;
+        try {
+          current = await this.load(path, id, validateTeam);
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+        }
+        if (!change) return current;
+        const next = validateTeam(change(current), id);
+        await this.commit(path, next);
+        return next;
+      },
+      true,
+    );
+  }
   create(id: string) {
     return this.ordered(id, async (path) => {
       try {
-        await this.load(path, id);
+        await this.load(path, id, validate);
         throw new Error("Already exists");
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
@@ -153,11 +174,11 @@ export class JsonStorage implements Storage {
     });
   }
   read(id: string) {
-    return this.ordered(id, (path) => this.load(path, id));
+    return this.ordered(id, (path) => this.load(path, id, validate));
   }
   update(id: string, change: (profile: Profile) => boolean) {
     return this.ordered(id, async (path) => {
-      const p = await this.load(path, id);
+      const p = await this.load(path, id, validate);
       if (change(p) !== false) await this.commit(path, validate(p, id));
       return p;
     });

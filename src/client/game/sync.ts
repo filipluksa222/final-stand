@@ -96,7 +96,8 @@ export class Prediction {
       shift = this.correction;
     // Critically damp the presentation offset. Retain velocity across opposite one-tick
     // corrections from coalesced input, without changing simulation or collision state.
-    const rate = 10,
+    // 8/s trades a longer settling tail for less velocity ripple after short stalls.
+    const rate = 8,
       decay = Math.exp(-rate * dt);
     const vx = (this.velocity.x + rate * shift.x) * dt,
       vz = (this.velocity.z + rate * shift.z) * dt;
@@ -130,11 +131,15 @@ export class RemoteBuffer<S extends Pick<PlayerState, "tick" | "x" | "z" | "yaw"
     if (last && state.tick <= last.tick) return;
     // Estimate server time from the least delayed samples. Slowly adjust for drift.
     const offset = state.tick - (now * config.targetHz) / 1000;
-    if (!last || state.tick - last.tick > config.bufferLimit) {
+    if (
+      !last ||
+      state.tick - last.tick > config.bufferLimit ||
+      Math.hypot(state.x - last.x, state.z - last.z) > 3.1
+    ) {
       this.states = [];
       this.offset = offset;
       this.cursor = state.tick;
-    } else this.offset = Math.max(offset, this.offset - 0.05);
+    } else this.offset = Math.max(offset, this.offset - 0.01);
     this.states.push({ ...state });
     if (this.states.length > config.bufferLimit) this.states.shift();
   }
@@ -150,9 +155,44 @@ export class RemoteBuffer<S extends Pick<PlayerState, "tick" | "x" | "z" | "yaw"
     const t = Math.max(0, (this.cursor - a.tick) / (b.tick - a.tick));
     return {
       ...a,
+      ...("zoom" in a && "zoom" in b && typeof a.zoom === "number" && typeof b.zoom === "number"
+        ? { zoom: a.zoom + (b.zoom - a.zoom) * t }
+        : {}),
       x: a.x + (b.x - a.x) * t,
       z: a.z + (b.z - a.z) * t,
       yaw: a.yaw + angleDelta(a.yaw, b.yaw) * t,
     };
+  }
+}
+
+// Presentation only. Both predicted and buffered actors use the confirmed shot ray.
+export class ShotFacing {
+  private start = -Infinity;
+  private from = 0;
+  private target = 0;
+  private shown?: number;
+  fire(yaw: number, now: number) {
+    this.from = this.shown ?? yaw;
+    this.target = yaw;
+    this.start = now;
+  }
+  reset(yaw: number) {
+    this.start = -Infinity;
+    this.shown = yaw;
+  }
+  sample(base: number, now: number) {
+    if (this.shown === undefined) this.reset(base);
+    const age = now - this.start;
+    const ease = (ms: number, duration: number) => {
+      const t = Math.max(0, Math.min(1, ms / duration));
+      return t * t * (3 - 2 * t);
+    };
+    this.shown =
+      age < 50
+        ? this.from + angleDelta(this.from, this.target) * ease(age, 50)
+        : age < 300
+          ? this.target + angleDelta(this.target, base) * ease(age - 180, 120)
+          : base;
+    return this.shown;
   }
 }

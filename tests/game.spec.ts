@@ -302,6 +302,7 @@ test.describe("Cooperative combat", () => {
   test("two browsers start together, move both ways, pause and recover a disconnected seat", async ({
     page,
     browser,
+    server,
   }) => {
     test.setTimeout(75000);
     const guest = await browser.newPage({
@@ -374,6 +375,11 @@ test.describe("Cooperative combat", () => {
       await expect(guest.locator("#magazine")).toHaveText("12");
       await page.keyboard.press("r");
       await expect(page.locator("#reloading")).toBeVisible();
+      await Promise.all(
+        both.map((client) =>
+          expect(client.locator(".reloadLabel:visible")).toHaveText("Reloading..."),
+        ),
+      );
       if (process.env.GAME_CAPTURE) {
         await expect(page.locator("#count")).toBeHidden();
         await expect(page.locator(".marker")).toBeVisible();
@@ -384,6 +390,8 @@ test.describe("Cooperative combat", () => {
       }
       await move(guest, page);
       await expect(page.locator("#reserve")).toHaveText("131");
+      for (const client of both)
+        await expect(client.locator(".reloadLabel:visible")).toHaveCount(0);
       await move(page, guest);
       await page.locator("#game canvas").click();
       await expect(page.locator("#magazine")).toHaveText("11");
@@ -401,6 +409,15 @@ test.describe("Cooperative combat", () => {
         await guest.locator("#resume").click();
         await Promise.all(both.map(running));
       }
+      await resume();
+      await guest.keyboard.down("w");
+      await guest.locator("#game canvas").click();
+      await expect(guest.locator("#magazine")).toHaveText("11");
+      server.dropPlayer(original.playerId, true);
+      await guest.keyboard.up("w");
+      await expect(guest.locator("#resume")).toBeEnabled();
+      expect((await snapshot(guest)).playerId).toBe(original.playerId);
+      expect((await snapshot(guest)).confirmed.combat.magazine).toBe(11);
       await resume();
       await guest.goto("about:blank");
       await expect(page.locator("#pauseInfo")).toContainText("reconnect");
@@ -843,6 +860,147 @@ test.describe("Profiles", () => {
       await new Promise((resolve) => host.once("snapshot", resolve));
     } finally {
       host.close();
+    }
+  });
+});
+
+test.describe("LAN rescue", () => {
+  test.use({ rules: rescueEncounter, deviceScaleFactor: 0.5 });
+  test("two independent Normal browsers hold E through key repeats", async ({
+    browser,
+    page,
+    server,
+  }) => {
+    const guest = await browser.newPage({
+      deviceScaleFactor: 0.5,
+      viewport: { width: 720, height: 480 },
+    });
+    try {
+      await useLow(guest);
+      for (const client of [page, guest]) {
+        await client.goto(`${server.url}/?perf=1`);
+        await client.getByRole("button", { name: "Co-op Survival" }).click();
+        await client.locator("#ready").click();
+      }
+      await Promise.all([page, guest].map(running));
+      const hostId = (await snapshot(page)).playerId;
+      const guestId = (await snapshot(guest)).playerId;
+      expect(hostId).not.toBe(guestId);
+      await expect(page.locator("#lifeMessage")).toHaveText("Hold E to revive");
+      await page.keyboard.down("e");
+      await expect
+        .poll(async () => (await snapshot(guest)).confirmed.players[guestId]?.revive)
+        .toBeGreaterThan(0);
+      for (let i = 0; i < 40; i++) await page.keyboard.down("e");
+      expect(server.diagnostics()).toEqual([]);
+      server.dropPlayer(hostId);
+      for (const client of [page, guest]) await expect(client.locator("#resume")).toBeEnabled();
+      expect((await snapshot(page)).playerId).toBe(hostId);
+      expect(await page.evaluate(() => Reflect.get(window, "connectionHistory"))).toContain(
+        "io server disconnect",
+      );
+      expect(server.diagnostics()).toMatchObject([
+        { reason: "server namespace disconnect", abusive: false, holding: true },
+        { restore: "admitted" },
+      ]);
+      await page.locator("#resume").click();
+      await guest.locator("#resume").click();
+      await expect(page.locator("#team")).toContainText("Alive · 50 HP");
+      await page.keyboard.up("e");
+      for (const client of [page, guest]) {
+        await running(client);
+        await expect
+          .poll(async () => (await snapshot(client)).confirmed.players[hostId]?.score.revives)
+          .toBe(1);
+      }
+    } finally {
+      await guest.close();
+    }
+  });
+});
+
+test.describe("Team continuity", () => {
+  test.use({
+    rules: { ...encounter, spawnDelay: 900, locations: [{ x: 1.48, z: 6.9 }] },
+    deviceScaleFactor: 0.5,
+  });
+  test("host chooses new or continued team game and saves the shopping break", async ({
+    page,
+    server,
+  }) => {
+    const identity = await cookie(server.url);
+    for (const continuing of [false, true]) {
+      await page.goto("/");
+      await page.getByRole("button", { name: "Co-op Survival" }).click();
+      await expect(page.locator("#ready")).toBeEnabled();
+      if (!continuing) await page.locator("#level").selectOption("easy");
+      const guest = io(server.url, {
+        auth: { protocol: config.protocol },
+        extraHeaders: { Cookie: identity },
+        reconnection: false,
+        autoConnect: false,
+      });
+      try {
+        let seq = 0,
+          player = "";
+        guest.on("welcome", () => guest.emit("join", "cooperative", "Ivan"));
+        guest.on("admitted", (ticket: Ticket) => {
+          player = ticket.playerId;
+          guest.emit("action", { type: "loaded" });
+        });
+        guest.on("snapshot", (frame: Snapshot) => {
+          const p = frame.players[player];
+          if (continuing || !p || frame.run.phase !== "active" || p.combat.cooldown) return;
+          guest.emit("combat", {
+            type: "fire",
+            tick: frame.tick,
+            seq: ++seq,
+            sessionId: frame.sessionId,
+            round: frame.round,
+            yaw: 0,
+            pitch: -0.14 - (p.recoil?.pitch ?? 0),
+          });
+        });
+        guest.connect();
+        if (continuing) {
+          await expect(page.locator("#teamContinue")).toBeEnabled();
+          await expect(page.locator("#ready")).toBeDisabled();
+          page.once("dialog", (dialog) => dialog.dismiss());
+          await page.locator("#teamNew").click();
+          await page.locator("#teamContinue").click();
+          await expect(page.locator("#level")).toHaveValue("easy");
+          await page.locator("#ready").click();
+        } else {
+          await expect(page.locator("#teamContinue")).toBeDisabled();
+          await page.locator("#teamNew").click();
+        }
+        guest.emit("action", { type: "ready", value: true });
+        await running(page);
+        if (!continuing) await expect(page.locator("#saveStatus")).toHaveText("Saved");
+        await expect(page.locator("#transition")).toBeVisible();
+        const state = await snapshot(page);
+        expect(state.confirmed.players[player]).toMatchObject({
+          balance: 775,
+          combat: { magazine: 6 },
+          score: { kills: 1 },
+        });
+        expect(state.confirmed.players[state.playerId]?.balance).toBe(725);
+        await page.keyboard.press("Escape");
+        await expect(page.locator("#adminEntry")).toHaveCount(0);
+        if (!continuing) {
+          await page.locator("#saveGame").click();
+          await expect(page.locator("#pauseStatus")).toHaveText("Saved");
+          await page.locator("#saveGame").click();
+          await expect(page.locator("#pauseStatus")).toContainText("up to date");
+        }
+        await exit(page);
+      } finally {
+        guest.close();
+      }
+      if (!continuing) {
+        await page.goto("about:blank");
+        await server.restart();
+      }
     }
   });
 });

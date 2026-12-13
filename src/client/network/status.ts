@@ -11,6 +11,8 @@ export type Status =
   | "connecting"
   | "online"
   | "offline"
+  | "blocked"
+  | "exhausted"
   | "incompatible"
   | "invalidSave"
   | "saveFailed";
@@ -41,6 +43,7 @@ export function connect(update: (status: Status) => void, ping: (ms?: number) =>
     auth: { protocol: config.protocol },
     timeout: 5000,
     autoConnect: false,
+    reconnection: false,
   });
   function measure() {
     if (!socket.connected) return;
@@ -50,21 +53,65 @@ export function connect(update: (status: Status) => void, ping: (ms?: number) =>
       .emit("latency", (error) => ping(error ? undefined : Math.round(performance.now() - start)));
   }
   const timer = setInterval(measure, 3000);
-  socket.on("disconnect", () => {
-    ping();
+  let closed = false,
+    blocked = false,
+    retry: number | undefined;
+  let attempts = 0,
+    onlineAt = Infinity;
+  const history: string[] = [];
+  function trace(entry: string) {
+    if (history.length === 24) history.shift();
+    history.push(entry);
+  }
+  if (new URLSearchParams(location.search).get("perf") === "1")
+    Object.defineProperty(window, "connectionHistory", { get: () => history.slice() });
+  function reconnect() {
+    if (closed || blocked || retry !== undefined) return;
+    const now = performance.now();
+    if (now - onlineAt > config.reconnectMs) attempts = 0;
+    onlineAt = Infinity;
+    if (attempts >= 10) {
+      trace("exhausted");
+      update("exhausted");
+      return;
+    }
     update("offline");
+    const delay = Math.min(4000, 500 * 2 ** attempts);
+    attempts++;
+    retry = window.setTimeout(() => {
+      retry = undefined;
+      trace("retry");
+      socket.connect();
+    }, delay);
+  }
+  socket.on("blocked", () => {
+    blocked = true;
+    update("blocked");
   });
-  socket.on("connect_error", (error) =>
-    update(
-      error.message === "Incompatible protocol"
-        ? "incompatible"
-        : error.message === "invalidSave" || error.message === "saveFailed"
-          ? error.message
-          : "offline",
-    ),
-  );
+  socket.on("disconnect", (reason) => {
+    trace(reason);
+    ping();
+    if (reason !== "io client disconnect") reconnect();
+  });
+  socket.on("connect_error", (error) => {
+    switch (error.message) {
+      case "Incompatible protocol":
+        return update("incompatible");
+      case "blocked":
+      case "invalidSave":
+      case "saveFailed":
+        return update(error.message);
+      default:
+        trace("transport failed");
+        reconnect();
+    }
+  });
+  socket.on("admitted", () => trace("admitted"));
+  socket.on("rejected", (reason) => trace(reason));
   socket.on("welcome", (hello) => {
     if (compatible(hello)) {
+      onlineAt = performance.now();
+      trace("online");
       update("online");
       measure();
     } else {
@@ -72,7 +119,7 @@ export function connect(update: (status: Status) => void, ping: (ms?: number) =>
       update("incompatible");
     }
   });
-  let closed = false;
+
   async function bootstrap() {
     try {
       const response = await fetch("/profile", {
@@ -94,6 +141,7 @@ export function connect(update: (status: Status) => void, ping: (ms?: number) =>
     close() {
       closed = true;
       clearInterval(timer);
+      clearTimeout(retry);
       socket.removeAllListeners();
       socket.disconnect();
     },
