@@ -12,7 +12,7 @@ export const upgrades = {
   maxStamina: { step: 20, price: 400, percent: false },
   recovery: { step: 15, price: 400, percent: true },
   capacity: { step: 10, price: 600, percent: true },
-  steal: { step: 2, price: 1000, percent: true },
+  steal: { step: 1, price: 1000, percent: true },
 };
 export type Upgrade = keyof typeof upgrades;
 export type Levels = Record<Upgrade, number>;

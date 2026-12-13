@@ -78,6 +78,6 @@ export function quote(state: CombatState, item: Item, solo = false) {
     return { kind: "primary" as const, weapon, quantity: 1, cost: w.price };
   }
   if (!slot) return;
-  const quantity = Math.min(w.capacity, w.reserve - slot.reserve);
+  const quantity = Math.max(0, Math.min(w.capacity, w.reserve - slot.reserve));
   return { kind: "ammo" as const, slot, quantity, cost: quantity * w.ammoPrice };
 }

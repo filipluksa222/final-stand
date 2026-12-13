@@ -183,7 +183,7 @@ export function store(
           stock,
           `ammo-${slot.weapon}`,
           `${t.ammo} · ${t[slot.weapon]}`,
-          `${slot === state ? t.equipped : t.owned} · ${slot.reserve} / ${weapons[slot.weapon].reserve}`,
+          `${slot === state ? t.equipped : t.owned} · ${slot.reserve > weapons[slot.weapon].reserve ? slot.reserve : `${slot.reserve} / ${weapons[slot.weapon].reserve}`}`,
         );
     }
     offer(stock, "health", t.health);

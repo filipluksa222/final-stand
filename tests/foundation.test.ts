@@ -20,7 +20,7 @@ test("public defaults match the release", () => {
   expect(config.version).toBe(JSON.parse(readFileSync("package.json", "utf8")).version);
   expect(config.targetHz).toBe(30);
   expect(config.languages).toEqual(["en", "hr"]);
-  expect(config.protocol).toBe(8);
+  expect(config.protocol).toBe(9);
 });
 test("V1 limits active and participating users", () => {
   expect(config.capacity).toEqual({ singleplayer: 1, cooperative: 2, participants: 2 });
@@ -33,6 +33,7 @@ test("only the current numeric protocol is compatible", () => {
     1,
     {},
     { protocol: "4" },
+    { protocol: 8 },
     { protocol: 7 },
     { protocol: 6 },
     { protocol: 5 },
@@ -54,7 +55,7 @@ async function setup(clock?: () => number, rules?: typeof encounter) {
     (_, res) => res.writeHead(404).end(),
     new JsonStorage(temp.directory),
     clock,
-    rules,
+    rules && { ...rules, combatRandom: () => 0.5 },
   );
   app.http.listen(0, "127.0.0.1");
   await once(app.http, "listening");
@@ -168,6 +169,7 @@ test("real sockets enforce admission and return a frozen solo state only to the 
     right: 0,
     sprint: false,
     aim: true,
+    crouch: false,
     dodge: false,
   };
   other.emit("input", { ...input, seq: 100 });
@@ -288,15 +290,15 @@ test("two sockets receive one authoritative shot from a flood and restore the sa
   const [[first], [second]] = await frames;
   expect(first).toEqual(second);
   expect(first.shots).toEqual([
-    expect.objectContaining({ shooter: a.playerId, hit: { id: 1, zone: "body", damage: 20 } }),
+    expect.objectContaining({ shooter: a.playerId, hit: { id: 1, zone: "body", damage: 14 } }),
   ]);
-  expect(first.enemies[0]?.[5]).toBe(80);
+  expect(first.enemies[0]?.[5]).toBe(86);
   expect(first.players[a.playerId]?.combat).toMatchObject({
     health: 100,
     armor: 50,
     magazine: 11,
     reserve: 96,
-    cooldown: 5,
+    cooldown: 8,
     reload: 44,
   });
   expect(first.players[b.playerId]?.combat.magazine).toBe(12);
@@ -304,7 +306,11 @@ test("two sockets receive one authoritative shot from a flood and restore the sa
   owner.close();
   const saved = await frozen;
   expect(saved).not.toHaveProperty("shots");
-  expect(saved.players).toEqual(first.players);
+  expect(first.players[a.playerId]?.recoil?.pitch).toBe(0.031);
+  expect(saved.players).toEqual({
+    ...first.players,
+    [a.playerId]: { ...first.players[a.playerId], recoil: undefined, combatAck: 0 },
+  });
   expect(saved.enemies).toEqual(first.enemies);
   now += 1200;
   const restored = phase(replacement, "paused");
@@ -341,15 +347,23 @@ test("two sockets receive one authoritative shot from a flood and restore the sa
   expect(unchanged.run.killed).toBe(0);
   guest.emit("combat", shot);
   const head = await advanceBoth(100);
-  expect(head.enemies[0]?.[5]).toBe(20);
-  await advanceBoth(100);
-  guest.emit("combat", { ...shot, seq: 2, tick: head.tick });
-  const cleared = await advanceBoth(67);
+  expect(head.enemies[0]?.[5]).toBe(61.5);
+  let cleared = head;
+  for (let seq = 2; seq <= 4; seq++) {
+    for (let i = 0; i < 4; i++) cleared = await advanceBoth(100);
+    guest.emit("combat", {
+      ...shot,
+      seq,
+      tick: cleared.tick,
+      pitch: shot.pitch - (seq - 1) * 0.031 * 0.38,
+    });
+    cleared = await advanceBoth(100);
+  }
   expect(cleared.enemies).toEqual([]);
   expect(cleared.run).toMatchObject({ phase: "intermission", killed: 1, completed: 1, ready: [] });
   expect(cleared.players[b.playerId]?.score).toEqual({
-    hits: 2,
-    shots: 2,
+    hits: 4,
+    shots: 4,
     deaths: 0,
     selfRevives: 0,
     assists: 0,
@@ -357,7 +371,7 @@ test("two sockets receive one authoritative shot from a flood and restore the sa
     revives: 0,
     kills: 1,
     headshots: 1,
-    damage: 80,
+    damage: 86,
   });
   expect(cleared.players[a.playerId]?.score).toEqual({
     hits: 1,
@@ -369,7 +383,7 @@ test("two sockets receive one authoritative shot from a flood and restore the sa
     revives: 0,
     kills: 0,
     headshots: 0,
-    damage: 20,
+    damage: 14,
   });
   const vote = { type: "nextWave", sessionId: a.sessionId, round: resumed.round, wave: 1 };
   guest.emit("action", vote);
@@ -587,6 +601,7 @@ test("real sockets transfer once, buy in the cabin and restore authoritative inv
       yaw: 0,
       sprint: true,
       aim: false,
+      crouch: false,
       dodge: seq === 1,
     });
     cabin = await advanceBoth(133);

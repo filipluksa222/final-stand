@@ -54,7 +54,17 @@ test("one press survives movement coalescing, repeated requests cannot advance t
   for (let seq = 1; seq <= 100; seq++) {
     sim.input(
       "a",
-      { seq, round: 1, yaw: 1, forward: 0, right: 0, dodge: false, sprint: false, aim: false },
+      {
+        seq,
+        round: 1,
+        yaw: 1,
+        forward: 0,
+        right: 0,
+        crouch: false,
+        dodge: false,
+        sprint: false,
+        aim: false,
+      },
       0,
     );
     expect(send()).toBe(false);
@@ -62,16 +72,16 @@ test("one press survives movement coalescing, repeated requests cannot advance t
   expect(sim.snapshot("s").players.a?.combat.magazine).toBe(12);
   const frame = step();
   expect(frame.shots).toHaveLength(1);
-  expect(frame.enemies[0]?.[5]).toBe(80);
-  expect(frame.players.a?.combat).toMatchObject({ magazine: 11, cooldown: 6 });
-  for (let i = 0; i < 5; i++) {
+  expect(frame.enemies[0]?.[5]).toBe(86);
+  expect(frame.players.a?.combat).toMatchObject({ magazine: 11, cooldown: 9 });
+  for (let i = 0; i < 8; i++) {
     send();
     expect(step().shots).toBeUndefined();
   }
   send();
   expect(step().shots).toHaveLength(1);
   expect(step(30).players.a?.combat.magazine).toBe(10);
-  expect(frame.enemies[0]?.[5]).toBe(80);
+  expect(frame.enemies[0]?.[5]).toBe(86);
 });
 
 test("reload transfers only missing rounds on tick 45 and cannot restart or fire early", () => {
@@ -97,9 +107,9 @@ test("last shot starts automatic reload, short reserve and dry presses conserve 
   for (let i = 0; i < 45; i++) advanceWeapon(state);
   expect(state).toMatchObject({ magazine: 2, reserve: 0, reload: 0 });
   expect(fire(state)).toBe(true);
-  for (let i = 0; i < 6; i++) advanceWeapon(state);
+  for (let i = 0; i < 9; i++) advanceWeapon(state);
   expect(fire(state)).toBe(true);
-  for (let i = 0; i < 6; i++) advanceWeapon(state);
+  for (let i = 0; i < 9; i++) advanceWeapon(state);
   reload(state);
   expect(fire(state)).toBe(false);
   expect(state).toMatchObject({ magazine: 0, reserve: 0, reload: 0 });
@@ -109,7 +119,17 @@ test("dodge consumes the edge without a delayed shot", () => {
   const { sim, send, step } = run();
   sim.input(
     "a",
-    { seq: 1, round: 1, yaw: 0, forward: 0, right: 0, dodge: true, sprint: false, aim: false },
+    {
+      seq: 1,
+      round: 1,
+      yaw: 0,
+      forward: 0,
+      right: 0,
+      crouch: false,
+      dodge: true,
+      sprint: false,
+      aim: false,
+    },
     0,
   );
   send();
@@ -155,17 +175,21 @@ test("doorway visible over right shoulder cannot bypass a wall at arm's reach", 
   expect(clear.point.z).toBeLessThan(-4);
 });
 
-test("head damage is exactly triple, dead Walkers never reset or award a second kill", () => {
+test("pistol head damage is exactly 1.75×, dead Walkers never reset or award a second kill", () => {
   const { send, step } = run();
   send({ pitch: -0.02 });
-  expect(step().shots?.[0]?.hit).toEqual({ id: 1, zone: "head", damage: 60 });
-  step(5);
-  send({ pitch: -0.02 });
+  expect(step().shots?.[0]?.hit).toEqual({ id: 1, zone: "head", damage: 24.5 });
+  for (let i = 1; i <= 4; i++) {
+    step(14);
+    const pitch = -0.02 - i * 0.031 * 0.38;
+    send({ pitch });
+    if (i < 4) expect(step().shots?.[0]?.hit).toEqual({ id: 1, zone: "head", damage: 24.5 });
+  }
   const final = step();
   expect(final.enemies).toEqual([]);
   expect(final.players.a?.score).toEqual({
-    hits: 2,
-    shots: 2,
+    hits: 5,
+    shots: 5,
     deaths: 0,
     selfRevives: 0,
     assists: 0,
@@ -175,12 +199,12 @@ test("head damage is exactly triple, dead Walkers never reset or award a second 
     damage: 100,
     headshots: 1,
   });
-  step(5);
+  step(8);
   send();
   expect(step().shots?.[0]?.hit).toBeUndefined();
   const later = step(90);
   expect(later.enemies).toEqual([]);
-  expect(later.players.a?.score).toEqual({ ...final.players.a?.score, shots: 3 });
+  expect(later.players.a?.score).toEqual({ ...final.players.a?.score, shots: 6 });
 });
 
 test("a teammate directly on the shot path takes no damage", () => {
@@ -264,7 +288,7 @@ test("simultaneous lethal hits give the kill only to the first shooter", () => {
   sim.start(["a", "b"], 0);
   const walker = sim.waves.active[0];
   if (!walker) throw Error("Missing Walker");
-  walker.health = 20;
+  walker.health = 14;
   for (const [id, yaw] of [
     ["a", 0.17],
     ["b", -0.214],

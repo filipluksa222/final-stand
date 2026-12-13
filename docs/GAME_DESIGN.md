@@ -4,7 +4,7 @@
 
 A lightweight, visually appealing browser-based 3D third-person horde survival shooter for two friends on desktop. Survival play draws inspiration from Killing Floor and the shoulder camera from Fortnite. Aim for quick launch, enjoyable repeat runs and easy maintenance. Use original or properly licensed content.
 
-This document defines the **approved V1 destination**. Version 0.9.0 implements endless solo and co-op waves, five enemy types, four difficulties, rescues, intermissions, results, pause and reconnect. The Weapons & Economy milestone includes the firearm roster, melee, cabin purchases, transfers, upgrades, grenades, drops and solo self-revive. Anonymous profiles now retain solo wave boundaries and personal records. A second participant can observe solo play.
+This document defines the **approved V1 destination**. Version 0.9.1-alpha.1 implements endless solo and co-op waves, five enemy types, four difficulties, rescues, intermissions, results, pause and reconnect. The Weapons & Economy milestone includes the firearm roster, melee, cabin purchases, transfers, upgrades, grenades, drops and solo self-revive. Anonymous profiles now retain solo wave boundaries and personal records. A second participant can observe solo play.
 
 Eventually self-host on an existing Linux VPS with CloudPanel and NGINX. Keep infrastructure small. No paid services or assets, AI APIs, external databases, generative AI, LLM integrations, machine learning or external inference. Use ordinary programmed behaviors, state machines and navigation. The scenery and sound are procedural.
 
@@ -30,6 +30,7 @@ Third-person over-the-shoulder view with free 360-degree mouse rotation, aim-dow
 | WASD               | Move                                |
 | Mouse              | Camera and aim                      |
 | Left / right mouse | Fire / aim                          |
+| Ctrl               | Hold to crouch                      |
 | Shift / Space      | Sprint / dodge roll                 |
 | R                  | Reload                              |
 | E                  | Interact, revive or shop            |
@@ -43,7 +44,7 @@ Third-person over-the-shoulder view with free 360-degree mouse rotation, aim-dow
 
 ### Player, equipment and economy
 
-All players start equally with health, armor, stamina and currency. No permanent classes. Sprinting and dodging consume stamina. Firing while sprinting reduces accuracy. Arcade-style low recoil, extra headshot damage, automatic reload on empty and limited reserves. Friendly fire disabled.
+All players start equally with health, armor, stamina and currency. No permanent classes. Sprinting and dodging consume stamina. Firing while sprinting reduces accuracy. Partially recovering recoil, extra headshot damage, automatic reload on empty and limited reserves. Friendly fire disabled.
 
 Carry one primary weapon plus a pistol. The physical shop sells weapons. The roster includes pistol, SMG, shotgun, assault rifle, LMG and sniper. Frag, incendiary and shock grenades plus a simple melee attack round out the equipment.
 
@@ -81,18 +82,64 @@ Track highest wave, kills, headshots, damage dealt, accuracy, active playtime, m
 
 Stylized low-poly 3D action with horror ambience, animated players and enemies, attractive lighting and shadows, abundant stylized blood and hit effects. Bound particle counts, decals and persistent effects. Show damage numbers, enemy health bars when aimed at or damaged, and a teammate marker. No minimap. Environmental audio and action music with configurable volume. Low, Medium and High graphics presets, fullscreen support and English and Croatian localization.
 
+## Movement and gunplay
+
+### Approved rules
+
+Hold either Ctrl key for crouch. Releasing stands the player up. Dodge overrides stance. Crouch and aiming each prevent sprint. Diagonals stay normalized. Walk at 4 m/s or sprint at 6.5 m/s before modifiers. Sprint costs 15 stamina/s and dodge costs 25 for 3 m in 10 ticks. Exhaustion blocks sprint until 25 stamina. Every sprint or dodge resets the 90-tick recovery delay. After three seconds recover 15/12/10/8 per second on Easy/Normal/Hard/Nightmare. Multiply by 1.25 in crouch and by 1 + 0.15 per recovery level. Each maximum stamina level adds 20 to the base 100.
+
+The pistol keeps its base reload and the LMG takes 25% longer. At reload start, divide the base duration by 1 + 0.10 per Reload Speed level and round up to ticks at 30 Hz. Subtract 1 / current movement multiplier each tick after equip. Use 1 when stationary, including crouch. Walking costs 1.20/1.30/1.40/1.50 and sprinting costs 1.60/1.90/2.20/2.50 in difficulty order. Moving crouch counts as walking and dodge as sprinting. Changing pace preserves progress. An empty magazine automatically reloads with available reserves.
+
+An incoming weapon determines the entire switch, including the holster motion. Round up to ticks. Selection interrupts reload without transfer, clears held fire and cadence credit, preserves shared cooldown and accumulated recoil, and locks attacks until ready. Buying a primary equips it with a full load and replaces the previous primary without resale. The pistol is permanent. Each slot keeps its own ammunition. V strikes one visible enemy in the forward arc within 1.5 m for 35 damage with a 0.8 s cooldown.
+
+Each firearm hit uses base damage × damage upgrade factor × interpolated retention at validated distance × independent server variation (0.90–1.10) × zone multiplier. A valid non-boss sniper head hit has a separate 33% chance to take exactly remaining HP. Round to hundredths and cap at remaining HP for contributions, statistics, healing and feedback. Each pellet resolves independently. The lethal pellet determines headshot kill credit. No friendly fire. Life steal now grants 1% per level up to 5%. Sniper reserve starts at 40.
+
+### Initial design targets and provisional timings
+
+These are the proposed damage, head, RPM and retention values under test. Other than the approved pistol and LMG reload rules, base reload increases and all switch durations remain provisional. SMG, shotgun, rifle and sniper reload increases are 16.7%, 15.4%, 14.3% and 13.8%. LMG reload rounds up to 143 stationary ticks. Switch columns show configured seconds and actual ticks.
+
+| Weapon        | Damage | Head × | RPM | Trigger | Loaded / refill limit | Reload s | Switch s / ticks | Range m | Price / round cost |
+| ------------- | -----: | -----: | --: | ------- | --------------------: | -------: | ---------------: | ------: | -----------------: |
+| Pistol        |     14 |   1.75 | 220 | Semi    |               12 / 96 |      1.5 |         0.20 / 6 |      65 |              0 / 1 |
+| SMG           |     13 |    1.5 | 900 | Auto    |              35 / 175 |      2.1 |         0.30 / 9 |      48 |            750 / 2 |
+| Shotgun       | 8 × 20 |      2 |  90 | Semi    |                8 / 40 |      3.0 |        0.45 / 14 |      30 |           1200 / 7 |
+| Assault rifle |     34 |      2 | 600 | Auto    |              30 / 150 |      2.4 |        0.35 / 11 |      76 |           1500 / 3 |
+| LMG           |     24 |    1.5 | 700 | Auto    |             100 / 300 |     4.75 |        0.65 / 20 |      70 |           2800 / 2 |
+| Sniper        |    150 |      3 |  40 | Semi    |                5 / 40 |      3.3 |        0.50 / 15 |      90 |          3500 / 12 |
+
+Pistol opening reserve is provisionally 96/96/132/216 by difficulty in either mode. The Hard and Nightmare grants cover the [estimated first-wave demand](QA.md#opening-wave). The excess is spent once. Shop orders and pickups only refill to 96. Starting money remains 500.
+
+| Retained %    | 0 m | 5 m | 10 m | 20 m | 30 m | 50 m |
+| ------------- | --: | --: | ---: | ---: | ---: | ---: |
+| Pistol        | 100 | 100 |   90 |   65 |   40 |   25 |
+| SMG           | 100 | 100 |   85 |   50 |   30 |   20 |
+| Shotgun       | 100 | 100 |   75 |   35 |   15 |    5 |
+| Assault rifle | 100 | 100 |  100 |   95 |   85 |   75 |
+| LMG           | 100 | 100 |  100 |   90 |   80 |   65 |
+| Sniper        | 100 | 100 |  100 |  100 |  100 |  100 |
+
+Interpolate linearly and hold the final value beyond 50 m. Maximum range and solid cover always take precedence.
+
+### Provisional handling
+
+Angles are radians. Each shot adds one heat up to eight. Scale both kick axes by 1 + growth × prior heat, then by stance. Side kick is uniform within ±side. Wait the delay in ticks, then linearly return 62% of accumulated kick and clear heat over the recovery ticks. The remaining 38% requires mouse compensation. Another shot postpones recovery.
+
+| Weapon        |   Up | Side | Growth | Bloom per heat | Delay / recovery ticks | Spread hip / ADS / sprint |
+| ------------- | ---: | ---: | -----: | -------------: | ---------------------: | ------------------------- |
+| Pistol        | .031 | .008 |    .08 |           .003 |                  5 / 9 | .008 / .0015 / .045       |
+| SMG           | .011 | .007 |    .06 |           .002 |                 4 / 10 | .019 / .006 / .066        |
+| Shotgun       | .075 | .014 |    .04 |           .004 |                 8 / 16 | .071 / .052 / .105        |
+| Assault rifle | .018 | .008 |    .08 |          .0025 |                 5 / 11 | .012 / .003 / .055        |
+| LMG           | .022 | .012 |    .14 |           .004 |                 6 / 15 | .024 / .008 / .080        |
+| Sniper        | .090 | .016 |    .04 |           .004 |                 9 / 18 | .033 / .0005 / .090       |
+
+- Walking and sprinting multiply kick by 1.30 and 2.00 except for shotgun. ADS interpolates kick to 0.72 and base spread to the aimed value. Walking multiplies base spread by 1.25. Sprint uses its own cone. Add bloom × heat before crouch. No separate stationary bonus.
+- Crouch multiplies walk speed by 0.55, kick by 0.70 and spread by 0.75. Drop shoulder height by 0.40 m. LMG multiplies walk and sprint speed by 0.85, including crouch. ADS takes nine ticks instead of six.
+- At full heat the upright LMG adds .04664 rad of vertical kick per shot versus .02952 for rifle and .01628 for SMG. This preserves first-shot control while distinguishing sustained fire. Pistol climb outlasts the minimum firing interval. The two strongest single shots use longer settling times.
+- Shotgun and sniper stagger surviving ordinary targets for seven ticks, with the existing 60-tick immunity afterward. Shotgun also pushes up to 0.38 m within 5 m using world collision. Resolve once per target after all pellets. Bosses ignore both reactions.
+- Future Quick Draw can pass 10% speed per level to the equip calculation. Deadeye can add three percentage points per level to 48%. A future 30% of base reserve per level gives sniper 100 at level five. These purchases remain outside this build.
+
 ## Task 005A rules
-
-All six weapons use 3× headshots, a tighter aimed spread and a sprint penalty. A primary comes fully loaded with a full reserve. Buying another immediately replaces it without resale. The pistol is permanent. Reloads start automatically on empty with reserves. Switching cancels an unfinished reload without transferring rounds. V strikes one visible enemy in the forward arc within 1.5 m for 35 damage and imposes a 0.8 s attack cooldown.
-
-| Weapon        | Damage | Loaded / reserve | RPM | Trigger | Reload s | Range m | Price | Per round |
-| ------------- | -----: | ---------------: | --: | ------- | -------: | ------: | ----: | --------: |
-| Pistol        |     20 |          12 / 96 | 300 | Semi    |      1.5 |      65 |     0 |         1 |
-| SMG           |     14 |         35 / 175 | 900 | Auto    |      1.8 |      48 |   750 |         2 |
-| Shotgun       | 8 × 12 |           8 / 40 |  90 | Semi    |      2.6 |      30 |  1200 |         7 |
-| Assault rifle |     30 |         30 / 150 | 600 | Auto    |      2.1 |      76 |  1500 |         3 |
-| LMG           |     24 |        100 / 300 | 700 | Auto    |      3.8 |      70 |  2800 |         2 |
-| Sniper        |    110 |           5 / 25 |  60 | Semi    |      2.9 |      90 |  3500 |        12 |
 
 B opens the live store in the marked cabin zone. E prioritizes a reachable revive, then the store, then Ready. A store button also votes Ready. Buy up to one magazine of reserve per order, limited by missing capacity. Buy all missing health at 3 per HP or armor at 4 per point. A full slot costs nothing and cannot be purchased. Orders require sufficient funds. Living teammates may transfer positive whole amounts. No cash value or external purchases.
 
@@ -100,11 +147,11 @@ Everyone starts with 500. Walker, Runner, Brute, Toxic and Boss kills pay 50, 65
 
 After the bonus, each downed or dead player pays floor(balance × 20 / 100) once and returns at 75% maximum HP and 30% maximum armor, rounded to the nearest point (75 and 15 initially), with full effective stamina, weapons, upgrades, grenades and remaining ammo intact. A player with 101 before the first bonus keeps 261. Surviving players retain current vitals and inventory. No wave refills or emergency rounds. Earnings count rewards credited this run, excluding the starting grant and transfers. Spending and penalties leave earnings unchanged. Each counter caps at 999,999,999.
 
-Keep one-second spawn spacing configurable. A Normal solo player needs 40 pistol body hits to clear the first eight Walkers, including three reloads. The 500 start cannot buy a primary alone, and supplies now cost money. Revisit later-wave pacing after playtesting.
+Keep one-second spawn spacing configurable. Normal solo starts with eight Walkers. The 500 start cannot buy a primary alone, and supplies now cost money. Revisit later-wave pacing after playtesting.
 
 ## Task 005B rules
 
-All values below are provisional. The cabin offers five purchased levels per category. Level N costs round(initial price × 1.5^(N−1)). Bonuses add from the base. Increasing a maximum leaves current amounts unchanged. Weapon bonuses follow both slots and future purchases. Round magazine size to the nearest whole round, with halves up. Reserve limits stay fixed. Divide base reload duration by the speed multiplier and round up to a simulation tick. Current timers finish on their original schedule.
+Prices remain provisional. The cabin offers five purchased levels per category. Level N costs round(initial price × 1.5^(N−1)). Bonuses add from the base. Increasing a maximum leaves current amounts unchanged. Weapon bonuses follow both slots and future purchases. Round magazine size to the nearest whole round, with halves up. Reserve limits stay fixed. Divide base reload duration by the speed multiplier and round up to a simulation tick. Current timers finish on their original schedule.
 
 | Category                 | Per level | Initial price |
 | ------------------------ | --------: | ------------: |
@@ -117,7 +164,7 @@ All values below are provisional. The cabin offers five purchased levels per cat
 | Maximum stamina          |       +20 |           400 |
 | Stamina recovery         |      +15% |           400 |
 | Magazine capacity        |      +10% |           600 |
-| Life steal               |       +2% |         1,000 |
+| Life steal               |       +1% |         1,000 |
 
 Dodge distance stays fixed. Life steal counts only firearm and melee damage actually dealt, excludes overkill and carries fractional HP across hits up to the health cap. Area damage has no life steal or weapon scaling.
 
@@ -162,7 +209,7 @@ Keep all numerical gameplay values in configuration as their systems are introdu
 | Good Normal run                           | About 30–45 minutes                   |
 | Playable area                             | About 60 × 60 meters                  |
 | Starting health / armor / stamina / money | 100 / 50 / 100 / 500 in-game currency |
-| Headshot multiplier                       | 3×                                    |
+| Headshot multiplier                       | 1.5× to 3× by weapon                  |
 | Levels per upgrade                        | 5                                     |
 | Boss interval                             | Every 10 waves                        |
 | Active enemies solo / co-op               | 40 / 60                               |

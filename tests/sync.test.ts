@@ -3,7 +3,15 @@ import { Prediction, RemoteBuffer } from "../src/client/game/sync.ts";
 import { config } from "../src/shared/config.ts";
 import { simulate, spawn } from "../src/shared/movement.ts";
 
-const input = { forward: 1, right: 0, sprint: true, dodge: false, aim: false, yaw: 0 };
+const input = {
+  forward: 1,
+  right: 0,
+  sprint: true,
+  crouch: false,
+  dodge: false,
+  aim: false,
+  yaw: 0,
+};
 
 test("prediction replaces full state and replays only unacknowledged commands", () => {
   const prediction = new Prediction();

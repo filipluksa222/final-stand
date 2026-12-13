@@ -1,7 +1,15 @@
 # Changelog
 
+## 0.9.1-alpha.1 — Movement & Gunplay (unreleased)
+
+- Smoothed local presentation after prediction corrections. Added hold-to-crouch, difficulty-based stamina recovery and an optional localized FPS, ping and frame-time display.
+- Added server-controlled recoil, bloom, falloff, variable damage, individual head multipliers, impact reactions and sniper instant kills. Updated [weapon tuning](GAME_DESIGN.md#movement-and-gunplay), reload and switch times, LMG handling, life steal and starting reserves.
+- Protocol 9 requires matching builds. Checkpoint v2 preserves fractional reload and equip progress. Profile v1 remains valid. A 0.9.0 save stays intact until a confirmed fresh solo start. No automatic migration.
+- Added [reproducible probes and owner checks](QA.md). No new dependencies, rate changes or enemy cap changes.
+
 ## 0.9.0 — Audio, Optimization & QA (unreleased)
 
+- PR #15 isolates the browser visit across the checkpoint server restart while retaining the profile cookie.
 - Hotfix 007B fixes Windows profile creation and updates while retaining Linux directory sync. Existing profile documents require no migration.
 - Added original synthesized sounds, spatial effects, day/night ambience, adaptive music and persistent English and Croatian audio controls.
 - Batched cabin lights and reduced enemy pose work and HUD mutations. Added optional local performance sampling, resource probes and a [Windows test guide](QA.md).

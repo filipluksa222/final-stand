@@ -14,6 +14,7 @@ const walk: Command = {
   forward: 1,
   right: 0,
   yaw: 0,
+  crouch: false,
   dodge: false,
   sprint: false,
   aim: false,
@@ -21,7 +22,7 @@ const walk: Command = {
 
 function fixture(solo = false, rules?: typeof encounter) {
   let now = 0;
-  const manager = new SessionManager(() => now, rules);
+  const manager = new SessionManager(() => now, rules && { ...rules, combatRandom: () => 0.5 });
   const a = manager.join("a", solo ? "singleplayer" : "cooperative", " Ana ") as Ticket;
   const b = solo ? undefined : (manager.join("b", "cooperative", "Ivan") as Ticket);
   const change = () => {
@@ -348,8 +349,8 @@ test("pause freezes reload, cooldown and Walker health, invalidating pending com
   step(34);
   manager.action("a", { type: "pause" });
   const frozen = change().snapshot;
-  expect(frozen.players[a.playerId]?.combat).toMatchObject({ cooldown: 6, reload: 45 });
-  expect(frozen.enemies[0]?.[5]).toBe(80);
+  expect(frozen.players[a.playerId]?.combat).toMatchObject({ cooldown: 9, reload: 45 });
+  expect(frozen.enemies[0]?.[5]).toBe(86);
   expect(manager.combat("a", { ...press, seq: 3 })).toBe(false);
   step(10000);
   manager.action("a", { type: "resume" });

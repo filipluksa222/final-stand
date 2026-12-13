@@ -1,4 +1,4 @@
-# FINAL STAND 0.9.0 · V1 readiness
+# FINAL STAND 0.9.1-alpha.1 · Movement & Gunplay
 
 ## Windows 11 owner test
 
@@ -7,7 +7,7 @@ Target system is a Ryzen 5 7600X, RTX 4060 Ti and 32 GB DDR5. Install Git for Wi
 In PowerShell, start in the parent folder where you want the checkout. For a fresh clone run
 
 ```powershell
-git clone --branch fix/windows-storage-compatibility https://github.com/filipluksa222/final-stand.git
+git clone --branch feat/movement-gunplay-refinement https://github.com/filipluksa222/final-stand.git
 Set-Location .\final-stand
 ```
 
@@ -17,11 +17,11 @@ For an existing clean checkout, stop the old server with Ctrl+C and use this ins
 Set-Location .\final-stand
 git status --short
 git fetch origin
-git switch fix/windows-storage-compatibility
-git pull --ff-only origin fix/windows-storage-compatibility
+git switch feat/movement-gunplay-refinement
+git pull --ff-only origin feat/movement-gunplay-refinement
 ```
 
-Then run the following in the repository. Stop on any error. The dedicated local data directory keeps test runs separate from normal saves. Use the same browser profile and URL throughout the restart check.
+Then run the following in the repository. Stop on any error. For an existing save, keep the same DATA_DIR and browser profile you used before. For a fresh test directory, use a separate browser profile. Browser cookies are shared across ports on the same host. Use the same profile and URL throughout the restart check.
 
 ```powershell
 git rev-parse HEAD
@@ -50,6 +50,14 @@ Keep existing JSON files in `data\qa` and retain browser cookies. Earlier failed
 Clear a solo wave and wait for **Saved**. Stop the server with Ctrl+C, run `npm.cmd start` in the same PowerShell window and reload the same URL. Choose **Continue Game** and verify the completed wave, equipment and balance in the shopping break.
 
 The Windows CI job runs `npm.cmd run test -- tests/persistence.test.ts tests/ownership.test.ts` after installation. It includes a real server restart and Continue with the original cookie. Linux runs the full suite including Chromium.
+
+### Alpha playtest
+
+- Keep the same data directory, browser profile and URL throughout. Use a separate browser profile with a new test directory. An existing profile cookie requires its matching directory. Back up saves first. A valid 0.9.0 checkpoint should show a localized warning with Continue disabled. Cancel New Game to keep it. Confirm only to replace it. Clear a wave on the alpha, restart and verify Continue, difficulty, equipment, balances, records and remaining timers.
+- Compare straight and diagonal runs through each door and along walls. Pan while turning. Watch for periodic speed changes. Compare Ctrl on both sides, release, Shift, dodge, blur, pause and reconnect with the teammate's view. Check the three-second recovery delay after sprint, exhaustion and rolls, then compare standing and crouched recovery.
+- Compare individual pistol shots, compensated SMG and rifle bursts, and long LMG bursts. Check aim rise, lateral variation, crosshair size, partial recovery, slower LMG movement and ADS. Check release, switching halfway through reload and no shots before equip. Vary movement mid-reload on each difficulty.
+- Compare shotgun body and high shots at 3–5 m and beyond 10 m, near cover and with overlapping enemies. Look for per-target totals and bounded pushes. Try sniper head hits on durable ordinary enemies and a Boss. Watch for ordinary stagger and instant outcomes. Record opening ammunition left and any forced shop trips on Hard and Nightmare.
+- Enable **Performance display** or **Prikaz performansi**, reload and verify persistence. Check FPS, ping and mean frame time, including pause and backgrounding. Report whether a visible hitch coincides with a position error, frame spike, late acknowledgement or irregular tick. Capture a browser trace if possible.
 
 ### Capture a sample
 
@@ -80,7 +88,74 @@ The timing window measures browser callback intervals. Calls and triangles are t
 - **Sound** — Start at low system volume. Turn away from nearby movement and compare left/right with a headset. Check that nearby shots remain distinct, distant sounds fall off and warning cues cut through combat. Listen through day, sunset at 5 minutes, night at 7 and dawn at 13 active minutes. Check reduced intermission music, boss tension, silence on pause and no burst on recovery. Set each slider to zero separately, mute all, reload and reset. Switch language and verify labels, fullscreen, FOV and sensitivity.
 - **Cleanup** — Leave and re-enter five times. Wait for the final logged row after each exit. Expect disposed true and zero geometries and textures, one canvas on re-entry and no lingering sound. Record browser task manager memory after each cycle and flag sustained growth. Record the steps, wave, preset and both clients' observations for any issue.
 
-## Evidence and open questions
+## Alpha measurements
+
+Compared against `95b8766` on Linux, Node 24.22.3, AMD EPYC 7763. The [baseline run](https://github.com/filipluksa222/final-stand/actions/runs/49050768963) passed after PR #15. The following are engineering probes. Owner hardware, human feel and real WAN behavior remain open.
+
+### Movement
+
+`node tests/motion-probe.ts` runs five seconds of straight 4 m/s walking with real prediction and simulation. Server pump 16 ms, client frames 15/21 ms and 86 ms every 47th, inputs delayed 12/67 ms with every 31st dropped, snapshots every 50 ms delayed 12/47 ms. On the baseline omit the new crouch field and sample the same correction vector. The scripted schedule is identical. Values are mean / p95 / max.
+
+| Metric                                        | Baseline             | Alpha               |
+| --------------------------------------------- | -------------------- | ------------------- |
+| Position error after replay, m                | .096 / .267 / .400   | .096 / .267 / .400  |
+| Visual correction offset, m                   | .098 / .252 / .293   | .093 / .213 / .329  |
+| Absolute visual speed error after 400 ms, m/s | .970 / 2.492 / 3.704 | .259 / .553 / 1.121 |
+| Frame interval, ms                            | 18.22 / 21 / 86      | same                |
+| Acknowledgement age, ms                       | 75.70 / 142 / 177    | same                |
+| Snapshot interval, ms                         | 50.12 / 85 / 85      | same                |
+| Advancing pump interval, ms                   | 33.40 / 48 / 48      | same                |
+
+Both traces had 56 corrections in 99 samples (11.2/s). The server holds or coalesces input while replay advances once per outstanding command. Uneven arrivals expose small tick differences. The previous exponential return converted them into abrupt speed changes. Preserving correction velocity cuts p95 speed error by 78% at the cost of a larger peak visual offset. A long render stall still skips frames. The owner symptom could have other causes, including scheduling, GC or GPU stalls. No hardware trace identifies one. Fixed steps, four-tick catch-up limit, collision, normalization, 30 Hz simulation, 20 Hz snapshot target and 40/60 caps remain.
+
+### Combat
+
+`node tests/balance-probe.ts` uses seed 301 and 500 independent initial hip shots per aim against a 1,000 HP Walker at (0.68, 6.9) from spawn, yaw zero, pitch −.14 / −.018 radians. Average effective damage for body / high aim includes misses, mixed impacts and instant outcomes.
+
+| Weapon  |        Baseline |           Alpha |
+| ------- | --------------: | --------------: |
+| Pistol  |         20 / 60 |   13.95 / 24.53 |
+| SMG     |      14 / 41.10 |   12.95 / 19.47 |
+| Shotgun | 101.66 / 122.50 | 165.42 / 164.65 |
+| Rifle   |         30 / 90 |   33.87 / 68.09 |
+| LMG     |      24 / 65.95 |   23.91 / 35.19 |
+| Sniper  |    110 / 262.46 | 149.42 / 520.70 |
+
+Shotgun connected 6.89 / 5.18 pellets before and 7.38 / 5.52 now. A high cone loses pellets over the head and can mix zones. The previous first-impact total could also combine enemies. No evidence of missing HP deductions in the probe. The Walker head box is 0.4 m across at 1.48–1.90 m, close to the rendered 0.36 m head centered at 1.70 m. Pose, shoulder parallax and solid cover still matter. Kept existing boxes and two-stage obstruction checks.
+
+### Opening wave
+
+The same probe models 2,000 solo wave-one clears per difficulty, 10 m, 80% body accuracy, zero other damage, drops, upgrades or shopping. Supply includes 12 loaded. Wallet assumes all kills and a clear. This estimates ammunition demand only.
+
+| Difficulty | Walkers | Old median / p95 | New median / p95 | Supply | Short of ammo | Wallet |
+| ---------- | ------: | ---------------: | ---------------: | -----: | ------------: | -----: |
+| Easy       |       6 |          30 / 35 |          48 / 54 |    108 |             0 |  1,025 |
+| Normal     |       8 |          50 / 56 |          83 / 92 |    108 |             0 |  1,125 |
+| Hard       |       9 |          79 / 87 |        123 / 133 |    144 |             1 |  1,175 |
+| Nightmare  |      12 |        135 / 145 |        210 / 222 |    228 |            20 |  1,325 |
+
+Kept 500 start and added three or ten magazines of opening reserve on Hard or Nightmare. Melee, pickups and paid resupply remain available. Check co-op surplus and missed shots on hardware. With the proposed 40% kill and 25% wave reward cuts, the same clears yield about 849/909/939/1,029 before shopping. In 007C.2 test a wave-two SMG plus a refill against those budgets, difficulty prices and 60% fewer ordinary drops. Revisit the grant before raising currency.
+
+### Mixed load and measurement cost
+
+`node --random-seed=301 tests/benchmark.ts` with a temporary timer around Simulation.input. Two loopback clients, same starting mix of 35 Walkers, 12 Runners, six Brutes, six Toxics and a Boss, about six seconds and 181 advancing ticks each. One earlier unseeded run lost full load on two simultaneous deaths. The guard stayed in place for both seeded measurements.
+
+| Metric                         |             Baseline |               Alpha |
+| ------------------------------ | -------------------: | ------------------: |
+| Simulation ms mean / p95 / max |  2.09 / 6.44 / 16.05 |  1.54 / 3.10 / 6.93 |
+| Input µs mean / p95 / max      | 5.48 / 7.39 / 129.77 | 4.05 / 6.77 / 98.57 |
+| Snapshot JSON bytes mean / max |        5,280 / 5,569 |       5,695 / 5,977 |
+| Combined JSON kB/s in / out    |        8.77 / 212.26 |       9.70 / 228.19 |
+| Process CPU / peak RSS MiB     |      13.63% / 156.63 |     10.86% / 134.57 |
+| Heap MB start → end            |        41.36 → 46.72 |       34.26 → 47.07 |
+
+Timing excludes serialization and network traffic. Sizes exclude transport headers. Added authoritative state costs about 8% more snapshot bytes. Random paths, runtime scheduling and combat differ. The aim script does not compensate for recoil (26 vs six delivered hits across peers). These short runs establish no sustained CPU or memory improvement.
+
+`node tests/visual-benchmark.ts --mixed` used Chromium SwiftShader, High 1152 × 648, 60 enemies, a held simulation clock and 20 intervals. Mean / p95 frame time was 798 / 1,433 ms before and 762 / 1,483 ms after. Callback time averaged 6.78 / 2.54 ms. Both recorded 53 calls, 141,294 triangles and zero remaining geometries and textures after exit. Software rendering dominates. These results cannot predict RTX performance.
+
+Five Node loops of 100,000 samples with input every second frame and snapshot plus reconciliation every third measured median collector cost 0.055 µs per simulated frame. A full 600-sample report cost about 116 µs. This excludes browser DOM and GPU costs. Sorting runs on inspection only.
+
+## Historical 0.9.0 evidence and open questions
 
 The baseline is main at `422890e`. PR #11 merged at `01b17e3`. Its push run failed the automatic-fire assertion. PR #12 fixed held fire across input gaps and the [subsequent main run passed](https://github.com/filipluksa222/final-stand/actions/runs/49027020840). Protocol 8, schema 1, 30 Hz simulation, 20 Hz snapshot target and 40/60 active caps remain in place.
 

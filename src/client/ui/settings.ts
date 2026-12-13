@@ -3,6 +3,7 @@ import { displayName } from "../../shared/protocol.ts";
 import { type Levels, levels } from "../audio/mixer.ts";
 import { type Graphics, preset } from "../rendering/quality.ts";
 export interface Preferences {
+  performance: boolean;
   audio: Levels;
   graphics: Graphics;
   language: Language;
@@ -14,6 +15,7 @@ const key = "final-stand:preferences";
 
 export function preferences(): Preferences {
   const defaults: Preferences = {
+    performance: false,
     audio: levels(null),
     graphics: "medium",
     language: "en",
@@ -22,6 +24,7 @@ export function preferences(): Preferences {
   };
   try {
     const value = JSON.parse(localStorage.getItem(key) ?? "{}");
+    defaults.performance = value.performance === true;
     defaults.audio = levels(value.audio);
     defaults.graphics = preset(value.graphics);
     defaults.name = displayName(value.name);

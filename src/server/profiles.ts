@@ -41,6 +41,7 @@ export function emptyProfile(id: string): Profile {
 export function summary(p: Profile): ProfileView {
   const c = p.checkpoint;
   return {
+    ...(c?.version === 1 ? { legacy: true } : {}),
     save: c
       ? { completed: c.completed, next: c.next, difficulty: c.difficulty, savedAt: c.savedAt }
       : undefined,

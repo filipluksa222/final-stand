@@ -37,7 +37,7 @@ export const test = base.extend<{
         sirv("dist/client", { etag: true }),
         new JsonStorage(temp.directory),
         undefined,
-        rules,
+        rules && { ...rules, combatRandom: () => 0.5 },
       );
     let app = start();
     try {

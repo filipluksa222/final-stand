@@ -81,7 +81,7 @@ export function participants(scene: Scene, container: HTMLElement) {
       model.root.position.set(p.x, 0, p.z);
       model.root.rotation.y = -p.yaw;
       model.pose(p, dt, 0, 1, downed);
-      point.set(p.x, downed ? 1.4 : 2.1, p.z).project(camera);
+      point.set(p.x, downed ? 1.4 : p.crouched ? 1.7 : 2.1, p.z).project(camera);
       const hidden =
         !!dead || Math.abs(point.z) > 1 || Math.abs(point.x) > 1 || Math.abs(point.y) > 1;
       if (marker.hidden !== hidden) marker.hidden = hidden;

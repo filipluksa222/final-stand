@@ -10,6 +10,7 @@ const forward: PlayerInput = {
   right: 0,
   yaw: 0,
   sprint: false,
+  crouch: false,
   dodge: false,
   aim: false,
 };
@@ -50,13 +51,13 @@ test("sprint spends stamina only while moving and stops at exhaustion", () => {
   run(1, { ...sprint, forward: 0 }, p);
   expect(p.mode).toBe("idle");
 });
-test("regeneration waits after sprint, recovers 20 per second and caps", () => {
+test("regeneration waits after sprint, recovers 12 per second and caps", () => {
   const p = run(60, { ...forward, sprint: true });
-  run(24, forward, p);
+  run(90, forward, p);
   expect(p.stamina).toBe(70);
   run(30, forward, p);
-  expect(p.stamina).toBeCloseTo(90);
-  run(30, forward, p);
+  expect(p.stamina).toBeCloseTo(82);
+  run(46, forward, p);
   expect(p.stamina).toBe(100);
 });
 test("dodge locks direction and cost for ten ticks and requires enough stamina", () => {

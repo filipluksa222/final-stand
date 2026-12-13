@@ -200,7 +200,17 @@ test("co-op downing blocks controls, pays once on respawn and requires both sepa
   expect(
     sim.input(
       "b",
-      { seq: 1, round: 1, yaw: 0, forward: 1, right: 0, sprint: false, dodge: false, aim: false },
+      {
+        seq: 1,
+        round: 1,
+        yaw: 0,
+        forward: 1,
+        right: 0,
+        sprint: false,
+        crouch: false,
+        dodge: false,
+        aim: false,
+      },
       t,
     ),
   ).toBe(false);

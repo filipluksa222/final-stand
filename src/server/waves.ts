@@ -46,7 +46,7 @@ export const balance = {
   locations: perimeter,
   intermission: 20 * config.targetHz,
 };
-export type Rules = typeof balance;
+export type Rules = typeof balance & { combatRandom?: () => number };
 
 export function count(
   wave: number,

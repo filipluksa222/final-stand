@@ -68,11 +68,13 @@ export function combatView(scene: T.Scene, container: HTMLElement, settings: Pre
     fx.line.lookAt(fx.impact);
     fx.text.hidden = true;
     if (!hit) return;
-    const head = hit.zone === "head";
+    const head = hit.zone === "head" && !hit.mixed;
     fx.text.className = head ? "damage head" : "damage";
-    fx.text.textContent = head
-      ? `${translate(settings.language).headshot}  ${hit.damage}`
-      : String(hit.damage);
+    fx.text.textContent = hit.instant
+      ? translate(settings.language).instant
+      : head
+        ? `${translate(settings.language).headshot}  ${hit.damage}`
+        : String(hit.damage);
     if (shot.shooter === local) {
       markerTime = 0.36;
       marker.classList.toggle("head", head);
@@ -116,8 +118,11 @@ export function combatView(scene: T.Scene, container: HTMLElement, settings: Pre
     element("reloading").hidden = !state.reload;
     element("empty").hidden = !!(state.magazine || state.reserve);
     horde.apply(frame, reset);
-    for (const shot of frame.shots ?? [])
-      show(shot, local, weapons[frame.players[shot.shooter]?.combat.weapon ?? "pistol"].range);
+    for (const shot of frame.shots ?? []) {
+      const range = weapons[frame.players[shot.shooter]?.combat.weapon ?? "pistol"].range;
+      show(shot, local, range);
+      for (const impact of shot.additional ?? []) show({ ...shot, ...impact }, local, range);
+    }
   }
   function project(el: HTMLElement, camera: T.PerspectiveCamera) {
     point.project(camera);

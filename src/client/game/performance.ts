@@ -1,27 +1,101 @@
+import { config } from "../../shared/config.ts";
 import type { Frame } from "../../shared/protocol.ts";
 import type { Graphics } from "../rendering/quality.ts";
 import { daylight } from "../rendering/sky.ts";
 
-// Keep collection cheap. Sort only on explicit inspection, never in the render loop.
-export function monitor() {
-  const intervals = new Float64Array(600);
+function windowed(size = 600) {
+  const values = new Float64Array(size);
   let count = 0,
-    previous = 0;
-  function reset() {
-    previous = count = 0;
+    sum = 0;
+  function add(value: number) {
+    const i = count++ % size;
+    sum += value - (values[i] ?? 0);
+    values[i] = value;
   }
-  function record(time: number) {
-    if (previous && time > previous) intervals[count++ % intervals.length] = time - previous;
-    previous = time;
+  function mean() {
+    return count ? sum / Math.min(count, size) : null;
   }
-  function report(frame: Frame | undefined, graphics: Graphics, canvas: HTMLCanvasElement) {
-    const sample = intervals.slice(0, count).sort();
-    const mean = sample.reduce((a, b) => a + b, 0) / sample.length;
+  function report() {
+    const sample = values.slice(0, count).sort();
     return {
       samples: sample.length,
+      mean: mean(),
+      p95: sample[Math.ceil(sample.length * 0.95) - 1] ?? null,
+      max: sample.at(-1) ?? null,
+    };
+  }
+  return {
+    add,
+    mean,
+    report,
+    reset() {
+      values.fill(0);
+      count = sum = 0;
+    },
+  };
+}
+
+// Only sort on explicit inspection. The optional HUD reads a running mean.
+export function monitor() {
+  const frames = windowed(),
+    errors = windowed(),
+    offsets = windowed(),
+    acks = windowed(),
+    snapshots = windowed(),
+    ticks = windowed(),
+    corrections = windowed(),
+    inputs = windowed();
+  const sent = new Float64Array(config.historyLimit);
+  let previous = 0,
+    lastSnapshot = 0,
+    lastInput = 0,
+    ack = 0,
+    seq = 0;
+  function reset() {
+    previous = lastSnapshot = lastInput = ack = seq = 0;
+    for (const samples of [frames, errors, offsets, acks, snapshots, ticks, corrections, inputs])
+      samples.reset();
+  }
+  function record(time: number) {
+    if (previous && time > previous) frames.add(time - previous);
+    previous = time;
+  }
+  function input(id: number, now: number) {
+    if (lastInput) inputs.add(now - lastInput);
+    lastInput = now;
+    seq = id;
+    sent[id % sent.length] = now;
+  }
+  function snapshot(now: number, interval?: number) {
+    if (lastSnapshot) snapshots.add(now - lastSnapshot);
+    lastSnapshot = now;
+    if (interval) ticks.add(interval);
+  }
+  function reconcile(id: number, error: number, offset: number, now: number) {
+    errors.add(error);
+    offsets.add(offset);
+    corrections.add(Number(error > 1e-6));
+    if (id > ack && id <= seq && seq - id < sent.length) {
+      const start = sent[id % sent.length];
+      if (start) acks.add(now - start);
+    }
+    ack = id;
+  }
+  function report(frame: Frame | undefined, graphics: Graphics, canvas: HTMLCanvasElement) {
+    const { samples, mean, p95, max } = frames.report();
+    return {
+      samples,
       fps: mean ? 1000 / mean : null,
-      meanMs: mean || null,
-      p95Ms: sample[Math.ceil(sample.length * 0.95) - 1] ?? null,
+      meanMs: mean,
+      p95Ms: p95,
+      maxMs: max,
+      correctionFraction: corrections.mean(),
+      positionErrorM: errors.report(),
+      visualOffsetM: offsets.report(),
+      ackMs: acks.report(),
+      snapshotMs: snapshots.report(),
+      serverTickMs: ticks.report(),
+      inputMs: inputs.report(),
       graphics,
       width: canvas.width,
       height: canvas.height,
@@ -35,5 +109,5 @@ export function monitor() {
       projectiles: frame?.projectiles.length,
     };
   }
-  return { reset, record, report };
+  return { reset, record, report, mean: frames.mean, input, snapshot, reconcile };
 }

@@ -4,6 +4,7 @@ import { config } from "./config.ts";
 import type { Receipt, Transaction } from "./economy.ts";
 import type { EnemySample, Hazard } from "./enemies.ts";
 import type { Loot, Projectile, Timed } from "./equipment.ts";
+import type { Recoil } from "./handling.ts";
 import type { PlayerInput, PlayerState } from "./movement.ts";
 
 export function compatible(value: unknown): boolean {
@@ -40,7 +41,8 @@ export interface Shot {
   melee?: boolean;
   origin: Point;
   point: Point;
-  hit?: Hit & { damage: number };
+  hit?: Hit & { damage: number; instant?: boolean; mixed?: boolean };
+  additional?: { point: Point; hit: NonNullable<Shot["hit"]> }[];
 }
 
 // Only transient frames can carry shots. Session and recovery views never do.
@@ -86,6 +88,7 @@ export interface Run {
   ticks: number;
 }
 export interface Snapshot {
+  tickIntervalMs?: number;
   sessionId: string;
   round: number;
   tick: number;
@@ -93,6 +96,8 @@ export interface Snapshot {
     string,
     {
       ack: number;
+      recoil?: Recoil;
+      combatAck?: number;
       state: PlayerState;
       combat: CombatState;
       score: Score;
@@ -204,6 +209,7 @@ export interface Records extends Omit<Result, "finishedAt"> {
 }
 export interface ProfileView {
   save?: SavedGame;
+  legacy?: boolean;
   records: Records[];
   recent: Result[];
 }

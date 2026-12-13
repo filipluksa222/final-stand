@@ -1,5 +1,7 @@
 import { config } from "./config.ts";
 import { bonus, type Grenade, initialLevels, type Levels } from "./equipment.ts";
+import type { PlayerState } from "./movement.ts";
+import type { Difficulty } from "./protocol.ts";
 
 export interface WeaponDefinition {
   damage: number;
@@ -15,6 +17,8 @@ export interface WeaponDefinition {
   pellets: number;
   spread: { hip: number; aim: number; sprint: number };
   recoil: number;
+  switchSeconds: number;
+  retention: readonly [number, number, number, number, number, number];
 }
 
 export const weapons = {
@@ -22,19 +26,21 @@ export const weapons = {
     price: 0,
     ammoPrice: 1,
     pellets: 1,
-    damage: 20,
-    headMultiplier: 3,
+    damage: 14,
+    headMultiplier: 1.75,
     capacity: 12,
     reserve: 96,
-    rpm: 300,
+    rpm: 220,
     reloadSeconds: 1.5,
     range: 65,
     trigger: "semi",
     spread: { hip: 0.008, aim: 0.0015, sprint: 0.045 },
     recoil: 0.16,
+    switchSeconds: 0.2,
+    retention: [100, 100, 90, 65, 40, 25],
   },
   smg: {
-    damage: 14,
+    damage: 13,
     capacity: 35,
     rpm: 900,
     price: 750,
@@ -42,14 +48,16 @@ export const weapons = {
     ammoPrice: 2,
     pellets: 1,
     trigger: "auto",
-    reloadSeconds: 1.8,
+    reloadSeconds: 2.1,
     range: 48,
     spread: { hip: 0.019, aim: 0.006, sprint: 0.066 },
     recoil: 0.09,
-    headMultiplier: 3,
+    headMultiplier: 1.5,
+    switchSeconds: 0.3,
+    retention: [100, 100, 85, 50, 30, 20],
   },
   shotgun: {
-    damage: 12,
+    damage: 20,
     capacity: 8,
     rpm: 90,
     price: 1200,
@@ -57,14 +65,16 @@ export const weapons = {
     ammoPrice: 7,
     pellets: 8,
     trigger: "semi",
-    reloadSeconds: 2.6,
+    reloadSeconds: 3,
     range: 30,
     spread: { hip: 0.071, aim: 0.052, sprint: 0.105 },
     recoil: 0.29,
-    headMultiplier: 3,
+    headMultiplier: 2,
+    switchSeconds: 0.45,
+    retention: [100, 100, 75, 35, 15, 5],
   },
   ar: {
-    damage: 30,
+    damage: 34,
     capacity: 30,
     rpm: 600,
     price: 1500,
@@ -72,11 +82,13 @@ export const weapons = {
     ammoPrice: 3,
     pellets: 1,
     trigger: "auto",
-    reloadSeconds: 2.1,
+    reloadSeconds: 2.4,
     range: 76,
     spread: { hip: 0.012, aim: 0.003, sprint: 0.055 },
     recoil: 0.13,
-    headMultiplier: 3,
+    headMultiplier: 2,
+    switchSeconds: 0.35,
+    retention: [100, 100, 100, 95, 85, 75],
   },
   lmg: {
     damage: 24,
@@ -87,26 +99,30 @@ export const weapons = {
     ammoPrice: 2,
     pellets: 1,
     trigger: "auto",
-    reloadSeconds: 3.8,
+    reloadSeconds: 4.75,
     range: 70,
     spread: { hip: 0.024, aim: 0.008, sprint: 0.08 },
     recoil: 0.18,
-    headMultiplier: 3,
+    headMultiplier: 1.5,
+    switchSeconds: 0.65,
+    retention: [100, 100, 100, 90, 80, 65],
   },
   sniper: {
-    damage: 110,
+    damage: 150,
     capacity: 5,
-    rpm: 60,
+    rpm: 40,
     price: 3500,
-    reserve: 25,
+    reserve: 40,
     ammoPrice: 12,
     pellets: 1,
     trigger: "semi",
-    reloadSeconds: 2.9,
+    reloadSeconds: 3.3,
     range: 90,
     spread: { hip: 0.033, aim: 0.0005, sprint: 0.09 },
     recoil: 0.34,
     headMultiplier: 3,
+    switchSeconds: 0.5,
+    retention: [100, 100, 100, 100, 100, 100],
   },
 } satisfies Record<string, WeaponDefinition>;
 
@@ -136,6 +152,7 @@ export interface CombatState extends Slot {
   cooldown: number;
   credit: number;
   reload: number;
+  switching: number;
 }
 
 export function maximum(levels?: Levels) {
@@ -178,6 +195,7 @@ export function equip(): CombatState {
     cooldown: 0,
     credit: 0,
     reload: 0,
+    switching: 0,
   };
 }
 
@@ -187,6 +205,7 @@ export function select(state: CombatState, next: Slot) {
   if (next.weapon === "pistol" || weapon === "pistol") state.stowed = { weapon, magazine, reserve };
   Object.assign(state, next);
   state.credit = state.reload = 0;
+  state.switching = switchTicks(next.weapon);
   if (!state.magazine) reload(state);
 }
 
@@ -202,11 +221,29 @@ export function resolveDamage(state: typeof vitals & { levels?: Levels }, incomi
   };
 }
 
-export function advanceWeapon(state: CombatState) {
+export const openingReserve = { easy: 96, normal: 96, hard: 132, nightmare: 216 };
+export const reloadPenalty = {
+  easy: { walk: 1.2, sprint: 1.6 },
+  normal: { walk: 1.3, sprint: 1.9 },
+  hard: { walk: 1.4, sprint: 2.2 },
+  nightmare: { walk: 1.5, sprint: 2.5 },
+};
+export function switchTicks(weapon: Weapon, speedPercent = 0) {
+  return Math.ceil((weapons[weapon].switchSeconds * config.targetHz) / (1 + speedPercent / 100));
+}
+export function advanceWeapon(
+  state: CombatState,
+  mode: PlayerState["mode"] = "idle",
+  difficulty: Difficulty = "normal",
+) {
+  if (state.switching) state.switching--;
   if (state.cooldown) state.cooldown--;
   else state.credit = 0;
-  if (!state.reload) return;
-  state.reload--;
+  if (!state.reload || state.switching) return;
+  const penalty = reloadPenalty[difficulty];
+  const duration = mode === "idle" ? 1 : mode === "walk" ? penalty.walk : penalty.sprint;
+  state.reload -= 1 / duration;
+  if (state.reload < 1e-8) state.reload = 0;
   if (state.reload === 0) {
     const transfer = Math.min(
       effective(state.weapon, state.levels).capacity - state.magazine,
@@ -224,7 +261,7 @@ export function reload(state: CombatState) {
 }
 
 export function fire(state: CombatState) {
-  if (state.cooldown || state.reload || !state.magazine) return false;
+  if (state.switching || state.cooldown || state.reload || !state.magazine) return false;
   // Carry only the rounding excess into the very next eligible tick.
   // Hundredths of RPM keep the credit exact even with fractional rates.
   const rpm = weapons[state.weapon].rpm * (100 + bonus(state.levels, "fireRate"));

@@ -1,7 +1,10 @@
 import * as T from "three";
+import { pitchLimits } from "../../shared/aim.ts";
 import { weapons } from "../../shared/combat.ts";
+import { config } from "../../shared/config.ts";
 import type { Receipt, Transaction } from "../../shared/economy.ts";
-import { advance, angleDelta, spawn, staminaLimit } from "../../shared/movement.ts";
+import { displaced, kick, preview, spread, steady } from "../../shared/handling.ts";
+import { advance, angleDelta, movement, spawn, staminaLimit } from "../../shared/movement.ts";
 import type { Command, Frame, Intent, Member, Run, SessionView } from "../../shared/protocol.ts";
 import { soundtrack } from "../audio/events.ts";
 import type { Mixer } from "../audio/mixer.ts";
@@ -9,6 +12,8 @@ import { landscape } from "../rendering/arena.ts";
 import { combatView } from "../rendering/combat.ts";
 import { participants } from "../rendering/participants.ts";
 import { quality, resolution } from "../rendering/quality.ts";
+import { element } from "../ui/element.ts";
+import { translate } from "../ui/language.ts";
 import { showRun } from "../ui/run.ts";
 import type { Preferences } from "../ui/settings.ts";
 import { store } from "../ui/shop.ts";
@@ -23,6 +28,7 @@ export function startGame(
   solo: boolean,
   ui: {
     mixer: Mixer;
+    ping: () => number | undefined;
     watching: boolean;
     transact: (order: Transaction) => void;
     combat: (intent: Intent) => void;
@@ -39,7 +45,37 @@ export function startGame(
   const renderer = new T.WebGLRenderer({ antialias: settings.graphics === "high" });
   renderer.shadowMap.enabled = !!quality[settings.graphics].shadow;
   const canvas = renderer.domElement;
-  const perf = new URLSearchParams(location.search).get("perf") === "1" ? monitor() : undefined;
+  const diagnostic = new URLSearchParams(location.search).get("perf") === "1";
+  const perf = monitor();
+  const readout = element("performanceReadout"),
+    ping = element("ping"),
+    crosshair = element("crosshair");
+  let nextDisplay = 0,
+    gap = -1;
+  let recoil = steady(),
+    recoilAt = 0,
+    pendingFire = 0,
+    pendingPitch = 0,
+    pendingTick = 0;
+  function hideMetrics() {
+    perf.reset();
+    nextDisplay = 0;
+    if (readout.textContent) readout.textContent = "";
+    ping.hidden = settings.performance;
+  }
+  function measure(time: number) {
+    if (document.hidden || (!diagnostic && !settings.performance)) return;
+    perf.record(time);
+    if (!settings.performance || time < nextDisplay) return;
+    const mean = perf.mean();
+    if (!mean) return;
+    nextDisplay = time + 500;
+    const t = translate(settings.language),
+      ms = ui.ping();
+    const latency = ms === undefined ? "—" : `${ms} ms`;
+    const text = `${Math.round(1000 / mean)} FPS · ${t.pingLabel} ${latency} · ${t.frameTime} ${mean.toFixed(1)} ms`;
+    if (readout.textContent !== text) readout.textContent = text;
+  }
   const scene = new T.Scene();
   const camera = new T.PerspectiveCamera(settings.fov, 1, 0.04, 100);
   const follow = followCamera(camera);
@@ -64,7 +100,20 @@ export function startGame(
   function apply(frame: Frame, reset = false) {
     const sample = frame.players[local];
     if (!sample) return;
+    if (sample.alive !== alive) rebase();
     latest = frame;
+    prediction.difficulty = frame.run.difficulty;
+    if (
+      reset ||
+      sample.alive !== alive ||
+      serverTick - pendingTick > (config.targetHz * config.staleMs) / 1000 ||
+      (sample.combatAck ?? 0) >= pendingFire
+    )
+      pendingFire = 0;
+    // Replace the speculative kick on acknowledgement, never add it to confirmed offsets.
+    recoilAt = performance.now();
+    recoil = sample.recoil ? { ...sample.recoil } : steady();
+    if (pendingFire) kick(recoil, sample.combat.weapon, prediction.state, pendingPitch, 0);
     run = frame.run;
     world.update(run.ticks);
     if (sample.alive !== alive) {
@@ -127,7 +176,7 @@ export function startGame(
         seq: ++combatSeq,
         tick: serverTick,
         yaw: angleDelta(0, input.yaw),
-        pitch: keys.pitch,
+        pitch: type === "release" ? 0 : Math.max(pitchLimits.min - recoil.pitch, keys.pitch),
       });
   }
   const light = new T.SpotLight(0xffedce, 0, 26, 0.39, 0.83, 1.38);
@@ -148,7 +197,7 @@ export function startGame(
   // Read-only diagnostics for inspecting a local run without exposing simulation commands.
   Object.defineProperty(canvas, "metrics", {
     get: () => ({
-      ...perf?.report(latest, settings.graphics, canvas),
+      ...(diagnostic ? perf.report(latest, settings.graphics, canvas) : {}),
       calls: renderer.info.render.calls,
       triangles: renderer.info.render.triangles,
       ...renderer.info.memory,
@@ -174,6 +223,10 @@ export function startGame(
       x: prediction.state.x,
       z: prediction.state.z,
       mode: prediction.state.mode,
+      crouched: prediction.state.crouched,
+      cameraY: camera.position.y,
+      aimPitch: camera.rotation.x,
+      spreadPixels: gap,
       playerId: local,
       characters: actors.positions(),
       yaw: input.yaw,
@@ -183,7 +236,9 @@ export function startGame(
   });
   function tick() {
     if (!alive || ui.watching) return;
-    ui.send(prediction.predict(input, round));
+    const command = prediction.predict(input, round);
+    if (diagnostic && !document.hidden) perf.input(command.seq, performance.now());
+    ui.send(command);
     input.dodge = false;
   }
   function draw(dt: number) {
@@ -194,19 +249,35 @@ export function startGame(
     root.position.set(visual.x, 0, visual.z);
     root.rotation.y = -visual.yaw;
     const life = latest?.players[local]?.life;
-    player.pose(state, dt, keys.pitch, remainder, life === "downed");
+    const shown = preview(recoil, ((performance.now() - recoilAt) * config.targetHz) / 1000);
+    const aim = ui.watching
+      ? { yaw: input.yaw, pitch: keys.pitch }
+      : displaced(input.yaw, keys.pitch, shown);
+    player.pose(state, dt, aim.pitch, remainder, life === "downed");
     const observer =
       life === "dead" && latest
         ? Object.values(latest.players).find((p) => p.alive)?.state
         : undefined;
     const distance = follow(
       observer ?? root.position,
-      observer?.yaw ?? input.yaw,
-      keys.pitch,
-      state.aiming,
+      observer?.yaw ?? aim.yaw,
+      aim.pitch,
+      observer?.zoom ?? state.zoom,
       settings.fov,
       dt,
+      (observer ?? state).crouched ? movement.crouchDrop : 0,
     );
+    const weapon = latest?.players[local]?.combat.weapon;
+    if (weapon && !ui.watching) {
+      const cone = spread(weapon, state, shown);
+      const pixels = Math.round(
+        (Math.tan(cone) * innerHeight) / (2 * Math.tan((camera.fov * Math.PI) / 360)),
+      );
+      if (pixels !== gap) {
+        gap = pixels;
+        crosshair.style.setProperty("--cone", `${gap}px`);
+      }
+    }
     ui.mixer.listen(camera.position, -camera.rotation.y);
     root.visible = life !== "dead" && distance > 0.63;
     light.position.copy(root.position);
@@ -227,14 +298,14 @@ export function startGame(
   }
   function frameLoop(time: number) {
     if (paused || disposed) return;
-    perf?.record(time);
+    measure(time);
     const dt = Math.max(0, Math.min(0.25, (time - last) / 1000));
     last = time;
     remainder = advance(remainder, dt, tick);
     draw(dt);
   }
   function resize() {
-    perf?.reset();
+    hideMetrics();
     camera.aspect = innerWidth / innerHeight;
     renderer.setPixelRatio(resolution(settings.graphics, devicePixelRatio));
     renderer.setSize(innerWidth, innerHeight);
@@ -253,6 +324,20 @@ export function startGame(
     const state = latest?.players[local]?.combat;
     if (state && !state.magazine && !state.reserve) ui.mixer.play("empty", "weapons");
     press("fire");
+    if (
+      state &&
+      !pendingFire &&
+      state.magazine &&
+      !state.reload &&
+      !state.switching &&
+      !state.cooldown &&
+      prediction.state.mode !== "dodge"
+    ) {
+      pendingFire = combatSeq;
+      pendingPitch = keys.pitch;
+      pendingTick = serverTick;
+      kick(recoil, state.weapon, prediction.state, pendingPitch, 0);
+    }
     const weapon = latest?.players[local]?.combat.weapon;
     if (weapon && weapons[weapon].trigger === "auto") {
       trigger = window.setInterval(() => press("hold"), 75);
@@ -271,7 +356,17 @@ export function startGame(
     keys.reset();
     if (!alive) light.intensity = 0;
   }
+  function rebase() {
+    if (!ui.watching) {
+      const aim = displaced(input.yaw, keys.pitch, recoil);
+      keys.resetAim(aim.yaw, aim.pitch);
+    }
+    pendingFire = 0;
+    recoil = steady();
+  }
   function release() {
+    hideMetrics();
+    rebase();
     ui.mixer.stop();
     renderer.setAnimationLoop(null);
     const held = reviveHeld;
@@ -315,7 +410,10 @@ export function startGame(
     sessionId = frame.sessionId;
     serverTick = frame.tick;
     if (!round && frame.round) input.yaw = frame.players[id]?.state.yaw ?? 0;
-    if (round !== frame.round) orderSeq = combatSeq = 0;
+    if (round !== frame.round) {
+      rebase();
+      orderSeq = combatSeq = 0;
+    }
     round = frame.round;
     members = view.members;
     apply(frame, true);
@@ -325,7 +423,7 @@ export function startGame(
     prediction.reset(sample);
     remainder = 0;
     if (view.phase === "running" && frame.run.phase !== "over") {
-      perf?.reset();
+      hideMetrics();
       paused = false;
       sound.music(frame);
       if (reviveHeld) rescue(true);
@@ -348,9 +446,21 @@ export function startGame(
     serverTick = frame.tick;
     apply(frame);
     confirmed = sample.state;
+    const now = performance.now();
+    if (diagnostic && !document.hidden) perf.snapshot(now, frame.tickIntervalMs);
     if (ui.watching) prediction.reset(sample);
-    else if (alive) prediction.reconcile(sample);
-    actors.push(frame, performance.now());
+    else if (alive) {
+      const old = prediction.state;
+      prediction.reconcile(sample);
+      if (diagnostic && !document.hidden)
+        perf.reconcile(
+          sample.ack,
+          Math.hypot(old.x - prediction.state.x, old.z - prediction.state.z),
+          prediction.offset,
+          now,
+        );
+    }
+    actors.push(frame, now);
   }
   function dispose() {
     if (disposed) return;
@@ -384,6 +494,7 @@ export function startGame(
   document.addEventListener(
     "visibilitychange",
     () => {
+      hideMetrics();
       if (document.hidden) {
         if (solo) pause();
         else resetInput();
@@ -416,7 +527,7 @@ export function startGame(
         return;
       }
       if (event.code === "Escape") return pause();
-      if (event.code === "Space") event.preventDefault();
+      if (event.code === "Space" || event.ctrlKey) event.preventDefault();
       if (event.repeat) return;
       if (!alive) return;
       if (event.code === "KeyE") {
@@ -490,7 +601,12 @@ export function startGame(
     (event) => {
       if (event.buttons & 1) pendingClick = false;
       if (!paused && !shop.open && (locked || event.buttons & 1))
-        keys.look(event.movementX, event.movementY, settings.sensitivity);
+        keys.look(
+          event.movementX,
+          event.movementY,
+          settings.sensitivity,
+          ui.watching ? 0 : recoil.pitch,
+        );
     },
     options,
   );
