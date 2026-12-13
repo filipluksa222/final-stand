@@ -128,7 +128,7 @@ export class Combat {
     target: Walker,
     amount: number,
     source: "head" | "body" | "melee" | "area",
-    onKill?: (enemy: Walker) => void,
+    onKill?: (enemy: Walker, head?: boolean) => void,
   ) {
     if (target.health <= 0 || amount <= 0) return 0;
     const points = Math.min(Math.round(amount * 100), Math.round(target.health * 100));
@@ -145,7 +145,7 @@ export class Combat {
       this.score.kills++;
       if (this.state.health) heal(this.state, bonus(this.state.levels, "bloodlust"));
       if (source === "head") this.score.headshots++;
-      onKill?.(target);
+      onKill?.(target, source === "head");
     }
     return points / 100;
   }
@@ -155,7 +155,7 @@ export class Combat {
     targets: Walker[],
     now: number,
     random = Math.random,
-    onKill?: (enemy: Walker) => void,
+    onKill?: (enemy: Walker, head?: boolean) => void,
     launch?: (intent: Intent) => void,
     difficulty: Difficulty = "normal",
   ): Shot | undefined {
@@ -191,20 +191,30 @@ export class Combat {
           radius * Math.sin(angle),
           p.crouched ? movement.crouchDrop : 0,
         );
-        shot ??= { shooter, origin: compact(origin), point: compact(point) };
+        shot ??= {
+          shooter,
+          weapon: state.weapon,
+          ...(state.magazine <= w.capacity * 0.15 ? { low: true } : {}),
+          origin: compact(origin),
+          point: compact(point),
+        };
         if (!hit) continue;
         const target = targets.find((e) => e.id === hit.id);
         if (!target?.health) continue;
         const head = hit.zone === "head";
         this.score.hits++;
+        // Preserve the pellet RNG order (variation, then body crit).
+        const roll = variation(random());
+        const critical =
+          !head && !!state.levels.overkill && random() < bonus(state.levels, "overkill") / 100;
         const amount =
           w.damage *
           retention(state.weapon, meters) *
-          variation(random()) *
+          roll *
           (head
             ? (1 + (w.headMultiplier - 1) * (target.type === "boss" ? tuning.bossHeadBonus : 1)) *
               (1 + bonus(state.levels, "critical") / 100)
-            : state.levels.overkill && random() < bonus(state.levels, "overkill") / 100
+            : critical
               ? tuning.bodyCrit
               : 1);
         const instant =
@@ -221,12 +231,19 @@ export class Combat {
         );
         const previous = impacts.find((e) => e.hit.id === hit.id);
         if (previous) {
+          if (critical) previous.hit.critical = true;
           previous.hit.damage = Math.round((previous.hit.damage + damage) * 100) / 100;
           if (previous.hit.zone !== hit.zone) previous.hit.mixed = true;
         } else
           impacts.push({
+            ...(w.pellets > 1 ? { origin: compact(origin) } : {}),
             point: compact(point),
-            hit: { ...hit, damage, ...(instant ? { instant: true } : {}) },
+            hit: {
+              ...hit,
+              damage,
+              ...(critical ? { critical: true } : {}),
+              ...(instant ? { instant: true } : {}),
+            },
           });
         if (state.weapon === "shotgun" || state.weapon === "sniper") {
           reactionsPending ??= new Map();

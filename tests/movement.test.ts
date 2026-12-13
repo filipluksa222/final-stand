@@ -74,8 +74,8 @@ test("dodge locks direction and cost for ten ticks and requires enough stamina",
 test("flat movement and dodge respect all four boundaries", () => {
   for (const yaw of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
     const p = spawn();
-    p.x = 29 * Math.sin(yaw);
-    p.z = -29 * Math.cos(yaw);
+    p.x = 35.75 * Math.sin(yaw);
+    p.z = -35.75 * Math.cos(yaw);
     run(10, { ...forward, yaw, dodge: true }, p);
     expect(Math.max(Math.abs(p.x), Math.abs(p.z))).toBeCloseTo(arena.halfSize - movement.radius);
     expect(p).not.toHaveProperty("y");
@@ -101,9 +101,9 @@ test("walls stop forward motion while allowing sliding", () => {
 test("dodge and high displacement cannot tunnel through thin obstacles", () => {
   const p = spawn();
   p.x = 2;
-  p.z = 5;
+  p.z = 6.6;
   run(10, { ...forward, dodge: true }, p);
-  expect(p.z).toBeCloseTo(4.48);
+  expect(p.z).toBeCloseTo(6.08);
   const barrier: Solid = { kind: "wall", x: 0, z: 0, width: 10, depth: 0.01, top: 2, bottom: 0 };
   move(p, 0, -20, movement.radius, [barrier]);
   expect(p.z).toBeCloseTo(0.365);
@@ -128,15 +128,15 @@ test("camera stays clear of trunks, walls, lintels, floor and roof", () => {
   const tree = world.find((s) => s.kind === "tree");
   if (!tree) throw new Error("Missing tree");
   expect(clearance({ x: tree.x, z: tree.z - 2 }, 0, 0, 3)).toBeLessThan(0.6);
-  expect(clearance({ x: 2, z: 3 }, 0, 0, 3)).toBeLessThan(0.3);
-  expect(clearance({ x: 0, z: 3 }, 0, 0, 3)).toBe(1);
-  expect(clearance({ x: 0, z: 3 }, 0, 2.4, 3)).toBeLessThan(0.5);
+  expect(clearance({ x: 2, z: 4.6 }, 0, 0, 3)).toBeLessThan(0.3);
+  expect(clearance({ x: 0, z: 4.6 }, 0, 0, 3)).toBe(1);
+  expect(clearance({ x: 0, z: 4.6 }, 0, 2.4, 3)).toBeLessThan(0.5);
   expect(clearance({ x: 0, z: 0 }, 0, 3, 0)).toBeLessThan(0.5);
   expect(clearance({ x: 0, z: 0 }, 0, -3, 0)).toBeLessThan(0.5);
 });
 test("camera retracts immediately then smoothly returns", () => {
   const update = followCamera(new PerspectiveCamera());
-  const blocked = update({ x: 2, z: 3 }, 0, 0, false, 65, 1 / 60);
+  const blocked = update({ x: 2, z: 4.6 }, 0, 0, false, 65, 1 / 60);
   const free = update({ x: 0, z: 0 }, 0, 0, false, 65, 1 / 60);
   expect(blocked).toBeLessThan(1);
   expect(free).toBeGreaterThan(blocked);

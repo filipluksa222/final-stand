@@ -59,12 +59,15 @@ test("prototype draws, moves, sprints, aims and freezes on pause", async ({ page
   await page.addInitScript(() => {
     const contexts = new Set<BaseAudioContext>();
     const loops = new Set<AudioBufferSourceNode>();
+    let cues = 0;
+    Object.defineProperty(window, "shortCues", { get: () => cues });
     const start = AudioBufferSourceNode.prototype.start;
     const stop = AudioBufferSourceNode.prototype.stop;
     AudioBufferSourceNode.prototype.start = function (...args) {
       start.apply(this, args);
       contexts.add(this.context);
       if (this.loop) loops.add(this);
+      else cues++;
     };
     AudioBufferSourceNode.prototype.stop = function (...args) {
       loops.delete(this);
@@ -78,6 +81,8 @@ test("prototype draws, moves, sprints, aims and freezes on pause", async ({ page
   await page.goto("/?perf=1");
   expect(await audio()).toEqual([0, undefined, 0]);
   await page.getByRole("button", { name: "Singleplayer" }).click();
+  await expect.poll(audio).toEqual([1, "running", 1]);
+  expect(await page.evaluate(() => Reflect.get(window, "shortCues"))).toBe(1);
   await page.locator("#newGame").click();
   await running(page);
   const canvas = page.locator("#game canvas");
@@ -147,7 +152,8 @@ test("prototype draws, moves, sprints, aims and freezes on pause", async ({ page
   expect(await snapshot(page)).toMatchObject({ mode: "idle", z: stopped.z, x: stopped.x });
   await expect.poll(audio).toEqual([1, "running", 2]);
   await exit(page);
-  expect(await audio()).toEqual([1, "running", 0]);
+  // Only the new title theme remains after disposing the entire scene.
+  expect(await audio()).toEqual([1, "running", 1]);
 });
 
 test.describe("Live combat", () => {
@@ -241,6 +247,7 @@ test("Croatian and camera preferences persist across reload", async ({ page }) =
   await page.locator("#mute").check();
   await page.locator("#performanceToggle").check();
   await page.locator("#speed").fill("1.8");
+  await page.locator("#shakeLevel").fill("0");
   await page.locator("#field").fill("78");
   await page.locator("#quality").selectOption("medium");
   await page.locator("#locale").selectOption("hr");
@@ -259,14 +266,14 @@ test("Croatian and camera preferences persist across reload", async ({ page }) =
   await expect(page.locator("#quality")).toHaveValue("medium");
   await expect(page.locator("#quality option:checked")).toHaveText("Srednja");
   await page.locator("#back").click();
-  await page.getByRole("button", { name: "Jedan igrač" }).click();
+  await page.getByRole("button", { name: "Singleplayer" }).click();
   await page.getByLabel("Težina za jednog igrača").selectOption("easy");
   await page.getByRole("button", { name: "Nova igra" }).click();
   await running(page);
-  await expect(page.locator("#stamina")).toHaveText("Izdržljivost");
-  await expect(page.locator("#wave")).toHaveText("Val 1");
+  await expect(page.locator("#stamina")).toHaveText("Stamina");
+  await expect(page.locator("#wave")).toHaveText("Wave 1");
   await expect(page.locator("#performanceReadout")).toHaveText(
-    /\d+ FPS · Odziv \d+ ms · Vrijeme kadra \d+\.\d ms/,
+    /\d+ FPS · Ping \d+ ms · Frame time \d+\.\d ms/,
   );
   const solo = await snapshot(page);
   expect(solo.fov).toBe(78);
@@ -275,9 +282,11 @@ test("Croatian and camera preferences persist across reload", async ({ page }) =
   expect(solo.confirmed.run).toMatchObject({ difficulty: "easy", total: 6 });
   expect(solo.confirmed.enemies[0]?.[5]).toBe(75);
   await page.keyboard.press("Escape");
-  await expect(page.locator("#resume")).toHaveText("Nastavi");
+  await expect(page.locator("#resume")).toHaveText("Resume");
   await expect(page.locator("#performanceReadout")).toBeEmpty();
   await page.locator("#openSettings").click();
+  await expect(page.locator("#shakeLevel")).toHaveValue("0");
+  await expect(page.locator("#locale")).toBeHidden();
   await page.locator("#quality").selectOption("high");
   await expect(surface).toHaveJSProperty("width", 720);
   expect(await surface.evaluate((el) => Reflect.get(el, "metrics").textures)).toBeGreaterThan(0);
@@ -286,6 +295,8 @@ test("Croatian and camera preferences persist across reload", async ({ page }) =
   expect(await surface.evaluate((el) => Reflect.get(el, "metrics").textures)).toBe(0);
   await page.locator("#back").click();
   await exit(page);
+  await expect(page.locator("html")).toHaveAttribute("lang", "hr");
+  await expect(page.locator("#menu")).toContainText("Postavke");
 });
 
 // Use drag controls to restore the initial sight line after a confirmed kick.
@@ -327,7 +338,7 @@ test.describe("Cooperative combat", () => {
         [page, "Ana"],
         [guest, "Ivan"],
       ] as const) {
-        await client.getByRole("button", { name: "Co-op Survival" }).click();
+        await client.getByRole("button", { name: "CO-OP" }).click();
         await client.locator("#nickname").fill(name);
         await client.locator("#nickname").blur();
         await expect(client.locator(".slot b", { hasText: name })).toBeVisible();
@@ -502,6 +513,10 @@ test.describe("Survival", () => {
     await expect(page.locator("#kills")).toHaveText("Kills 1");
     await expect(page.locator("#funds")).toContainText("€749");
     await expect(page.locator("#waveSummary")).toContainText("Earnings €199");
+    await expect(page.locator("#lastEnemy")).toBeHidden();
+    const effects = () => canvas.evaluate((el) => Reflect.get(el, "metrics").effects);
+    expect((await effects()).decals).toBeGreaterThan(0);
+    await expect.poll(effects).toMatchObject({ tracers: 0, fallen: 0, numbers: 0, fragments: 0 });
     await expect(page.locator("#next")).toHaveText(/Next wave 2 · \d+ s/);
     await page.keyboard.press("e");
     await expect.poll(async () => (await snapshot(page)).confirmed.run.wave).toBe(2);
@@ -544,7 +559,7 @@ test.describe("Rescue", () => {
     server,
   }) => {
     await page.goto("/");
-    await page.getByRole("button", { name: "Co-op Survival" }).click();
+    await page.getByRole("button", { name: "CO-OP" }).click();
     await page.locator("#level").selectOption("nightmare");
     await expect(page.locator("#level")).toHaveValue("nightmare");
     const peer = io(server.url, {
@@ -612,7 +627,7 @@ test.describe("Cabin store", () => {
       };
     });
     await page.goto("/");
-    await page.getByRole("button", { name: "Co-op Survival" }).click();
+    await page.getByRole("button", { name: "CO-OP" }).click();
     const peer = io(server.url, {
       extraHeaders: { Cookie: await cookie(server.url) },
       auth: { protocol: config.protocol },
@@ -738,9 +753,9 @@ test.describe("Solo equipment", () => {
     await expect(page.locator("#cash")).toContainText("150");
     await page.keyboard.press("b");
     await page.keyboard.press("h");
-    await expect(page.locator("#belt")).toContainText("▸Incendiary");
+    await expect(page.locator("#belt [aria-current]")).toHaveText("Incendiary 0");
     await page.keyboard.press("h");
-    await expect(page.locator("#belt")).toContainText("▸Shock 1");
+    await expect(page.locator("#belt [aria-current]")).toHaveText("Shock 1");
     // The boss pursues during shopping. Aim a short throw at its actual slam,
     // instead of relying on it still being at its original spawn two seconds later.
     await page.evaluate(() =>
@@ -751,7 +766,7 @@ test.describe("Solo equipment", () => {
     await expect
       .poll(async () => (await snapshot(page)).confirmed.projectiles[0]?.type)
       .toBe("shock");
-    await expect(page.locator("#belt")).toContainText("▸Shock 0");
+    await expect(page.locator("#belt [aria-current]")).toHaveText("Shock 0");
     await expect(page.locator("#bossHealth")).toHaveJSProperty("value", 11840);
     await expect(page.locator("#lifeMessage")).toContainText("Self-revive");
     await expect(page.locator("#danger")).toHaveText("Protected");
@@ -908,7 +923,7 @@ test.describe("LAN rescue", () => {
       await useLow(guest);
       for (const client of [page, guest]) {
         await client.goto(`${server.url}/?perf=1`);
-        await client.getByRole("button", { name: "Co-op Survival" }).click();
+        await client.getByRole("button", { name: "CO-OP" }).click();
         await client.locator("#ready").click();
       }
       await Promise.all([page, guest].map(running));
@@ -960,7 +975,7 @@ test.describe("Team continuity", () => {
     const identity = await cookie(server.url);
     for (const continuing of [false, true]) {
       await page.goto("/");
-      await page.getByRole("button", { name: "Co-op Survival" }).click();
+      await page.getByRole("button", { name: "CO-OP" }).click();
       await expect(page.locator("#ready")).toBeEnabled();
       if (!continuing) await page.locator("#level").selectOption("easy");
       const guest = io(server.url, {
@@ -1092,5 +1107,30 @@ test.describe("Run inventory", () => {
     await expect(item("armor")).toBeDisabled();
     await page.keyboard.press("b");
     await exit(page);
+  });
+});
+test.describe("English gameplay context", () => {
+  test.use({ adminEnabled: true, rules: { ...encounter, spawnDelay: 1500 } });
+  test("Croatian menu opens an English shop, last-target marker and locked Admin Menu", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await page.getByTitle("Hrvatski").click();
+    await page.locator("#menu button").first().click();
+    await page.locator("#newGame").click();
+    await running(page);
+    await expect(page.locator("#lastEnemy")).toContainText("Last enemy");
+    await page.keyboard.down("w");
+    await expect(page.locator("#shopHint")).toBeVisible();
+    await page.keyboard.up("w");
+    await page.keyboard.press("b");
+    await expect(page.locator("#shopTitle")).toContainText("Cabin store");
+    await expect(page.locator("#shopTabs")).toContainText("Weapons");
+    await page.keyboard.press("b");
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#adminEntry")).toHaveText("Admin Menu");
+    await page.locator("#adminEntry").click();
+    await expect(page.locator("#adminPanel")).toContainText("Unlock");
+    await expect(page.getByPlaceholder("Development password")).toHaveAttribute("type", "password");
   });
 });

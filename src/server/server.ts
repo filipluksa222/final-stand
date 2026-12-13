@@ -132,7 +132,10 @@ export function createApp(
     flush();
     if (!snapshot) return;
     // Keep transitions and hit feedback reliable. Other complete frames can coalesce.
-    const reliable = lastPhase !== snapshot.run.phase || snapshot.shots?.some((s) => s.hit);
+    const reliable =
+      !!snapshot.eliminations?.length ||
+      lastPhase !== snapshot.run.phase ||
+      snapshot.shots?.some((s) => s.hit);
     lastPhase = snapshot.run.phase;
     if (snapshot.run.phase === "over") stopPump();
     for (const id of sessions.connections) {

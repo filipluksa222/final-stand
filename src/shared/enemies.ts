@@ -1,7 +1,7 @@
 import type { Difficulty } from "./protocol.ts";
 import type { Position } from "./world.ts";
 
-export const activeCaps = { solo: 40, coop: 60 };
+export const activeCaps = { solo: 80, coop: 120 };
 export const difficultyFactors = {
   easy: { count: 0.75, health: 0.75, damage: 0.65 },
   normal: { count: 1, health: 1, damage: 1 },

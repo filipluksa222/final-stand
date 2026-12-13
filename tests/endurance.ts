@@ -89,7 +89,7 @@ for (let tick = 0; tick < 9000; tick++) {
   peakLoot = Math.max(peakLoot, frame.loot.length);
   peakFire = Math.max(peakFire, frame.fires.length);
   peakFlight = Math.max(peakFlight, frame.projectiles.length);
-  if (frame.enemies.length === 60) full++;
+  if (frame.enemies.length === balance.caps.coop) full++;
   sim.update(now + 1000 / 30);
   if ((tick + 1) % 1800 === 0) {
     global.gc?.();

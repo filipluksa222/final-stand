@@ -59,7 +59,23 @@ export interface Point extends Position {
 export function boom(origin: Position, yaw: number, pitch: number, zoom: number, drop = 0) {
   const pivot = standingPivot - drop;
   const distance = 3.35 - 1.83 * zoom;
-  const shoulder = 0.75 - 0.23 * zoom;
+  // Tuck the shoulder in beside a trunk before it can pin the boom in place.
+  // Continuous in both axes. The final sweep still enforces the full near-plane margin.
+  let shoulder = 0.75 - 0.23 * zoom;
+  const cos = Math.cos(yaw),
+    sin = Math.sin(yaw);
+  for (const tree of world) {
+    if (tree.kind !== "tree" || Math.abs(tree.x - origin.x) > 6 || Math.abs(tree.z - origin.z) > 6)
+      continue;
+    const dx = tree.x - origin.x,
+      dz = tree.z - origin.z;
+    const side = dx * cos + dz * sin;
+    const rear = dz * cos - dx * sin;
+    const margin = tree.width / 2 + padding;
+    if (side <= 0) continue;
+    const edge = Math.max(0, (rear - distance - margin) / 1.4, (-rear - margin) / 1.4);
+    shoulder = Math.min(shoulder, Math.max(0, side - margin - 0.05) + edge);
+  }
   const back = distance * Math.cos(pitch);
   const x = shoulder * Math.cos(yaw) - back * Math.sin(yaw);
   const z = shoulder * Math.sin(yaw) + back * Math.cos(yaw);

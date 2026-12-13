@@ -3,6 +3,7 @@ import { displayName } from "../../shared/protocol.ts";
 import { type Levels, levels } from "../audio/mixer.ts";
 import { type Graphics, preset } from "../rendering/quality.ts";
 export interface Preferences {
+  shake: number;
   performance: boolean;
   audio: Levels;
   graphics: Graphics;
@@ -15,6 +16,7 @@ const key = "final-stand:preferences";
 
 export function preferences(): Preferences {
   const defaults: Preferences = {
+    shake: 50,
     performance: false,
     audio: levels(null),
     graphics: "medium",
@@ -24,6 +26,8 @@ export function preferences(): Preferences {
   };
   try {
     const value = JSON.parse(localStorage.getItem(key) ?? "{}");
+    if (Number.isInteger(value.shake) && value.shake >= 0 && value.shake <= 100)
+      defaults.shake = value.shake;
     defaults.performance = value.performance === true;
     defaults.audio = levels(value.audio);
     defaults.graphics = preset(value.graphics);
@@ -36,6 +40,32 @@ export function preferences(): Preferences {
     /* Blocked storage or invalid data leaves usable defaults. */
   }
   return defaults;
+}
+
+// Hide the menu locale during play without changing the saved preference.
+export function languageContext(value: Preferences) {
+  let playing = false;
+  let menu = value.language;
+  return {
+    settings: {
+      ...value,
+      get language() {
+        return playing ? ("en" as const) : menu;
+      },
+      set language(next: Language) {
+        if (!playing) menu = next;
+      },
+      toJSON() {
+        return { ...this, language: menu };
+      },
+    },
+    gameplay(active: boolean) {
+      playing = active;
+    },
+    get active() {
+      return playing;
+    },
+  };
 }
 
 export function save(value: Preferences) {

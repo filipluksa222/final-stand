@@ -116,7 +116,9 @@ export function advanceWalkers(
   bossDamageFactor = damageFactor,
 ) {
   let budget = 2;
-  for (const e of horde) {
+  for (let i = 0; i < horde.length; i++) {
+    const e = horde[(i + 2 * tick) % horde.length];
+    if (!e) continue;
     if (!e.health) continue;
     if (e.stun) {
       e.behavior = "stunned";
@@ -202,7 +204,11 @@ export function advanceWalkers(
         e.route = [];
         e.repath = 0;
       }
-      if (tick >= e.repath && budget > 0) {
+      // Reuse a still valid route to a nearly stationary target. A rotating
+      // eligibility slot protects distant walkers from starvation in a full crowd.
+      const end = e.route.at(-1);
+      const due = tick >= e.repath && (!end || distance(end, goal) > 0.6 || e.route.length < 3);
+      if (due && budget > 0) {
         budget--;
         e.route = navigation.path(e, goal);
         e.repath = tick + 23 + (e.id % 13);

@@ -87,7 +87,7 @@ function limb(arm: boolean) {
     shape(cube, torn, 0, -0.13, 0, 0.18, 0.32, 0.22);
     shape(cube, skin, 0, -0.45, 0, 0.135, 0.42, 0.14);
     shape(cube, blood, 0, -0.62, 0, 0.15, 0.15, 0.17);
-    for (const i of [-1, 0, 1]) shape(cube, skin, i * 0.048, -0.73, 0.03, 0.032, 0.12, 0.06);
+    shape(cube, skin, 0, -0.73, 0.03, 0.13, 0.12, 0.06);
   } else {
     shape(cube, denim, 0, -0.31, 0, 0.18, 0.64, 0.22);
     shape(cube, 0x201e20, 0, -0.635, -0.045, 0.19, 0.15, 0.31);
@@ -162,7 +162,7 @@ export function walkers(scene: T.Scene, container: HTMLElement, settings: Prefer
     };
   }
   const actors = new Map<number, ReturnType<typeof create>>();
-  const fallen: { pose: Pose; age: number }[] = [];
+  const fallen: { pose: Pose; age: number; speed: number }[] = [];
   let targets: Enemy[] = [];
   function apply(frame: Frame, reset: boolean) {
     ground.apply(frame, reset);
@@ -172,7 +172,17 @@ export function walkers(scene: T.Scene, container: HTMLElement, settings: Prefer
       if (live.has(id)) continue;
       if (!reset && a.pose && frame.run.phase !== "over") {
         if (fallen.length === corpseLimit) fallen.shift();
-        fallen.push({ pose: a.pose, age: 0 });
+        const event = frame.eliminations?.find((e) => e.id === id);
+        const shot = frame.shots?.find(
+          (s) => s.hit?.id === id || s.additional?.some((i) => i.hit.id === id),
+        );
+        const yaw = shot
+          ? Math.atan2(shot.origin.x - a.pose.x, a.pose.z - shot.origin.z)
+          : a.pose.yaw;
+        const heavy =
+          shot?.weapon === "sniper" || shot?.weapon === "shotgun" || (shot?.hit?.damage ?? 0) > 140;
+        const speed = (event?.head ? 5 : heavy ? 4 : 3) * (a.pose.type === "boss" ? 0.55 : 1);
+        fallen.push({ pose: { ...a.pose, yaw: yaw + Math.sin(id) * 0.39 }, age: 0, speed });
       }
       a.label.remove();
       actors.delete(id);
@@ -190,6 +200,7 @@ export function walkers(scene: T.Scene, container: HTMLElement, settings: Prefer
       }
     }
   }
+
   function pose(p: Pose, phase: number, flinch: number, death: number) {
     const stride = p.behavior === "chase" ? Math.sin(phase) : 0;
     const { lean, swing } = styles[p.type];
@@ -215,8 +226,10 @@ export function walkers(scene: T.Scene, container: HTMLElement, settings: Prefer
       part.setMatrixAt(part.count++, joint.matrixWorld);
     }
     set(bodies[p.type], 0, 0, -lean + flinch * 0.13 + attack * 0.065 + 0.022 * Math.sin(phase));
+
     for (const sign of [-1, 1]) {
       set(legs, sign * 0.125, 0.71, sign * stride * 0.46);
+
       set(
         arms,
         sign * 0.31,
@@ -229,9 +242,17 @@ export function walkers(scene: T.Scene, container: HTMLElement, settings: Prefer
       );
     }
   }
+  const frustum = new T.Frustum(),
+    clip = new T.Matrix4(),
+    bounds = new T.Sphere();
   function draw(camera: T.PerspectiveCamera, dt: number) {
     for (const part of parts) part.count = 0;
     const now = performance.now();
+    rendered = 0;
+    camera.updateMatrixWorld();
+    frustum.setFromProjectionMatrix(
+      clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+    );
     const eye = camera.position;
     const aimed = trace(eye, camera.getWorldDirection(direction), camera.far, targets).hit;
     for (const [id, a] of actors) {
@@ -239,8 +260,15 @@ export function walkers(scene: T.Scene, container: HTMLElement, settings: Prefer
       if (!p) continue;
       a.pose = p;
       a.phase += dt * styles[p.type].tempo;
-      pose(p, a.phase + id, Math.max(0, (a.recent - 1.42) / 0.18), 0);
       a.recent = Math.max(0, a.recent - dt);
+      bounds.center.set(p.x, 1, p.z);
+      bounds.radius = p.type === "boss" ? 3 : 2;
+      if (!frustum.intersectsSphere(bounds)) {
+        if (!a.label.hidden) a.label.hidden = true;
+        continue;
+      }
+      pose(p, a.phase + id, Math.max(0, (a.recent - 1.42) / 0.18), 0);
+
       let visible = !!a.recent || aimed?.id === id;
       if (visible) {
         point.set(p.x, 1.35, p.z);
@@ -257,7 +285,7 @@ export function walkers(scene: T.Scene, container: HTMLElement, settings: Prefer
     }
     for (const c of fallen) {
       c.age += dt;
-      pose(c.pose, 0, 0, Math.min(1, c.age * c.age * 3));
+      pose(c.pose, 0, 0, Math.min(1, c.age * c.age * c.speed));
     }
     while (fallen[0] && fallen[0].age > 1.3) fallen.shift();
     for (const part of parts) part.instanceMatrix.needsUpdate = true;
@@ -278,5 +306,12 @@ export function walkers(scene: T.Scene, container: HTMLElement, settings: Prefer
       part.material.dispose();
     }
   }
-  return { apply, draw, clear, dispose, rendered: () => rendered };
+  return {
+    apply,
+    draw,
+    clear,
+    dispose,
+    fallenCount: () => fallen.length,
+    rendered: () => rendered,
+  };
 }

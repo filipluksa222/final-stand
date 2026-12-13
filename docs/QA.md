@@ -1,52 +1,17 @@
-# FINAL STAND 0.9.1-alpha.2 · Economy, Progression & Movement Refinement
+# FINAL STAND 0.9.1-alpha.3 · World, audio and combat
 
 ## Two-device Windows LAN
 
-Use Node 24 and a trusted private network. Keep the existing browser profile, exact hostname and data directory on each restart. The server owns the directory. Back it up while stopped. On the host, stop any previous instance, open PowerShell in a clean checkout and run the following. Stop if a command fails. The directory below is for a fresh test. Substitute your previous absolute DATA_DIR if you already have profiles.
+Start with the [combined 007C.2 and 007C.3 checklist, update commands, backup and masked admin prompt](PLAYTEST_007C2_007C3.md). Run ordinary restores before admin changes. Use protocol 12 on both devices. The [007C.3 measurement report](PERFORMANCE_007C3.md) covers current capacities, walking diagnostics, timings and limitations. Earlier benchmark tables below refer to their respective releases.
 
-```powershell
-git status --short
-git fetch origin
-git switch main
-git pull --ff-only origin main
-git rev-parse HEAD
-node --version
-npm.cmd ci
-npm.cmd run build
-$env:HOST = "0.0.0.0"
-$env:PORT = "3000"
-$env:DATA_DIR = Join-Path $PWD "data\qa"
-$env:FINAL_STAND_DIAGNOSTICS = "1"
-$env:FINAL_STAND_DEV_ADMIN = "0"
-ipconfig
-npm.cmd start
-```
-
-Allow Node only on the Windows **Private** network. Keep port 3000 off the public internet. The host opens `http://localhost:3000/?perf=1` and the guest opens `http://<host-LAN-IPv4>:3000/?perf=1` using the host's active adapter address from ipconfig. Use the same URLs as the prior playtest if keeping saves. Check `/health` for version 0.9.1-alpha.2 and protocol 11.
-
-1. Choose **Co-op Survival** on the host first, then on the second device. Select Normal and New Game or ready up for a fresh pair. Confirm replacement only for a disposable team. Both players click Ready. Check the four-second hold within 2.5 m, interrupt with release or cover, then finish a rescue. Expect half HP, two seconds of protection and one revive. Check Escape and resume while holding E.
+1. Choose **CO-OP** on the host first, then on the second device. Select Normal and New Game or ready up for a fresh pair. Confirm replacement only for a disposable team. Both players click Ready. Check the four-second hold within 2.5 m, interrupt with release or cover, then finish a rescue. Expect half HP, two seconds of protection and one revive. Check Escape and resume while holding E.
 2. Briefly interrupt the guest's network while moving and firing. For localhost use Chrome DevTools Network → Offline and return to No throttling. Verify both users see the freeze and both can Resume within 60 seconds without F5. Repeat with the host during a rescue. Compare seat, ammo, wallet, score and frozen counters before resuming. For unexpected failures record `window.connectionHistory` and the server's sanitized Connection lines. Never send cookies, storage contents, request headers, passwords or ticket values.
 3. Check both reload labels during crouch, movement, switch cancellation, pause and observation. Compare backward and sideways hip fire, ADS and automatic fire. Listen for a soft roll and watch the teammate after bleeding out. Separately observe a moving solo host. Check the difficulty matrix in [game design](GAME_DESIGN.md#death-revival-and-continuity), grenade damage and both capacity upgrades.
 4. Before wave one clears, Escape → Save Game must explain the missing checkpoint. After **Saved**, spend or transfer money in the break, pause and save again. Verify active-wave Save Game describes rollback. Leave, stop with Ctrl+C, restart with `npm.cmd start` in the same shell and join in reverse order. Have the host dismiss the New Game confirmation, then Continue. Compare both wallets, ammo, reload timers, equipment, stats and next wave. Verify one payout, separate solo saves and no team save offered to a third profile.
 
-## Development Admin Menu
-
-Use only on a trusted isolated LAN, directly connected to the local HTTP server. HTTP traffic is unencrypted. Never reuse a personal password. Keep this off public servers. Stop the previous process and run these commands in the same host PowerShell window. Enter a temporary development password at the masked prompt. No password goes into a tracked file or shell command.
-
-```powershell
-$env:FINAL_STAND_DEV_ADMIN = "1"
-$env:FINAL_STAND_DEV_ADMIN_PASSWORD = [System.Net.NetworkCredential]::new("", (Read-Host "Development password" -AsSecureString)).Password
-try {
-  npm.cmd start
-} finally {
-  Remove-Item Env:FINAL_STAND_DEV_ADMIN_PASSWORD -ErrorAction SilentlyContinue
-  Remove-Item Env:FINAL_STAND_DEV_ADMIN -ErrorAction SilentlyContinue
-}
-```
-
-The host opens Escape → Admin Menu at bottom right. Authenticate, select a player, add 1–100,000 currency, restore HP or armor, refill every owned weapon or toggle God Mode. Skip advances an active wave without rewards. Set Wave accepts 1–100. The first successful change disables future saves and records for the run. Confirm guests and observers have no entry and reconnect requires reauthentication. Five attempts per minute are allowed. Stop with Ctrl+C and restart normally for ordinary play.
-
 ## 007C.2 local evidence
+
+Historical measurements from 0.9.1-alpha.2 follow.
 
 ### Sustained walking
 
@@ -115,23 +80,15 @@ Linux cloud guest, Node 24.22.3, AMD EPYC 9V74. Baseline `21cf13e`. The two-devi
 
 ## Windows 11 owner test
 
-Target system is a Ryzen 5 7600X, RTX 4060 Ti and 32 GB DDR5. Install Git for Windows and Node.js 24 LTS with bundled npm 11. The cloud checks used Node 24.22.3 and npm 11.19.1. Use Chrome or Edge with hardware acceleration enabled. Check the renderer in `chrome://gpu` or `edge://gpu` and record GPU, driver, browser version, refresh rate and Windows scaling.
+For the existing Windows checkout, use the [combined LAN instructions](PLAYTEST_007C2_007C3.md#update-the-host) including the stopped-server backup. Only use the following localhost setup for a fresh clone and disposable test profile.
+
+Install Git for Windows and Node.js 24 LTS with bundled npm 11. The cloud checks used Node 24.22.3 and npm 11.19.1. Use Chrome or Edge with hardware acceleration enabled. Check the renderer in `chrome://gpu` or `edge://gpu` and record GPU, driver, browser version, refresh rate and Windows scaling.
 
 In PowerShell, start in the parent folder where you want the checkout. For a fresh clone run
 
 ```powershell
 git clone --branch main https://github.com/filipluksa222/final-stand.git
 Set-Location .\final-stand
-```
-
-For an existing clean checkout, stop the old server with Ctrl+C and use this instead. Keep any local edits separately.
-
-```powershell
-Set-Location .\final-stand
-git status --short
-git fetch origin
-git switch main
-git pull --ff-only origin main
 ```
 
 Then run the following in the repository. Stop on any error. For an existing save, keep the same DATA_DIR and browser profile you used before. For a fresh test directory, use a separate browser profile. Browser cookies are shared across ports on the same host. Use the same profile and URL throughout the restart check.
@@ -197,7 +154,7 @@ The timing window measures browser callback intervals. Calls and triangles are t
 ### Playtest route
 
 - **Solo** — Play Normal first, then sample Easy, Hard and Nightmare. Try headshots, missed shots, empty reloads, each primary, melee, the three grenade types and pickups. Enter through both doors. Shop under pressure and during intermission. Compare both tiers and all six reserve tracks and try self-revive. Confirm Saved, leave, Continue and compare inventory, clock and progression. Check records after defeat.
-- **Two browsers** — Open a second profile or InPrivate window on the same URL. Spectate solo, turn the camera, try inputs and confirm the player stays in control. Leave both seats. Start Co-op Survival, choose difficulty and ready both clients. Check synchronized countdown, sun position, boss warning, transfers, downing, revive, bleed-out and wave respawn. Pause, disconnect one player and reconnect within 60 seconds. Both must resume.
+- **Two browsers** — Open a second profile or InPrivate window on the same URL. Spectate solo, turn the camera, try inputs and confirm the player stays in control. Leave both seats. Start CO-OP, choose difficulty and ready both clients. Check synchronized countdown, sun position, boss warning, transfers, downing, revive, bleed-out and wave respawn. Pause, disconnect one player and reconnect within 60 seconds. Both must resume.
 - **Sound** — Start at low system volume. Turn away from nearby movement and compare left/right with a headset. Check that nearby shots remain distinct, distant sounds fall off and warning cues cut through combat. Listen through day, sunset at 5 minutes, night at 7 and dawn at 13 active minutes. Check reduced intermission music, boss tension, silence on pause and no burst on recovery. Set each slider to zero separately, mute all, reload and reset. Switch language and verify labels, fullscreen, FOV and sensitivity.
 - **Cleanup** — Leave and re-enter five times. Wait for the final logged row after each exit. Expect disposed true and zero geometries and textures, one canvas on re-entry and no lingering sound. Record browser task manager memory after each cycle and flag sustained growth. Record the steps, wave, preset and both clients' observations for any issue.
 

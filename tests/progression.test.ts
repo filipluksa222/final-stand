@@ -301,8 +301,8 @@ test.each([false, true])(
         ).toBe(true);
       }
     const stop = trace("blocked", false, jitter, "fresh");
-    expect(stop.ticks.at(-1)?.z).toBeCloseTo(4.48);
-    expect(stop.frames.every((f) => f.rendered >= 4.48 - 1e-8)).toBe(true);
+    expect(stop.ticks.at(-1)?.z).toBeCloseTo(6.08);
+    expect(stop.frames.every((f) => f.rendered >= 6.08 - 1e-8)).toBe(true);
   },
 );
 test("directional speeds, sprint cost, dodge and remote animation retain camera facing", () => {

@@ -128,7 +128,7 @@ test("distinct clear spawns and fixed authoritative movement with full server co
   manager.action("a", { type: "pause" });
   const actual = manager.takeChange()?.view.snapshot.players[a.playerId]?.state;
   expect(actual).toEqual(reference);
-  expect(actual?.z).toBeCloseTo(4.48);
+  expect(actual?.z).toBeCloseTo(6.08);
 });
 test("invalid fields, authority claims, unknown sockets, stale or duplicate sequences are ignored", () => {
   const { manager, start } = fixture(true);

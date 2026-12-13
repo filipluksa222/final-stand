@@ -4,7 +4,7 @@
 
 A lightweight, visually appealing browser-based 3D third-person horde survival shooter for two friends on desktop. Survival play draws inspiration from Killing Floor and the shoulder camera from Fortnite. Aim for quick launch, enjoyable repeat runs and easy maintenance. Use original or properly licensed content.
 
-This document defines the **approved V1 destination**. Version 0.9.1-alpha.2 implements endless solo and co-op waves, five enemy types, four difficulties, rescues, intermissions, results, pause and reconnect. The Weapons & Economy milestone includes the firearm roster, melee, cabin purchases, transfers, upgrades, grenades, drops and solo self-revive. Anonymous profiles now retain solo and team wave boundaries and personal records. A second participant can observe solo play.
+This document defines the **approved V1 destination**. Version 0.9.1-alpha.3 implements endless solo and co-op waves, five enemy types, four difficulties, rescues, intermissions, results, pause and reconnect. The Weapons & Economy milestone includes the firearm roster, melee, cabin purchases, transfers, upgrades, grenades, drops and solo self-revive. Anonymous profiles now retain solo and team wave boundaries and personal records. A second participant can observe solo play.
 
 Eventually self-host on an existing Linux VPS with CloudPanel and NGINX. Keep infrastructure small. No paid services or assets, AI APIs, external databases, generative AI, LLM integrations, machine learning or external inference. Use ordinary programmed behaviors, state machines and navigation. The scenery and sound are procedural.
 
@@ -14,12 +14,22 @@ Eventually self-host on an existing Linux VPS with CloudPanel and NGINX. Keep in
 
 - One active game session at a time, at most two participating users total. Solo survival has one active player without NPC teammates. A second user may only spectate a solo run. Co-op starts a new or continued run with two active players.
 - Endless waves without a final wave. Easy, Normal, Hard and Nightmare with separate singleplayer and co-op balancing.
-- Main menu offers Singleplayer, Co-op Survival, Spectate, Statistics and Settings. Editable display names are remembered locally. No public matchmaking, registration or login UI. URL access provides no authentication or privacy guarantee, even with a two-user limit.
+- Main menu offers Singleplayer, CO-OP, Spectate, Statistics and Settings. Editable display names are remembered locally. No public matchmaking, registration or login UI. URL access provides no authentication or privacy guarantee, even with a two-user limit.
 - Both cooperative players click Ready. Wait for both clients to load required assets before starting a synchronized 3, 2, 1 countdown.
 
 ### The Forest Cabin
 
 One stylized low-poly forest clearing with trees, vegetation, rocks, simple static obstacles and multiple forest spawn locations. A single-story wooden cabin has two usable entrances and a physical upgrade shop inside. The cabin offers cover. Enemies can enter through open entrances and players remain vulnerable. Dynamic day/night cycle with atmospheric fog, moonlight and cabin lighting. No jumping, climbing, building or destructible structures.
+
+The 73.5 m square has a nominal area of 5,402.25 m², up 50.0625% from 3,600 m² before subtracting solids. The seeded outer belt includes tall boulders and flanking lanes. The 14.4 × 11.2 m cabin has two 2.8 m entrances aligned through the hall. Go around either end of the interior partitions to reach the side rooms. The shop mat beside the west partition uses a 1.87 m interaction radius, down from 2.65 m (50.2% less area). There is no safe zone.
+
+### Combat cues and provisional tuning
+
+Each player's confirmed enemy kills chain when the next kill lands within three seconds of the previous kill, including the boundary. Double Kill, Triple Kill and Multi Kill start at two, three and four kills. Assists, friendly downs and admin skips grant no streaks. There is no extra payout. Only one living enemy with zero pending spawns during active combat gets the through-cover ring and an edge cue when off screen.
+
+White ordinary hits, cyan criticals and red headshot markers with gold numbers use confirmed damage. Staggered numbers, heavier lethal impacts, brief directional falls and short tracers support rapid fire. Ground stains last up to 30 seconds, shrink over the final two and recycle oldest first at 24/48/80 on Low/Medium/High. A positive-to-zero armor transition gives a break cue. A vignette and heartbeat build at or below 25% of current maximum HP. Camera shake is local, adjustable from 0 to 100% and defaults to 50%. The final 15% of effective magazine capacity changes shot pitch. These are provisional presentation choices for the combined hardware test.
+
+Menu, lobby and release history support English and Croatian. Gameplay, observation, results, store, in-run settings, pause and admin use English. Restore the saved language on return.
 
 ### Camera and controls
 
@@ -62,7 +72,7 @@ Global weapon stat upgrades include damage, fire rate, reload speed and magazine
 
 Use conventional finite state machines and A* navigation. Target the nearest reachable active player, reevaluate periodically, avoid obstacles and navigate cabin entrances. Separate enemies to reduce stacking. Raise enemy counts and difficulty over time. Limit simultaneously active enemies and progressively spawn the remainder.
 
-Apply standard HP and damage growth linearly from wave one. Multiply difficulty-adjusted base by 1 + rate × (wave − 1). Easy, Normal, Hard and Nightmare respectively add 2/4/6/8% HP and 1/2/3/4% damage per wave, including damage from toxic pools. Keep the existing speed curve, spawn spacing and 40/60 active caps. Clamp growth calculations at wave 1,000,000.
+Apply standard HP and damage growth linearly from wave one. Multiply difficulty-adjusted base by 1 + rate × (wave − 1). Easy, Normal, Hard and Nightmare respectively add 2/4/6/8% HP and 1/2/3/4% damage per wave, including damage from toxic pools. Keep the existing speed curve and spawn spacing. The simultaneous limits of 80 solo and 120 CO-OP include bosses. Clamp growth calculations at wave 1,000,000.
 
 Every tenth wave substitutes ceil(wave / 20) bosses with 7,000 + 1,750 × (wave / 10 − 1) HP each before difficulty. Apply difficulty alone to boss health and attacks. Normal waves 10–70 have 1/1/2/2/3/3/4 bosses of 7,000/8,750/10,500/12,250/14,000/15,750/17,500 HP. Provisional melee and slam deal 60 and 65 with unchanged 0.8 s and 1.4 s warnings. Halve the head multiplier bonus above 1×. Bosses ignore instant kills, stagger and knockback.
 
@@ -84,7 +94,7 @@ Track highest wave, kills, headshots, damage dealt, accuracy, active playtime, m
 
 ### Presentation
 
-Stylized low-poly 3D action with horror ambience, animated players and enemies, attractive lighting and shadows, abundant stylized blood and hit effects. Bound particle counts, decals and persistent effects. Show damage numbers, enemy health bars when aimed at or damaged, and a teammate marker. No minimap. Environmental audio and action music with configurable volume. Low, Medium and High graphics presets, fullscreen support and English and Croatian localization.
+Stylized low-poly 3D action with horror ambience, animated players and enemies, attractive lighting and shadows, abundant stylized blood and hit effects. Bound particle counts, decals and persistent effects. Show damage numbers, enemy health bars when aimed at or damaged, and a teammate marker. No minimap. Environmental audio and action music with configurable volume. Low, Medium and High graphics presets, fullscreen support and English and Croatian menus with English gameplay.
 
 ## Movement and gunplay
 
@@ -143,7 +153,7 @@ Angles are radians. Each shot adds one heat up to eight. Scale both kick axes by
 - Shotgun and sniper stagger surviving ordinary targets for seven ticks, with the existing 60-tick immunity afterward. Shotgun also pushes up to 0.38 m within 5 m using world collision. Resolve once per target after all pellets. Bosses ignore both reactions.
 ## Cabin economy
 
-B opens the live shop within 2.65 m of (−2.3, 0). E prioritizes a reachable revive, then the store, then Ready. A store button also votes Ready. The six tabs separate weapons, ammunition, two upgrade tiers, equipment, and health and armor. The new wave unlocks apply during the preceding break. The catalog always shows all weapons.
+B opens the live shop within 1.87 m of (−1.05, 0). E prioritizes a reachable revive, then the store, then Ready. A store button also votes Ready. The six tabs separate weapons, ammunition, two upgrade tiers, equipment, and health and armor. The new wave unlocks apply during the preceding break. The catalog always shows all weapons.
 
 | Weapon        | Easy | Normal | Hard | Nightmare |
 | ------------- | ---: | -----: | ---: | --------: |
@@ -227,7 +237,7 @@ Choose **Singleplayer** to start a new run or continue the displayed save. The s
 
 **Spectate** follows the solo player's camera target and live HUD. Drag to look around and use Escape for local options or departure. Watching never changes the horde size, readiness, rewards or results. Observers receive no credit. The owner's pause, reconnect and end-of-session transitions apply to the observed view.
 
-A confirmed firing ray turns the model along the short arc in 100 ms, independent of camera or hit timing. Each overhead RELOADING or PUNJENJE label cycles zero through three dots every 300 ms while authoritative reload is active. Red identifies headshot markers. Funds sit below the wave at top right. Rolls use soft cloth, air and contact layers.
+A confirmed firing ray turns the model along the short arc in 100 ms, independent of camera or hit timing. Each overhead RELOADING label cycles zero through three dots every 300 ms while authoritative reload is active. Red identifies headshot markers. Funds sit below the wave at top right. Rolls use soft cloth, air and contact layers.
 
 ## Task 007A presentation
 
@@ -246,12 +256,12 @@ Keep all numerical gameplay values in configuration as their systems are introdu
 | Parameter                                 | Initial proposal                      |
 | ----------------------------------------- | ------------------------------------- |
 | Good Normal run                           | About 30–45 minutes                   |
-| Playable area                             | About 60 × 60 meters                  |
+| Playable area                             | 73.5 × 73.5 meters                    |
 | Starting health / armor / stamina / money | 100 / 50 / 100 / 500 in-game currency |
 | Headshot multiplier                       | 1.5× to 3× by weapon                  |
 | Levels per upgrade                        | 5                                     |
 | Boss interval                             | Every 10 waves                        |
-| Active enemies solo / co-op               | 40 / 60                               |
+| Active enemies solo / co-op               | 80 / 120                              |
 | Intermission                              | 30 seconds                            |
 | Downed duration / revive interaction      | 60, 45, 30, 15 / 4 seconds            |
 | Respawn penalty                           | 20% of current money                  |

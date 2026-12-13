@@ -1,5 +1,15 @@
 # Changelog
 
+For every release update the bilingual player history in `src/client/ui/releases.ts` alongside this technical log. Keep the latest version first, match package and shared versions, check both menu languages, include player-visible changes only and verify narrow-screen navigation.
+
+## 0.9.1-alpha.3 — World, Audio, Combat Polish & Player Experience
+
+- Expanded the shared arena by 50.06%, rebuilt the cabin and reduced the interaction circle by about half. Added safe restore placement for obstructed saved positions. Profile 1, solo 3 and team 2 remain current.
+- Raised simultaneous limits to 80 solo and 120 CO-OP, including bosses. Updated navigation, collision queries, shoulder camera clearance, instancing and effect limits. Preserved wave totals, progression and reward rules.
+- Protocol 12 synchronizes the new map and confirmed hit, magazine and elimination details. Added streak cues, tracers, short falls, blood, health and armor warnings, adjustable shake and a last-enemy marker.
+- Redesigned procedural weapons, movement, ambience, phase music and menu sounds. Kept Croatian for pre-game screens, added bilingual player history and standardized gameplay on English.
+- See [measurements and remaining risks](PERFORMANCE_007C3.md) and the [combined owner checklist](PLAYTEST_007C2_007C3.md).
+
 ## 0.9.1-alpha.2 — Economy, Progression & Movement Refinement
 
 - Added strafing, backward movement, directional animations, C toggle alongside Ctrl, 100 ms firing turns, animated reload labels, red headshot markers and localized euro amounts.

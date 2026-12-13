@@ -59,7 +59,7 @@ export function showRun(frame: Frame, id: string, members: Member[], settings: P
     text(
       "waveSummary",
       summary
-        ? `${t.earnings} ${money(settings.language, summary.earnings)} · ${t.kills} ${summary.kills} · ${t.damage} ${summary.damage} · ${t.assists} ${summary.assists}`
+        ? `${t.wave} ${run.completed} · ${t.earnings} ${money(settings.language, summary.earnings)} · ${t.kills} ${summary.kills} · ${t.damage} ${summary.damage} · ${t.assists} ${summary.assists}`
         : "",
     );
     const ready = run.ready.includes(id);

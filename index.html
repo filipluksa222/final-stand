@@ -10,6 +10,11 @@
   <body>
     <div id="game" hidden>
       <div id="hud">
+        <div id="wounded"></div>
+        <div id="lastEnemy" hidden></div>
+        <div id="chain" hidden></div>
+        <div id="broken" hidden>ARMOR BROKEN</div>
+        <div id="critical" hidden>CRITICAL HEALTH</div>
         <div id="badge">
           <img width="28" src="/src/client/ui/forest.svg" alt=""><span id="prototype"></span>
         </div>
@@ -83,6 +88,11 @@
         <section id="statistics" hidden></section>
       </div>
     </div>
+    <dialog id="changes" aria-labelledby="changeTitle">
+      <h2 id="changeTitle">Changelog</h2>
+      <section id="releases" aria-labelledby="changeTitle"></section>
+      <button id="changeBack" type="button"></button>
+    </dialog>
     <dialog id="solo" aria-labelledby="soloHeading">
       <h2 id="soloHeading">Singleplayer</h2>
       <p id="saveInfo"></p>
@@ -164,6 +174,10 @@
             ><output id="factor" for="speed"></output>
             <input type="range" min="0.2" max="3" step="0.1" id="speed">
           </label>
+          <label for="shakeLevel"
+            ><span id="shake">Camera shake</span><output id="shakeValue" for="shakeLevel"></output>
+            <input id="shakeLevel" type="range" min="0" max="100" step="5">
+          </label>
           <label for="field"
             ><span id="fov">Field of view</span><output id="degrees" for="field"></output>
             <input type="range" min="50" max="90" id="field">
@@ -221,6 +235,7 @@
           <circle cx="12" cy="9" r="3" />
         </svg><span id="map"></span>
       </div>
+      <small id="signature">Made by LuXa</small>
     </footer>
   </body>
 </html>

@@ -21,7 +21,7 @@ import {
 } from "../shared/equipment.ts";
 import { movement, type PlayerState, staminaLimit } from "../shared/movement.ts";
 import { difficulties, type SavedGame, type Score } from "../shared/protocol.ts";
-import { arena, world } from "../shared/world.ts";
+import { arena } from "../shared/world.ts";
 
 export interface Boundary {
   remaining?: number;
@@ -229,12 +229,7 @@ export function validCheckpoint(
     [p.x, p.z, p.yaw, p.stamina].every(Number.isFinite) &&
     Math.abs(p.yaw) <= Math.PI &&
     Math.max(Math.abs(p.x), Math.abs(p.z)) <= arena.halfSize - radius &&
-    !world.some(
-      (s) =>
-        s.bottom <= 0 &&
-        Math.abs(p.x - s.x) < s.width / 2 + radius - 1e-9 &&
-        Math.abs(p.z - s.z) < s.depth / 2 + radius - 1e-9,
-    ) &&
+    // Interior geometry can change across releases. Simulation checks placement on import.
     p.stamina >= 0 &&
     p.stamina <= staminaLimit(c.combat.levels) &&
     integer(p.regenDelay, c.version === 1 ? 24 : movement.regenDelayTicks) &&

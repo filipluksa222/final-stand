@@ -23,15 +23,17 @@ export const test = base.extend<{
     restart: () => Promise<void>;
   };
   rules: Rules | undefined;
+  adminEnabled: boolean;
   funds: number;
   moneyDrops: boolean;
 }>({
+  adminEnabled: [false, { option: true }],
   funds: [economy.start, { option: true }],
   moneyDrops: [false, { option: true }],
   rules: [undefined, { option: true }],
   // Closing a page reserves its seat for reconnect. Own the server for the whole test instead.
   baseURL: async ({ server }, use) => use(server.url),
-  server: async ({ rules, funds, moneyDrops }, use) => {
+  server: async ({ rules, funds, moneyDrops, adminEnabled }, use) => {
     const original = economy.start,
       chances = drops.chances;
     economy.start = funds;
@@ -44,7 +46,21 @@ export const test = base.extend<{
         undefined,
         rules && { ...rules, combatRandom: () => 0.5 },
       );
-    let app = start();
+    function initial() {
+      if (!adminEnabled) return start();
+      const old = process.env;
+      try {
+        process.env = {
+          ...old,
+          FINAL_STAND_DEV_ADMIN: "1",
+          FINAL_STAND_DEV_ADMIN_PASSWORD: crypto.randomUUID(),
+        };
+        return start();
+      } finally {
+        process.env = old;
+      }
+    }
+    let app = initial();
     try {
       app.http.listen(0, "127.0.0.1");
       await once(app.http, "listening");

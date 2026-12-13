@@ -202,6 +202,8 @@ export function startGame(
   Object.defineProperty(canvas, "metrics", {
     get: () => ({
       ...(diagnostic ? perf.report(latest, settings.graphics, canvas) : {}),
+      effects: combat.metrics(),
+      audio: ui.mixer.counts(),
       calls: renderer.info.render.calls,
       triangles: renderer.info.render.triangles,
       ...renderer.info.memory,
@@ -426,6 +428,8 @@ export function startGame(
     local = id;
     sessionId = frame.sessionId;
     serverTick = frame.tick;
+    if (!round && frame.round && !frame.tick && !ui.watching && view.phase === "running")
+      ui.mixer.play("wave", "interface", undefined, 5);
     if (!round && frame.round) input.yaw = frame.players[id]?.state.yaw ?? 0;
     if (round !== frame.round) {
       rebase();

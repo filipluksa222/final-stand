@@ -13,7 +13,7 @@ const paths = {
   open: [0, 11],
   tree: [9, 10],
   rock: [2, 25],
-  wall: [5.55, 5],
+  wall: [7.75, 5],
   blocked: [2, 11],
 } as const;
 export function trace(path: keyof typeof paths, coop: boolean, jitter: boolean, start: string) {

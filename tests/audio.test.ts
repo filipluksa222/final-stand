@@ -291,3 +291,67 @@ it("a confirmed roll has one positional cue and a soft attack", () => {
   for (let tick = 1; tick <= 10; tick++) sound.apply({ ...next, tick }, "a");
   expect(mixer.play.mock.calls).toEqual([["dodge", "environment", player.state, 3]]);
 });
+it("crossfades menu, rest and wave beds without retaining menu playback", () => {
+  const { mixer, live } = graph();
+  mixer.mix(1, false, false, true);
+  expect(live()).toBe(1);
+  mixer.mix(1, true, false);
+  expect(live()).toBe(2);
+  mixer.mix(0.5, true, true);
+  mixer.mix(0.5, false, false);
+  expect(live()).toBe(5);
+  mixer.configure({ ...defaults, muted: true });
+  expect(live()).toBe(0);
+});
+it("confirmed reload stages cancel on swap, death or reset and never announce a false finish", () => {
+  const { frame, sound, mixer } = frames();
+  const next = structuredClone(frame);
+  const p = next.players.a;
+  if (!p) throw Error();
+  p.combat.magazine = 1;
+  p.combat.reload = 40;
+  const emit = (tick: number) => sound.apply(structuredClone({ ...next, tick }), "a");
+  emit(1);
+  p.combat.reload = 12;
+  emit(2);
+  p.combat.weapon = "ar";
+  p.combat.reload = 0;
+  emit(3);
+  p.combat.reload = 12;
+  emit(4);
+  p.alive = false;
+  p.combat.reload = 0;
+  emit(5);
+  expect(mixer.play.mock.calls.map((c) => c[0])).toEqual(["reload", "insert", "swap", "reload"]);
+  p.alive = true;
+  p.combat.reload = 1;
+  sound.reset(structuredClone(next));
+  p.combat.magazine = 20;
+  p.combat.reserve--;
+  p.combat.reload = 0;
+  emit(6);
+  expect(mixer.play.mock.calls.at(-1)?.[0]).toBe("chamber");
+});
+it("a confirmed headshot kill, broken armor and wave start play once, recovery is silent", () => {
+  const { frame, mixer, sound, shot } = frames();
+  const next = structuredClone(frame);
+  const p = next.players.a;
+  if (!p) throw Error();
+  frame.run.phase = "intermission";
+  next.tick = 1;
+  p.combat.armor = 0;
+  p.combat.health = 15;
+  next.shots = [{ ...shot, weapon: "sniper", hit: { id: 4, damage: 20, zone: "head" } }];
+  next.eliminations = [{ owner: "a", id: 4, head: true, streak: 1 }];
+  sound.apply(next, "a");
+  sound.apply(next, "a");
+  sound.reset(next);
+  sound.apply(next, "a");
+  expect(mixer.play.mock.calls.map((c) => c[0])).toEqual([
+    "headKill",
+    "wave",
+    "sniper",
+    "broken",
+    "heart",
+  ]);
+});

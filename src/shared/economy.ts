@@ -27,7 +27,7 @@ export const economy = {
   respawn: { health: 0.75, armor: 0.3 },
   health: 3,
   armor: 4,
-  station: { x: -2.3, z: 0, radius: 2.65 },
+  station: { x: -1.05, z: 0, radius: 1.87 },
 };
 
 export function inShop(p: Position) {
