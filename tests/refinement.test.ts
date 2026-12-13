@@ -317,8 +317,8 @@ test("an early automatic press cannot fire after switching, including a forged m
 test("shotgun push stops at the cabin and immunity blocks a second stagger", () => {
   const c = new Combat();
   Object.assign(c.state, loaded("shotgun"));
-  const p = { ...spawn(), x: 2, z: 8.6 },
-    e = createWalker(1, { x: 2.68, z: 4.55 }, 0, "walker", 10);
+  const p = { ...spawn(), x: 2, z: 10.2 },
+    e = createWalker(1, { x: 2.68, z: 6.15 }, 0, "walker", 10);
   for (let seq = 1; seq <= 2; seq++) {
     c.accept(
       {
@@ -337,7 +337,7 @@ test("shotgun push stops at the cabin and immunity blocks a second stagger", () 
     );
     const hit = c.step("a", p, [e], 0, () => 0.5)?.hit;
     expect(hit?.damage).toBe(128);
-    expect(e.z).toBeCloseTo(4.46);
+    expect(e.z).toBeCloseTo(6.06);
     if (seq === 1) {
       expect(e.stun).toBe(7);
       for (let i = 0; i < 7; i++) advanceWalkers([e], new Map(), i, 1);
@@ -348,7 +348,7 @@ test("shotgun push stops at the cabin and immunity blocks a second stagger", () 
 test("a solid blocks the sniper before the server can roll damage or an instant kill", () => {
   const c = new Combat();
   Object.assign(c.state, loaded("sniper"));
-  const p = { ...spawn(), x: 2, z: 6 },
+  const p = { ...spawn(), x: 2, z: 7.6 },
     e = createWalker(1, { x: 2.75, z: 2 });
   c.accept(
     { sessionId: "s", round: 1, tick: 0, seq: 1, type: "fire", pitch: -0.018, yaw: 0 },

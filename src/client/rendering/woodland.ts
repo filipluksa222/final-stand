@@ -14,7 +14,7 @@ const trail = (z: number) => Math.sin(z * 0.43) * 0.46;
 // A flat triangulated floor with patches of bare earth, moss and fallen needles.
 function floor() {
   const random = randomSource(934);
-  const plane = new T.PlaneGeometry(110, 110, 110, 110).rotateX(-Math.PI / 2);
+  const plane = new T.PlaneGeometry(110, 110, 88, 88).rotateX(-Math.PI / 2);
   const p = plane.getAttribute("position");
   const colors = [];
   const tint = new T.Color();
@@ -57,7 +57,7 @@ export function woodland(mode: Graphics) {
     const silver = near && random() < 0.18;
     const bark = silver ? 0xb7b59d : 0x543b32;
     shape(trunk, bark, x, h * 0.43, z, w * 0.56, h * 0.86, w * 0.56);
-    if (near) {
+    if (near && mode !== "low" && Math.max(Math.abs(x), Math.abs(z)) < 30) {
       for (let j = 0; j < 7; j++) {
         const a = j * 2.4 + x;
         const y = 2.86 + j * 0.43;
@@ -94,7 +94,7 @@ export function woodland(mode: Graphics) {
         );
       else
         shape(
-          near ? skirt : pine,
+          near && mode !== "low" ? skirt : pine,
           [0x123634, 0x17493f, 0x265d48, 0x39725a][i] ?? 0,
           x,
           y,
@@ -109,8 +109,8 @@ export function woodland(mode: Graphics) {
   const limit = arena.halfSize;
   for (const side of [-1, 1]) {
     for (let i = 0; i < (mode === "low" ? 24 : 48); i++) {
-      tree(side * (34 + random() * 10), random() * 84 - 42, 7 + random() * 16, 0.6, false);
-      tree(random() * 84 - 42, side * (34 + random() * 10), 7 + random() * 16, 0.6, false);
+      tree(side * (limit + 4 + random() * 10), random() * 84 - 42, 7 + random() * 16, 0.6, false);
+      tree(random() * 84 - 42, side * (limit + 4 + random() * 10), 7 + random() * 16, 0.6, false);
     }
     for (let i = -limit; i <= limit; i += 3) {
       shape(cube, 0x614738, i, 0.6, side * limit, 0.2, 1.2, 0.2);
@@ -150,7 +150,8 @@ function undergrowth(mode: Graphics) {
   const blade = new T.ConeGeometry(1, 1, 3, 1, true);
   const pebble = new T.IcosahedronGeometry();
   for (let i = 0; i < 420; i++) {
-    const z = (i % 2 ? 1 : -1) * (4.2 + random() * 26);
+    const z =
+      (i % 2 ? 1 : -1) * (cabin.halfDepth + 0.2 + random() * (arena.halfSize - cabin.halfDepth));
     const x = trail(z) + random() * 2.9 - 1.45;
     const size = random() ** 3 * 0.42 + 0.045;
     shape(
@@ -166,8 +167,8 @@ function undergrowth(mode: Graphics) {
     );
   }
   for (let i = 0; i < quality[mode].vegetation; i++) {
-    const x = random() * 62 - 31,
-      z = random() * 62 - 31;
+    const x = (random() * 2 - 1) * arena.halfSize,
+      z = (random() * 2 - 1) * arena.halfSize;
     if (
       (Math.abs(x) < cabin.halfWidth + 0.2 && Math.abs(z) < cabin.halfDepth + 0.2) ||
       Math.abs(x - trail(z)) < 1.4

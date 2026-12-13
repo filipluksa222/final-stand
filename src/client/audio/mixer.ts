@@ -57,6 +57,9 @@ export class Mixer {
     this.factory = factory;
   }
 
+  counts() {
+    return { voices: this.voices.size, beds: this.beds.size, buffers: this.cache.size };
+  }
   unlock() {
     try {
       if (!this.ctx || this.ctx.state === "closed") {
@@ -178,7 +181,7 @@ export class Mixer {
       throw error;
     }
   }
-  play(name: Cue, bus: Bus, position?: Position, priority = 2) {
+  play(name: Cue, bus: Bus, position?: Position, priority = 2, rate = 1) {
     const ctx = this.ctx;
     if (
       ctx?.state !== "running" ||
@@ -209,12 +212,14 @@ export class Mixer {
         if (victim.priority >= rank) return;
         this.remove(victim);
       }
-      this.voices.add(this.start(ctx, name, bus, false, rank, position));
+      const voice = this.start(ctx, name, bus, false, rank, position);
+      this.voices.add(voice);
+      voice.source.playbackRate.value *= rate;
     } catch {
       this.stop();
     }
   }
-  mix(day: number, active: boolean, boss: boolean) {
+  mix(day: number, active: boolean, boss: boolean, menu = false) {
     const ctx = this.ctx;
     if (ctx?.state !== "running" || this.settings.muted || !this.settings.master) return;
     const fade = (name: Bed, bus: Bus, target: number) => {
@@ -229,9 +234,15 @@ export class Mixer {
       bed.gain.gain.setTargetAtTime(target, ctx.currentTime, 0.5);
     };
     try {
-      fade("day", "environment", day);
-      fade("night", "environment", 1 - day);
-      fade("pulse", "music", active ? 1 : 0.18);
+      fade("day", "environment", menu ? 0 : day);
+      fade("night", "environment", menu ? 0 : 1 - day);
+      const title = this.beds.get("menu");
+      if (!menu && title) {
+        this.beds.delete("menu");
+        this.remove(title);
+      } else if (menu) fade("menu", "music", 1);
+      fade("rest", "music", !active && !menu ? 0.8 : 0);
+      fade("pulse", "music", active ? 1 : 0);
       fade("tension", "music", active && boss ? 1 : 0);
     } catch {
       this.stop();

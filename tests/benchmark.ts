@@ -14,7 +14,11 @@ import { unpack } from "../src/shared/enemies.ts";
 import type { ClientEvents, Frame, ServerEvents, Ticket } from "../src/shared/protocol.ts";
 import { cookie, temporary } from "./profiles.ts";
 
-// Isolated wave-ten fixture. Fund both wallets before admission.
+const solo = process.argv.includes("--solo");
+const load = Number(process.env.ENEMIES ?? 60);
+if (![40, 60, 80, 120].includes(load) || (solo && load > balance.caps.solo))
+  throw Error("Unsupported load");
+// Isolated fixture. Fund participating wallets before admission.
 economy.start = 15000;
 let peakLoot = 0,
   peakFlights = 0,
@@ -27,7 +31,8 @@ const app = createApp(
   undefined,
   {
     ...balance,
-    firstWave: 10,
+    firstWave: load > 80 || (solo && load > 60) ? 30 : 10,
+    caps: { ...balance.caps, [solo ? "solo" : "coop"]: load },
     spawnInterval: 1,
   },
 );
@@ -67,13 +72,13 @@ Simulation.prototype.update = function (now) {
   const start = performance.now();
   update.call(this, now);
   const elapsed = performance.now() - start;
-  if (!seeded && this.waves.active.length === 60) {
+  if (!seeded && this.waves.active.length === load) {
     for (const enemy of this.waves.active.slice(0, 6))
       this.field.drop(enemy, [0, 0.04, 0.06][enemy.id % 3] ?? 0);
     seeded = true;
   }
   if (!started || this.tick === tick) return;
-  if (this.waves.active.length !== 60)
+  if (this.waves.active.length !== load)
     throw Error(`Lost full load at tick ${this.tick}: ${JSON.stringify(this.waves.run)}`);
   for (let i = tick; i < this.tick; i++) costs.push(elapsed / (this.tick - tick));
   maxSearches = Math.max(maxSearches, searchStats().searches - prior);
@@ -91,12 +96,13 @@ try {
   const idle = resources();
   await sampleWindow(3000);
   console.log("Server only, idle for 3 seconds", idle());
-  const cookies = await Promise.all([cookie(url), cookie(url)]);
+  const cookies = await Promise.all(Array.from({ length: solo ? 1 : 2 }, () => cookie(url)));
   const done = new Promise<void>((resolve, reject) => {
     timers.push(setTimeout(() => reject(Error("Timed out")), 25000));
-    for (const sign of [-1, 1]) {
+    for (const [index, credential] of cookies.entries()) {
+      const sign = index === 0 ? -1 : 1;
       const client: Client = io(url, {
-        extraHeaders: { Cookie: cookies[sign === 1 ? 1 : 0] },
+        extraHeaders: { Cookie: credential },
         auth: { protocol: config.protocol },
         transports: ["websocket"],
         reconnection: false,
@@ -109,7 +115,9 @@ try {
         throws = 0,
         ordered = false,
         firing = false;
-      client.on("welcome", () => client.emit("join", "cooperative", String(sign)));
+      client.on("welcome", () =>
+        client.emit("join", solo ? "singleplayer" : "cooperative", String(sign)),
+      );
       client.on("admitted", (t) => {
         seat = t;
         client.emit("action", { type: "loaded" });
@@ -142,7 +150,7 @@ try {
         }
         if (
           !started &&
-          next.enemies.length === 60 &&
+          next.enemies.length === load &&
           Object.values(next.players).every(
             (p) =>
               p.combat.weapon !== "pistol" &&
@@ -246,6 +254,9 @@ try {
     peakFlights,
     peakFires,
     ticks: costs.length,
+    overruns: costs.filter((ms) => ms > 1000 / config.targetHz).length,
+    hz: costs.length / duration,
+    snapshotsPerClient: frames / clients.length / duration,
     meanMs: costs.reduce((a, b) => a + b, 0) / costs.length,
     p95Ms: costs[Math.ceil(costs.length * 0.95) - 1],
     maxMs: costs.at(-1),

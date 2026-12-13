@@ -22,7 +22,7 @@ test("public defaults match the release", () => {
   expect(config.version).toBe(JSON.parse(readFileSync("package.json", "utf8")).version);
   expect(config.targetHz).toBe(30);
   expect(config.languages).toEqual(["en", "hr"]);
-  expect(config.protocol).toBe(11);
+  expect(config.protocol).toBe(12);
 });
 test("V1 limits active and participating users", () => {
   expect(config.capacity).toEqual({ singleplayer: 1, cooperative: 2, participants: 2 });
@@ -35,6 +35,7 @@ test("only the current numeric protocol is compatible", () => {
     1,
     {},
     { protocol: "4" },
+    { protocol: 11 },
     { protocol: 10 },
     { protocol: 8 },
     { protocol: 7 },

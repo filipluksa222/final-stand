@@ -2,9 +2,11 @@ import * as T from "three";
 import { maximum, weapons } from "../../shared/combat.ts";
 import { types } from "../../shared/equipment.ts";
 import type { Frame, Shot } from "../../shared/protocol.ts";
+import { hitKind } from "../game/feedback.ts";
 import { element } from "../ui/element.ts";
 import { money, translate } from "../ui/language.ts";
 import type { Preferences } from "../ui/settings.ts";
+import { feedback } from "./feedback.ts";
 import { quality } from "./quality.ts";
 import { walkers } from "./walkers.ts";
 export function combatView(scene: T.Scene, container: HTMLElement, settings: Preferences) {
@@ -13,11 +15,12 @@ export function combatView(scene: T.Scene, container: HTMLElement, settings: Pre
   const horde = walkers(scene, container, settings);
   const cube = new T.BoxGeometry();
   const glow = new T.MeshBasicMaterial({ color: 0xffdf83 });
-  const slots = 8;
+  const alerts = feedback(scene, settings);
+  const slots = 20;
   const shards = new T.InstancedMesh(
     cube,
     new T.MeshBasicMaterial(),
-    slots * quality.high.particles,
+    slots * quality.high.particles * 4,
   );
   const chip = new T.Object3D(),
     tint = new T.Color();
@@ -45,11 +48,13 @@ export function combatView(scene: T.Scene, container: HTMLElement, settings: Pre
       age: 1,
       impact: new T.Vector3(),
       hit: false,
+      intensity: 1,
+      lane: 0,
     };
   });
   let cursor = 0,
     markerTime = 0;
-  function show(shot: Shot, local: string, range: number) {
+  function show(shot: Shot, local: string, range: number, eliminated: boolean, boss: boolean) {
     const fx = effects[cursor];
     cursor = (cursor + 1) % effects.length;
     if (!fx) return;
@@ -64,20 +69,28 @@ export function combatView(scene: T.Scene, container: HTMLElement, settings: Pre
       !!hit || (!fx.melee && fx.flash.position.distanceTo(fx.impact) < range - 0.01);
     fx.flash.lookAt(fx.impact);
     fx.line.position.copy(origin).lerp(fx.impact, 0.5);
-    fx.line.scale.set(0.013, 0.013, fx.flash.position.distanceTo(fx.impact));
+    fx.line.scale.set(0.023, 0.023, fx.flash.position.distanceTo(fx.impact));
     fx.line.lookAt(fx.impact);
     fx.text.hidden = true;
     if (!hit) return;
-    const head = hit.zone === "head" && !hit.mixed;
-    fx.text.className = head ? "damage head" : "damage";
+    const kind = hitKind(hit),
+      head = kind === "head";
+    fx.intensity = head || eliminated ? 4 : 3;
+    fx.lane = (cursor % 3) - 1;
+    alerts.stains.add(end, head ? 0.43 : 0.27, settings.graphics);
+    fx.text.className = `damage ${kind}`;
+    fx.text.style.fontSize = `${Math.round(19 + Math.min(15, Math.sqrt(hit.damage) * 0.82) + (head ? 4 : 0))}px`;
     fx.text.textContent = hit.instant
       ? translate(settings.language).instant
       : head
         ? `${translate(settings.language).headshot}  ${hit.damage}`
-        : String(hit.damage);
+        : (kind === "critical" ? "CRIT " : "") + String(hit.damage);
     if (shot.shooter === local) {
       markerTime = 0.36;
       marker.classList.toggle("head", head);
+      marker.classList.toggle("critical", kind === "critical");
+      marker.classList.toggle("boss", boss);
+      marker.classList.toggle("lethal", eliminated);
       marker.hidden = false;
     }
   }
@@ -98,13 +111,21 @@ export function combatView(scene: T.Scene, container: HTMLElement, settings: Pre
       setText(element(`${key}Value`), `${value} / ${max}`);
     }
     const t = translate(settings.language);
-    setText(
-      element("belt"),
-      "G / H · " +
-        types
-          .map((type) => `${type === state.selected ? "▸" : ""}${t[type]} ${state.grenades[type]}`)
-          .join(" · "),
-    );
+    const belt = element("belt");
+    const selection =
+      settings.language + types.map((type) => state.grenades[type]).join(",") + state.selected;
+    if (belt.dataset.selection !== selection) {
+      belt.dataset.selection = selection;
+      belt.replaceChildren(
+        "G / H · ",
+        ...types.map((type) => {
+          const item = document.createElement("span");
+          item.textContent = `${t[type]} ${state.grenades[type]}`;
+          if (type === state.selected) item.setAttribute("aria-current", "true");
+          return item;
+        }),
+      );
+    }
     setText(
       element("insurance"),
       Object.keys(frame.players).length === 1
@@ -118,13 +139,22 @@ export function combatView(scene: T.Scene, container: HTMLElement, settings: Pre
     );
     setText(element("magazine"), String(state.magazine));
     setText(element("reserve"), String(state.reserve));
-    element("reloading").hidden = !state.reload;
-    element("empty").hidden = !!(state.magazine || state.reserve);
+    if (element("reloading").hidden === !!state.reload) element("reloading").hidden = !state.reload;
+    const hasAmmo = !!(state.magazine || state.reserve);
+    if (element("empty").hidden !== hasAmmo) element("empty").hidden = hasAmmo;
+    alerts.apply(frame, local, reset);
     horde.apply(frame, reset);
     for (const shot of frame.shots ?? []) {
-      const range = weapons[frame.players[shot.shooter]?.combat.weapon ?? "pistol"].range;
-      show(shot, local, range);
-      for (const impact of shot.additional ?? []) show({ ...shot, ...impact }, local, range);
+      const range =
+        weapons[shot.weapon ?? frame.players[shot.shooter]?.combat.weapon ?? "pistol"].range;
+      const display = (s: Shot) => {
+        const death = frame.eliminations?.find((e) => e.id === s.hit?.id && e.owner === s.shooter);
+        const boss =
+          death?.boss || frame.enemies.some((e) => e[0] === s.hit?.id && e[1] === "boss");
+        show(s, local, range, !!death, boss);
+      };
+      display(shot);
+      for (const impact of shot.additional ?? []) display({ ...shot, ...impact });
     }
   }
   function project(el: HTMLElement, camera: T.PerspectiveCamera) {
@@ -134,6 +164,7 @@ export function combatView(scene: T.Scene, container: HTMLElement, settings: Pre
     el.style.top = `${(1 - point.y) * 50}%`;
   }
   function draw(camera: T.PerspectiveCamera, dt: number) {
+    alerts.draw(camera, dt);
     horde.draw(camera, dt);
     shards.count = 0;
     for (const fx of effects) {
@@ -143,11 +174,11 @@ export function combatView(scene: T.Scene, container: HTMLElement, settings: Pre
       fx.flash.visible = !fx.melee && t < 0.08;
       const size = Math.max(0, 1 - t / 0.08);
       fx.flash.scale.set(0.17 * size, 0.22 * size, 0.48 * size);
-      fx.line.visible = !fx.melee && t < 0.12;
+      fx.line.visible = !fx.melee && t < 0.145;
       fx.group.visible = t < 0.72;
-      fx.text.hidden = true;
+      if (!fx.group.visible) fx.text.hidden = true;
       if (fx.impactVisible && t < 0.44) {
-        const count = quality[settings.graphics].particles;
+        const count = quality[settings.graphics].particles * (fx.hit ? fx.intensity : 1);
         for (let i = 0; i < count; i++) {
           const a = i * 2.4;
           chip.position.copy(fx.impact);
@@ -167,7 +198,8 @@ export function combatView(scene: T.Scene, container: HTMLElement, settings: Pre
       }
       if (fx.hit && fx.group.visible) {
         point.copy(fx.impact);
-        point.y += 0.24 + t * 0.68;
+        point.y += 0.24 + t * 0.95;
+        fx.text.style.marginLeft = `${fx.lane * (26 + t * 32)}px`;
         project(fx.text, camera);
         fx.text.style.opacity = String(Math.min(1, (0.72 - t) * 4));
       }
@@ -184,10 +216,13 @@ export function combatView(scene: T.Scene, container: HTMLElement, settings: Pre
       fx.text.hidden = true;
       fx.group.visible = false;
     }
+    shards.count = 0;
+    alerts.clear();
     horde.clear();
   }
   function dispose() {
     clear();
+    alerts.dispose();
     horde.dispose();
     for (const { group, text } of effects) {
       group.removeFromParent();
@@ -200,5 +235,14 @@ export function combatView(scene: T.Scene, container: HTMLElement, settings: Pre
     shards.dispose();
     flare.dispose();
   }
-  return { rendered: horde.rendered, apply, draw, clear, dispose };
+  function metrics() {
+    return {
+      decals: alerts.stains.spots.length,
+      fallen: horde.fallenCount(),
+      fragments: shards.count,
+      tracers: effects.filter((fx) => fx.group.visible && fx.line.visible).length,
+      numbers: effects.filter((fx) => !fx.text.hidden).length,
+    };
+  }
+  return { metrics, rendered: horde.rendered, apply, draw, clear, dispose };
 }

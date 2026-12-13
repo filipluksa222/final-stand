@@ -259,10 +259,10 @@ test.each(types)("%s stops at cabin wall and cannot damage through it", (type) =
   const { a, field, targets, step } = scene();
   a.buy(type);
   a.s.selected = type;
-  field.launch("a", { x: 2, z: 5 }, a.s, intent);
-  targets.push(createWalker(1, { x: 2, z: 3.3 }), createWalker(2, { x: 2, z: 4.7 }));
+  field.launch("a", { x: 2, z: 6.6 }, a.s, intent);
+  targets.push(createWalker(1, { x: 2, z: 4.9 }), createWalker(2, { x: 2, z: 6.3 }));
   step(30);
-  expect(field.snapshot().projectiles[0]?.z).toBeGreaterThan(4.12);
+  expect(field.snapshot().projectiles[0]?.z).toBeGreaterThan(5.72);
   step(240);
   expect(targets[0]?.health).toBe(100);
   expect(targets[1]?.health).toBeLessThan(100);
@@ -582,19 +582,19 @@ test("server and prediction agree on upgraded sprint with a replay after purchas
 
 test("loot stays on the reachable side of cover and cannot be collected through it", () => {
   const { field, players, step, a } = scene();
-  field.drop({ x: 3, z: 4.42 }, 0.06);
-  field.drop({ x: 3, z: 4.65 }, 0.06);
+  field.drop({ x: 3, z: 6.02 }, 0.06);
+  field.drop({ x: 3, z: 6.25 }, 0.06);
   const item = field.snapshot().loot[0];
   if (!item) throw Error("missing drop");
-  expect(item.z).toBeGreaterThan(4.12);
+  expect(item.z).toBeGreaterThan(5.72);
   const player = players.get("a");
   if (!player) throw Error("missing player");
   player.state.x = 3;
-  player.state.z = 3.5;
+  player.state.z = 5.1;
   step();
   expect(a.c.score.earnings).toBe(0);
   expect(field.snapshot().loot[0]?.id).toBe(item.id);
-  player.state.z = 4.5;
+  player.state.z = 6.1;
   step();
   expect(a.c.score.earnings).toBe(100);
 });

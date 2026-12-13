@@ -224,7 +224,7 @@ test("melee checks facing, reach, cover and 24 ticks, including dry attacks", ()
   for (const [x, z, enemyZ] of [
     [0, 11, 9.49],
     [0, 11, 12],
-    [3, 4.5, 3.5],
+    [3, 6.1, 5.1],
   ] as const) {
     Object.assign(p, { x, z });
     Object.assign(target, { x, z: enemyZ });

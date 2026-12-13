@@ -5,9 +5,13 @@ import { arena, type Position, type Solid, world } from "../shared/world.ts";
 interface Cell extends Position {
   edges: Cell[];
   component: number;
+  // Search-local state, valid only for the current generation. Paths copy positions.
+  generation: number;
+  cost: number;
+  parent?: Cell;
 }
 const spacing = 0.5;
-const half = arena.halfSize / spacing;
+const half = Math.ceil(arena.halfSize / spacing);
 const key = (x: number, z: number) => (z + half) * (2 * half + 1) + x + half;
 export const distance = (a: Position, b: Position) => Math.hypot(a.x - b.x, a.z - b.z);
 const heuristic = (a: Position, b: Position) =>
@@ -17,6 +21,7 @@ export class Navigation {
   private cells = new Map<number, Cell>();
   private boxes;
   private limit;
+  private bands;
   searches = 0;
   expanded = 0;
   constructor(solids: readonly Solid[], radius: number) {
@@ -29,9 +34,19 @@ export class Navigation {
         w: s.width / 2 + radius - 1e-8,
         d: s.depth / 2 + radius - 1e-8,
       }));
+    this.bands = Array.from({ length: Math.ceil((arena.halfSize * 2) / 4) }, (_, i) =>
+      this.boxes.filter((box) => Math.abs(box.z - (i * 4 - arena.halfSize + 2)) <= box.d + 4),
+    );
     for (let z = 1 - half; z < half; z++)
       for (let x = 1 - half; x < half; x++) {
-        const cell: Cell = { x: x * spacing, z: z * spacing, edges: [], component: 0 };
+        const cell: Cell = {
+          x: x * spacing,
+          z: z * spacing,
+          edges: [],
+          component: 0,
+          generation: 0,
+          cost: 0,
+        };
         if (!this.clear(cell, cell)) continue;
         this.cells.set(key(x, z), cell);
         for (const id of [key(x - 1, z), key(x, z - 1)]) {
@@ -62,7 +77,9 @@ export class Navigation {
       return false;
     const dx = b.x - a.x,
       dz = b.z - a.z;
-    for (const box of this.boxes) {
+    const candidates =
+      Math.abs(dz) <= 2 ? this.bands[Math.floor((a.z + arena.halfSize) / 4)] : undefined;
+    for (const box of candidates ?? this.boxes) {
       const x = box.x - a.x,
         z = box.z - a.z;
       if (Math.abs(x) > box.w + Math.abs(dx) || Math.abs(z) > box.d + Math.abs(dz)) continue;
@@ -124,28 +141,30 @@ export class Navigation {
     const open: Cell[][] = [];
     let f = heuristic(start, end);
     open[f] = [start];
-    const costs = new Map([[start, 0]]);
-    const parent = new Map<Cell, Cell>();
-    for (let work = 0; work < 4096 && f < open.length; ) {
+    start.generation = this.searches;
+    start.cost = 0;
+    start.parent = undefined;
+    for (let work = 0; work < this.cells.size && f < open.length; ) {
       const c = open[f]?.pop();
       if (!c) {
         f++;
         continue;
       }
-      const g = costs.get(c) ?? Infinity;
+      const g = c.cost;
       if (g + heuristic(c, end) !== f) continue;
       this.expanded++;
       work++;
       if (c === end) {
         const result: Position[] = [{ x: b.x, z: b.z }];
-        for (let node: Cell | undefined = c; node; node = parent.get(node))
+        for (let node: Cell | undefined = c; node; node = node.parent)
           result.push({ x: node.x, z: node.z });
         return result.reverse();
       }
       for (const edge of c.edges) {
-        if (g + 1 >= (costs.get(edge) ?? Infinity)) continue;
-        costs.set(edge, g + 1);
-        parent.set(edge, c);
+        if (edge.generation === this.searches && g + 1 >= edge.cost) continue;
+        edge.generation = this.searches;
+        edge.cost = g + 1;
+        edge.parent = c;
         const priority = g + 1 + heuristic(edge, end);
         open[priority] ??= [];
         open[priority].push(edge);

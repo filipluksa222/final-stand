@@ -2,9 +2,9 @@ import { randomInt } from "node:crypto";
 import { effective, maximum, openingReserve, slots } from "../shared/combat.ts";
 import { config } from "../shared/config.ts";
 import { economy, type Receipt } from "../shared/economy.ts";
-import { pack } from "../shared/enemies.ts";
+import { activeCaps, pack } from "../shared/enemies.ts";
 import { grenades, selfRevive } from "../shared/equipment.ts";
-import { advance, simulate, spawn } from "../shared/movement.ts";
+import { advance, movement, simulate, spawn } from "../shared/movement.ts";
 import {
   type AdminCommand,
   type Command,
@@ -15,11 +15,12 @@ import {
   type Shot,
   type Snapshot,
 } from "../shared/protocol.ts";
+import { world } from "../shared/world.ts";
 import type { Boundary } from "./checkpoint.ts";
 import { Combat } from "./combat.ts";
 import { reward, transact } from "./economy.ts";
 import { Field } from "./field.ts";
-import { distance, visible } from "./navigation.ts";
+import { distance, grid, visible } from "./navigation.ts";
 import type { Walker } from "./walkers.ts";
 import { type Rules, Waves } from "./waves.ts";
 
@@ -54,7 +55,17 @@ function valid(value: unknown): value is Command {
   );
 }
 
+export class KillChain {
+  private last = -Infinity;
+  private count = 0;
+  record(tick: number) {
+    this.count = tick - this.last <= 3 * config.targetHz ? this.count + 1 : 1;
+    this.last = tick;
+    return this.count;
+  }
+}
 class Body {
+  chain = new KillChain();
   state = spawn();
   life: Life = "alive";
   bleed = 0;
@@ -136,6 +147,7 @@ export class Simulation {
   ready(id: string, round: number, wave: number) {
     return this.round === round && this.alive(id) && this.waves.ready(id, wave);
   }
+  private eliminations: NonNullable<Frame["eliminations"]> = [];
   private shots = new Map<string, Shot[]>();
   private last = 0;
   private fraction = 0;
@@ -189,7 +201,31 @@ export class Simulation {
         // Keep solo centered and distribute co-op in the clear approach to the cabin.
         body.state.x += (index - (ids.length - 1) / 2) * 1.6;
         const boundary = ids.length === 1 ? saved : team?.[index];
-        if (boundary) this.importBoundary(body, boundary);
+        if (boundary) {
+          this.importBoundary(body, boundary);
+          const safe = (p: typeof body.state) =>
+            grid("walker").reachable(p, spawn()) &&
+            world.every(
+              (s) =>
+                s.bottom > 0 ||
+                Math.abs(p.x - s.x) >= s.width / 2 + movement.radius - 1e-9 ||
+                Math.abs(p.z - s.z) >= s.depth / 2 + movement.radius - 1e-9,
+            ) &&
+            Array.from(this.bodies.values()).every(
+              (other) => distance(other.state, p) >= 2 * movement.radius,
+            );
+          if (!safe(body.state)) {
+            // At most one other survivor can occupy either of the clear approach pads.
+            for (const x of [-0.8, 0.8]) {
+              const pad = { ...spawn(), x };
+              if (safe(pad)) {
+                body.state.x = x;
+                body.state.z = pad.z;
+                break;
+              }
+            }
+          }
+        }
         this.bodies.set(id, body);
       });
       this.waves.run.difficulty = difficulty;
@@ -211,6 +247,7 @@ export class Simulation {
     this.fraction = 0;
   }
   clearInput() {
+    this.eliminations = [];
     this.shots.clear();
     for (const body of this.bodies.values()) {
       body.clear();
@@ -278,6 +315,7 @@ export class Simulation {
         this.field.clearCombat();
         this.field.clearLoot();
         for (const p of this.bodies.values()) {
+          p.chain = new KillChain();
           p.summary = undefined;
           p.selfDelay = 0;
           p.waveStart = { ...p.combat.score };
@@ -364,7 +402,19 @@ export class Simulation {
     return true;
   }
 
-  private killed(enemy: Walker, id: string) {
+  private killed(enemy: Walker, id: string, head = false) {
+    const owner = this.bodies.get(id);
+    if (owner) {
+      const streak = owner.chain.record(this.tick);
+      if (this.eliminations.length >= activeCaps.coop) this.eliminations.shift();
+      this.eliminations.push({
+        id: enemy.id,
+        owner: id,
+        streak,
+        ...(head ? { head: true } : {}),
+        ...(enemy.type === "boss" ? { boss: true } : {}),
+      });
+    }
     reward(enemy, id, this.bodies);
     this.field.drop(enemy, this.random(), enemy.type === "boss");
   }
@@ -479,7 +529,7 @@ export class Simulation {
           this.waves.active,
           now,
           this.combatRandom,
-          (enemy) => this.killed(enemy, id),
+          (enemy, head) => this.killed(enemy, id, head),
           (intent) => {
             if (phase === "active") this.field.launch(id, body.state, body.combat.state, intent);
           },
@@ -552,6 +602,10 @@ export class Simulation {
   }
   frame(sessionId: string): Frame {
     const frame: Frame = this.snapshot(sessionId);
+    if (this.eliminations.length) {
+      frame.eliminations = this.eliminations;
+      this.eliminations = [];
+    }
     if (this.shots.size) {
       frame.shots = [...this.shots.values()].flat();
       this.shots.clear();

@@ -168,11 +168,13 @@ test("closest active zone wins, cabin, tree and rock boxes occlude targets", () 
 });
 
 test("doorway visible over right shoulder cannot bypass a wall at arm's reach", () => {
-  const shot = castShot({ x: -1.55, z: 4.48 }, 0, 0, false, targets(), 65);
-  expect(shot.point.z).toBeCloseTo(4.12);
+  // Keep the rear target at its original distance from the relocated wall.
+  const behind = [createWalker(1, { x: 0.68, z: 8.5 })];
+  const shot = castShot({ x: -1.75, z: 6.08 }, 0, 0, false, behind, 65);
+  expect(shot.point.z).toBeCloseTo(5.72);
   expect(shot.hit).toBeUndefined();
-  const clear = castShot({ x: 0, z: 4.48 }, 0, 0, true, targets(), 65);
-  expect(clear.point.z).toBeLessThan(-4);
+  const clear = castShot({ x: 0, z: 6.08 }, 0, 0, true, behind, 65);
+  expect(clear.point.z).toBeLessThan(-5.6);
 });
 
 test("pistol head damage is exactly 1.75×, dead Walkers never reset or award a second kill", () => {
@@ -186,6 +188,7 @@ test("pistol head damage is exactly 1.75×, dead Walkers never reset or award a 
     if (i < 4) expect(step().shots?.[0]?.hit).toEqual({ id: 1, zone: "head", damage: 24.5 });
   }
   const final = step();
+  expect(final.eliminations).toEqual([{ id: 1, owner: "a", streak: 1, head: true }]);
   expect(final.enemies).toEqual([]);
   expect(final.players.a?.score).toEqual({
     hits: 5,

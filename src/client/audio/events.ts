@@ -1,7 +1,9 @@
+import { effective } from "../../shared/combat.ts";
 import { config } from "../../shared/config.ts";
 import { type EnemySample, unpack } from "../../shared/enemies.ts";
 import { drops } from "../../shared/equipment.ts";
 import type { Frame } from "../../shared/protocol.ts";
+import { announcement, broken, criticalHealth, hitKind } from "../game/feedback.ts";
 import { daylight } from "../rendering/sky.ts";
 import type { Mixer } from "./mixer.ts";
 
@@ -9,9 +11,11 @@ import type { Mixer } from "./mixer.ts";
 export function soundtrack(mixer: Pick<Mixer, "play" | "mix" | "stop">) {
   let previous: Frame | undefined;
   const enemies = new Map<number, EnemySample>();
+  let heartbeat = 0;
   let detail = 0;
   function reset(frame?: Frame) {
     previous = frame;
+    heartbeat = 0;
     enemies.clear();
     if (frame) for (const e of frame.enemies) enemies.set(e[0], e);
     detail = (frame?.run.ticks ?? 0) + config.targetHz * 6;
@@ -22,7 +26,12 @@ export function soundtrack(mixer: Pick<Mixer, "play" | "mix" | "stop">) {
     const { day } = daylight(ticks);
     mixer.mix(day, phase === "active", bossWave);
     if (ticks >= detail) {
-      mixer.play(day > 0.5 ? "bird" : "owl", "environment", undefined, 0);
+      mixer.play(
+        day > 0.5 ? "bird" : Math.random() < 0.45 ? "howl" : "owl",
+        "environment",
+        undefined,
+        0,
+      );
       detail = ticks + config.targetHz * (12 + Math.random() * 21);
     }
   }
@@ -41,29 +50,41 @@ export function soundtrack(mixer: Pick<Mixer, "play" | "mix" | "stop">) {
       return;
     }
     music(frame);
-    if (run.phase !== last.run.phase) {
-      if (run.phase === "intermission") mixer.play("complete", "interface", undefined, 5);
-      if (run.phase === "active" && run.bossWave) mixer.play("warning", "enemies", undefined, 5);
-    }
     // Never reconstruct a backlog after a stall.
     const delta = frame.tick - last.tick;
     if (delta > config.targetHz / 2) {
       reset(frame);
       return;
     }
+    const cue = announcement(frame, local);
+    if (cue) mixer.play(cue, "interface", undefined, 5);
+    if (run.phase !== last.run.phase) {
+      if (run.phase === "intermission") mixer.play("complete", "interface", undefined, 5);
+      if (run.phase === "active") mixer.play("wave", "interface", undefined, 5);
+      if (run.phase === "active" && run.bossWave) mixer.play("warning", "enemies", undefined, 5);
+    }
     const crossed = (period: number, offset = 0) => (frame.tick + offset) % period < delta;
     for (const shot of frame.shots ?? []) {
-      const gun = frame.players[shot.shooter]?.combat.weapon;
+      const gun = shot.weapon ?? frame.players[shot.shooter]?.combat.weapon;
       if (gun)
         mixer.play(
           shot.melee ? "melee" : gun,
           "weapons",
           shot.origin,
           shot.shooter === local ? 4 : 3,
+          shot.low ? 1.23 : 1,
         );
       if (shot.hit) {
         if (shot.melee) mixer.play("impact", "weapons", shot.point, 3);
-        if (shot.shooter === local) mixer.play("hit", "interface", undefined, 2);
+        if (shot.shooter === local && !cue) {
+          const kind = hitKind(shot.hit);
+          mixer.play(
+            kind === "hit" && enemies.get(shot.hit.id)?.[1] === "boss" ? "bossHit" : kind,
+            "interface",
+            undefined,
+            3,
+          );
+        }
       }
     }
     for (const [id, p] of Object.entries(frame.players)) {
@@ -73,9 +94,37 @@ export function soundtrack(mixer: Pick<Mixer, "play" | "mix" | "stop">) {
       if (p.score.selfRevives > old.score.selfRevives) mixer.play("self", "interface", state, 5);
       else if (old.life !== life && life !== "dead")
         mixer.play(life === "downed" ? "down" : "revive", "interface", state, 5);
+      if (id === local && broken(old.combat, combat))
+        mixer.play("broken", "interface", undefined, 5);
       if (!p.alive) continue;
+      const danger = criticalHealth(combat);
+      if (id === local && danger && frame.tick >= heartbeat) {
+        mixer.play("heart", "interface", undefined, 3, 0.84 + 0.34 * danger);
+        heartbeat = frame.tick + Math.round(config.targetHz * (1.34 - danger * 0.8));
+      }
       if (combat.weapon !== old.combat.weapon) mixer.play("swap", "weapons", state);
-      if (combat.reload && !old.combat.reload) mixer.play("reload", "weapons", state);
+      const speed = { pistol: 1.28, smg: 1.12, ar: 1, shotgun: 0.86, sniper: 0.93, lmg: 0.71 }[
+        combat.weapon
+      ];
+      const same = combat.weapon === old.combat.weapon;
+      if (
+        combat.reload &&
+        !combat.switching &&
+        (!old.combat.reload || old.combat.switching || !same)
+      )
+        mixer.play("reload", "weapons", state, 3, speed);
+      if (same && old.combat.reload && !combat.switching) {
+        const insert =
+          effective(combat.weapon, combat.levels).reloadSeconds * config.targetHz * 0.38;
+        if (combat.reload > 0 && combat.reload <= insert && old.combat.reload > insert)
+          mixer.play("insert", "weapons", state, 3, speed);
+        if (
+          !combat.reload &&
+          combat.magazine > old.combat.magazine &&
+          combat.reserve < old.combat.reserve
+        )
+          mixer.play("chamber", "weapons", state, 3, speed);
+      }
       if (!combat.magazine && old.combat.magazine) mixer.play("empty", "weapons", state);
       const mode = state.mode;
       if (mode === "dodge" && (old.state.mode !== mode || state.dodgeLeft > old.state.dodgeLeft))

@@ -187,7 +187,7 @@ test("profile and boundary validation rejects unsupported, foreign and inconsist
       c.position.x = NaN;
     },
     (c) => {
-      c.position.z = 31;
+      c.position.z = 37;
     },
     (c) => {
       assert(c.combat.stowed);
@@ -663,6 +663,9 @@ test("solo v3 and team v2 restore independent lockers and remaining time after d
   const c = checkpoint();
   c.version = 3;
   c.remaining = 731;
+  // A formerly legal position now occupied by the hall partition.
+  c.position.x = -3.2;
+  c.position.z = 0;
   c.combat.locker = [
     { weapon: "sniper", magazine: 2, reserve: 99 },
     { weapon: "shotgun", magazine: 1, reserve: 4 },
@@ -700,6 +703,15 @@ test("solo v3 and team v2 restore independent lockers and remaining time after d
   const solo = new Simulation();
   solo.start(["a"], 1, "hard", single);
   expect(solo.waves.run.intermission).toBe(731);
+  expect(solo.boundaries()[0]).toEqual({
+    ticks,
+    completed,
+    combat,
+    balance,
+    score,
+    position: { ...position, x: -0.8, z: 11 },
+  });
+  expect(single.position).toEqual(position);
   expect(solo.snapshot("s").players.a?.combat).toEqual(c.combat);
   const file = await fresh.team(team.file(c.runId, null).teamId);
   assert(file?.save);
@@ -707,7 +719,10 @@ test("solo v3 and team v2 restore independent lockers and remaining time after d
   const pair = new Simulation();
   pair.start(["a", "b"], 2, "hard", undefined, file.save.players, file.save.remaining);
   expect(pair.waves.run.intermission).toBe(611);
-  expect(pair.boundaries()).toEqual([first, second]);
+  expect(pair.boundaries()).toEqual([
+    { ...first, position: { ...position, x: -0.8, z: 11 } },
+    { ...second, position: { ...position, x: 0.8, z: 11 } },
+  ]);
   const before = pair.snapshot("s");
   expect(pair.modify({ type: "ammo", value: 0, target: "a" })).toBe(true);
   expect(pair.snapshot("s").players.a?.combat.locker?.[0]?.reserve).toBe(100);
@@ -758,7 +773,10 @@ test("team v1 keeps the original timer and both legacy inventories without grant
   assert(save);
   const sim = new Simulation();
   sim.start(["a", "b"], 0, difficulty, undefined, save.players, save.remaining);
-  expect(sim.boundaries()).toEqual([first, second]);
+  expect(sim.boundaries()).toEqual([
+    first,
+    { ...second, position: { ...second.position, x: -0.8 } },
+  ]);
   expect(sim.waves.run.intermission).toBe(378);
   file.save.remaining = 601;
   expect(() => validateTeam(file, file.teamId)).toThrow(InvalidProfile);

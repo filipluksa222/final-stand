@@ -2,9 +2,13 @@
 
 Browser-based 3D third-person horde survival shooter with singleplayer and online co-op.
 
-**v0.9.1-alpha.2 · Economy, progression and movement** adds directional movement, run-long weapon ownership, two upgrade tiers and scaling boss waves. Play solo or survive with a teammate in a 60 × 60 m clearing. The server hosts one run at a time. Both cabin entrances work for players and enemies.
+**v0.9.1-alpha.3 · World, audio and combat** expands the forest to 73.5 × 73.5 m. Fight through a two-door cabin with a central hall and two side rooms. Late waves can sustain 80 enemies solo or 120 in CO-OP, bosses included. One server hosts one run at a time.
 
-![Co-op at sunset on wave ten](docs/visuals/horde.jpg)
+Choose English or Croatian for the main menu, lobby and **Changelog**. Gameplay uses English, including pause, shop, spectating and Admin Menu. Returning to the menu restores your choice. Adjust Camera shake in Settings or set it to zero. Listen for changes near the end of a magazine, when armor breaks and at low health. The last enemy gets a visible ring once spawning finishes.
+
+[Windows LAN setup and combined owner playtest](docs/PLAYTEST_007C2_007C3.md) · [Local performance and limitations](docs/PERFORMANCE_007C3.md)
+
+![Co-op at sunset on wave thirty](docs/visuals/horde.jpg)
 
 [Menu](docs/visuals/menu.jpg) · [Day](docs/visuals/day.jpg) · [Night](docs/visuals/night.jpg) · [Cabin store](docs/visuals/cabin.jpg) · [Boss warning](docs/visuals/boss.jpg)
 
@@ -55,7 +59,7 @@ On Normal the first wave has 8 Walkers solo or 12 in co-op. Remaining includes e
 
 In co-op you have 60, 45, 30 or 15 seconds on Easy, Normal, Hard or Nightmare respectively to reach a downed teammate and finish a rescue. Stay within 2.5 m with a clear path and hold **E** for four seconds. Keep holding through a pause or hold again before resuming after reconnect. A revive restores half maximum HP and grants two seconds of protection. If you bleed out, the camera follows the survivor. Solo death without self-revive or losing the last standing teammate ends the run. Then review the run results, return to the menu and choose a new run.
 
-Start with €500. Check funds below the wave counter at top right. All euro amounts are fictional whole units, formatted for English or Croatian. Kills, assists and clears pay separately. Press **B** on the striped cabin mat to browse weapons, ammo, Tier I, Tier II, equipment and supplies. Check unlock waves and exact quantities before buying. The SMG unlocks in the break before wave two. You may need to save longer. During combat the shop costs 25% more, Tier II closes and enemies can still attack. Transfer funds to a living teammate. Use Ready or press **E** outside the store zone to skip the break.
+Start with €500. Check funds below the wave counter at top right. All euro amounts are fictional whole units, formatted in English during play. Kills, assists and clears pay separately. Press **B** on the striped cabin mat within 1.87 m of its center to browse weapons, ammo, Tier I, Tier II, equipment and supplies. Check unlock waves and exact quantities before buying. The SMG unlocks in the break before wave two. You may need to save longer. During combat the shop costs 25% more, Tier II closes and enemies can still attack. Transfer funds to a living teammate. Use Ready or press **E** outside the store zone to skip the break.
 
 Keep your pistol and one selected primary. Choose any previously bought primary at the shop for free with its own remaining rounds and reserve upgrades. Buy multiple magazines or grenades, heal to full or buy up to 25 armor at a time. A new run resets equipment and money.
 
@@ -63,7 +67,7 @@ Buy up to five levels in each [upgrade category](docs/GAME_DESIGN.md#upgrades). 
 
 Walk near drops to collect a magazine of reserve, up to 25 health from a red medical kit or €50 from a green bundle. Each boss drops €250 plus ammo or health. Either survivor can collect. Unused drops disappear after 45 seconds or at the next wave. Hold **Tab** to see run statistics.
 
-With the mouse unlocked, click the arena to fire and request capture. Dragging only rotates the view. Losing pointer lock pauses play. Losing focus clears controls and also pauses solo play. Returning to the menu ends an active run for everyone. Open Controls in the pause menu for the key list. Settings remember English or Croatian, graphics quality, mouse sensitivity and vertical field of view locally when browser storage is available. Fullscreen requires browser support and a fresh user gesture.
+With the mouse unlocked, click the arena to fire and request capture. Dragging only rotates the view. Losing pointer lock pauses play. Losing focus clears controls and also pauses solo play. Returning to the menu ends an active run for everyone. Open Controls in the pause menu for the key list. Settings remember menu language, shake, graphics quality, mouse sensitivity and vertical field of view locally when browser storage is available. Fullscreen requires browser support and a fresh user gesture.
 
 ## Run locally
 
@@ -81,10 +85,10 @@ No external services, accounts or environment file are required. To change the b
 
 ## Saves, statistics and spectating
 
-- Use matching protocol 11 clients and server. Version 0.9.0 checkpoints are preserved but cannot resume under these rules. Confirm New Game only when ready to replace the old save.
+- Use matching protocol 12 clients and server. Version 0.9.0 checkpoints are preserved but cannot resume under these rules. Confirm New Game only when ready to replace the old save.
 - **Singleplayer** offers New Game and Continue Game. Wait for **Saved** after a wave. Continue restores the saved time left in the shopping break with that wave paid, your equipment and the original difficulty. After leaving or a restart, only progress through the latest successful save returns. Confirming a new run replaces the save when the admitted scene loads. Personal records remain.
 - **Statistics** filters completed runs by mode and difficulty. Defeat records individual results and clears the matching save. Leaving or timing out before defeat earns no completion.
-- **Co-op Survival** looks up one team save when both original browser profiles enter the lobby. Either player may host. Choose **Continue Game** to recover each saved seat or confirm **New Game** to start over. Both players must ready up. A fresh pair can simply ready up. Both wallets, inventories and stats save together after each clear.
+- **CO-OP** looks up one team save when both original browser profiles enter the lobby. Either player may host. Choose **Continue Game** to recover each saved seat or confirm **New Game** to start over. Both players must ready up. A fresh pair can simply ready up. Both wallets, inventories and stats save together after each clear.
 - **Escape → Save Game** updates a shopping break. In combat the last completed-wave checkpoint stays unchanged. Before a first clear there is nothing to restore. Wait for **Saved** before exiting. A network reconnect preserves the actual frozen moment.
 - **Spectate** lets a second connection watch a solo run. Drag to turn the camera. Escape opens local settings and leave controls. The player retains control and the observer earns no credit. Co-op uses both seats.
 - A one-year HttpOnly cookie identifies your anonymous profile. Clearing cookies, using a different browser or losing the cookie can permanently remove access. Display names cannot recover a profile. Use separate browser profiles for two players.
@@ -93,7 +97,7 @@ No external services, accounts or environment file are required. To change the b
 
 ## Try two browsers locally
 
-1. Open the same address in two independent browser windows, for example a normal and a private window. Wait for the online indicator and measured round-trip time in milliseconds. Use **Co-op Survival** in each window.
+1. Open the same address in two independent browser windows, for example a normal and a private window. Wait for the online indicator and measured round-trip time in milliseconds. Use **CO-OP** in each window.
 2. Edit each display name in the lobby and click outside the field to apply it. Names are remembered locally. The first player hosts and chooses Easy, Normal, Hard or Nightmare. Changes reset both ready states.
 3. Both players click **Ready**. After both scenes load, the server counts down from three. Cancel readiness to stop the countdown. Leaving before play frees the seat and passes hosting to the remaining player.
 4. Move in both windows and watch the named teammate. Shoot a Walker and check that both windows show its new health and damage. Reload and watch your teammate’s pistol pose. For a one-computer check, drag to look around without capturing the pointer. Press Escape in either window to pause. Both players must click **Resume**.
@@ -101,7 +105,7 @@ No external services, accounts or environment file are required. To change the b
 
 Singleplayer starts after loading without a teammate or countdown. It requires the server connection, uses the same reconnect window and needs one resume confirmation. An occupied mode blocks the other until the run ends.
 
-For two devices, use the [Windows LAN procedure](docs/QA.md#two-device-windows-lan). The optional [development Admin Menu](docs/QA.md#development-admin-menu) requires explicit local configuration and password authentication. Modified runs cannot save or record results.
+For two devices, use the [Windows LAN procedure](docs/QA.md#two-device-windows-lan). The optional [development Admin Menu](docs/PLAYTEST_007C2_007C3.md#optional-development-admin-menu-after-save-checks) requires explicit local configuration and password authentication. Modified runs cannot save or record results.
 
 ## Build and smoke test locally
 
@@ -138,6 +142,6 @@ CI uses one job and one production build for the Chromium checks. New commits ca
 
 After building, run `node tests/visual-benchmark.ts` to capture six JPEGs under `test-results/visuals` and inspect rendering and cleanup counters. This separate probe uses a temporary profile directory. See [visual measurements](docs/ARCHITECTURE.md#task-007a-rendering-probe) for the staging and timing limits.
 
-See [007C.2 measurements](docs/QA.md#007c2-local-evidence) for walking, shop and opening balance probes. Run `node tests/persistence-benchmark.ts` for an isolated save/load and spectator comparison. For an optional local two-client load check run `node tests/benchmark.ts`. It starts and closes its own loopback server and accelerates spawning to measure 60 active enemies across all five types with upgraded players, grenades and loot. Run `node --expose-gc tests/endurance.ts` separately for five simulated minutes of equipment churn. Run `node --expose-gc tests/repeat.ts` for repeated purchases, wave clears and deaths. See [measurements and limitations](docs/ARCHITECTURE.md#measurement-and-extension-points).
+See [007C.2 measurements](docs/QA.md#007c2-local-evidence) for walking, shop and opening balance probes. Run `node tests/persistence-benchmark.ts` for an isolated save/load and spectator comparison. For the seeded singleplayer and CO-OP matrix run `node --expose-gc tests/matrix.ts`. For an optional local two-client load check run `node tests/benchmark.ts`. It starts and closes its own loopback server and accelerates spawning to measure 60 active enemies across all five types with upgraded players, grenades and loot. Run `node --expose-gc tests/endurance.ts` separately for five simulated minutes of equipment churn. Run `node --expose-gc tests/repeat.ts` for repeated purchases, wave clears and deaths. See [measurements and limitations](docs/ARCHITECTURE.md#measurement-and-extension-points).
 
 See [game design](docs/GAME_DESIGN.md), [architecture](docs/ARCHITECTURE.md), [roadmap](docs/ROADMAP.md), [changes](docs/CHANGELOG.md) and [third-party notices](THIRD_PARTY_NOTICES.md).

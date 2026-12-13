@@ -23,7 +23,8 @@ import { element } from "./ui/element.ts";
 import { translate } from "./ui/language.ts";
 import { lobby } from "./ui/lobby.ts";
 import { date, records } from "./ui/records.ts";
-import { preferences, save } from "./ui/settings.ts";
+import { historyList } from "./ui/releases.ts";
+import { languageContext, preferences, save } from "./ui/settings.ts";
 
 const paths = [
   "M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM4 21v-2a8 5 0 0 1 16 0v2Z",
@@ -31,6 +32,7 @@ const paths = [
   "M1 12Q12 -4 23 12 12 28 1 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z",
   "M4 20v-7h3v7Zm7 0V4h3v16Zm7 0V9h3v11Z",
   "M10 2h4l1 3 3 1 3 0 2 4-3 2 1 3 1 2-3 3-3-1-2 3h-4l-2-3-3 1-3-3 2-4-3-3 2-4h3l3-1ZM16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0Z",
+  "M4 3h16v18H4zM8 8h8M8 12h8M8 16h5",
 ];
 function icon(path: string) {
   return `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
@@ -52,12 +54,42 @@ let saveStatus: SaveStatus | undefined;
 let observer: { sessionId: string; playerId: string } | undefined;
 let localOptions = false;
 let status: Status = "connecting";
-const settings = preferences();
+const context = languageContext(preferences());
+const { settings } = context;
+const changes = element<HTMLDialogElement>("changes");
+const changeButton = options[5] as HTMLButtonElement;
+changeButton.disabled = false;
+changeButton.onclick = () => {
+  element("releases").replaceChildren(...historyList(settings.language));
+  changes.showModal();
+  element("releases").scrollTop = 0;
+};
+element("changeBack").onclick = () => changes.close();
+const shake = element<HTMLInputElement>("shakeLevel");
+shake.oninput = () => {
+  settings.shake = shake.valueAsNumber;
+  change();
+};
 const mixer = new Mixer();
 const showAudio = audioPanel(settings, mixer);
 function unlock(event: Event) {
   if (event.isTrusted) mixer.unlock();
 }
+// One delegated listener includes dynamically created lobby, shop and admin controls.
+document.addEventListener(
+  "click",
+  (event) => {
+    if (
+      !event.isTrusted ||
+      !(event.target instanceof Element) ||
+      !event.target.closest("button:enabled")
+    )
+      return;
+    mixer.play("click", "interface", undefined, 1);
+    if (!context.active) mixer.mix(1, false, false, true);
+  },
+  true,
+);
 window.addEventListener("pointerdown", unlock, true);
 window.addEventListener("keydown", unlock, true);
 const results = element<HTMLDialogElement>("results");
@@ -159,6 +191,12 @@ function render() {
   for (const button of languages)
     button.setAttribute("aria-pressed", String(language === button.lang));
   element("openSettings").textContent = labels.settings;
+  locale.parentElement?.toggleAttribute("hidden", context.active);
+  shake.value = String(settings.shake);
+  element("shake").textContent = labels.shake;
+  element("shakeValue").textContent = `${settings.shake}%`;
+  element("changeTitle").textContent = labels.changelog;
+  element("changeBack").textContent = labels.back;
   locale.value = language;
   speed.value = String(settings.sensitivity);
   field.value = String(settings.fov);
@@ -359,6 +397,7 @@ function fallback(label: typeof errorLabel = "fallback") {
   renderSession();
 }
 function menu() {
+  mixer.mix(1, false, false, true);
   if (!preview || disposeMenu || failed) return;
   try {
     disposeMenu = preview(element("scene"), () => fallback("previewError"), settings.graphics);
@@ -368,6 +407,7 @@ function menu() {
   }
 }
 function finish(error?: Failure) {
+  context.gameplay(false);
   resetAdmin();
   window.clearTimeout(goTimer);
   window.clearTimeout(retry);
@@ -404,7 +444,9 @@ function leave() {
     game.hidden = true;
     delete document.body.dataset.phase;
     document.body.classList.remove("playing");
+    context.gameplay(false);
     menu();
+    render();
     return;
   }
   action({ type: "leave" });
@@ -520,6 +562,10 @@ socket.on("session", (next) => {
     view.members.length !== next.members.length ||
     next.members.some((m, index) => view?.members[index]?.id !== m.id);
   view = next;
+  if (!context.active && (next.snapshot.round > 0 || observer)) {
+    context.gameplay(true);
+    render();
+  }
   if (view.snapshot.round && ticket) remember(ticket);
   try {
     if (!session) scene(view.mode, !!observer);

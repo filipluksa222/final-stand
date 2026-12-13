@@ -5,14 +5,15 @@ test("development menu and language selection", async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveTitle("FINAL STAND");
   await expect(page.getByRole("heading")).toHaveText("FINAL STAND");
-  await expect(page.locator("#version")).toHaveText("v0.9.1-alpha.2");
+  await expect(page.locator("#version")).toHaveText("v0.9.1-alpha.3");
   const menu = page.locator("#menu button");
   await expect(menu).toHaveText([
     "Singleplayer",
-    "Co-op Survival",
+    "CO-OP",
     "Spectate",
     "Statistics",
     "Settings",
+    "Changelog",
   ]);
   await expect(menu.first()).toBeEnabled();
   await expect(menu.last()).toBeEnabled();
@@ -22,11 +23,12 @@ test("development menu and language selection", async ({ page }) => {
   await page.getByTitle("Hrvatski").click();
   await expect(page.locator("html")).toHaveAttribute("lang", "hr");
   await expect(menu).toHaveText([
-    "Jedan igrač",
-    "Suradničko preživljavanje",
-    "Promatranje",
+    "Singleplayer",
+    "CO-OP",
+    "Spectate",
     "Statistika",
     "Postavke",
+    "Novosti",
   ]);
   await expect(page.getByRole("status")).toHaveText("Poslužitelj je dostupan");
   await page.getByTitle("English").click();
@@ -99,17 +101,17 @@ test("missing optional menu art still admits a player to real WebGL", async ({ p
   await expect(page.locator("#game canvas")).toBeVisible();
 });
 
-test("head markers are red and Croatian wave and funds clear the boss HUD", async ({ page }) => {
+test("head markers are red and English wave and funds clear the boss HUD", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("status")).toHaveText("Server online");
   await page.evaluate(async () => {
     const node = (id: string) => document.getElementById(id) as HTMLElement;
     for (const id of ["game", "bossBar", "hitmarker"]) node(id).hidden = false;
-    node("wave").textContent = "Val sa šefom 70";
-    node("remaining").textContent = "Preostalo 1320";
-    node("kills").textContent = "Ubojstva 15000";
-    node("funds").textContent = "Novac · 999.999.999 €";
-    node("bossTitle").textContent = "Šef · 17500";
+    node("wave").textContent = "Boss wave 70";
+    node("remaining").textContent = "Remaining 1320";
+    node("kills").textContent = "Kills 15000";
+    node("funds").textContent = "Funds · €999,999,999";
+    node("bossTitle").textContent = "Boss · 17500";
     await document.fonts.ready;
   });
   const marker = page.locator("#hitmarker");
@@ -136,5 +138,35 @@ test("head markers are red and Croatian wave and funds clear the boss HUD", asyn
     expect(layout.gap).toBeGreaterThan(0);
     expect(layout.below).toBeGreaterThanOrEqual(0);
     expect(layout.margin).toBeGreaterThan(0);
+  }
+});
+test("bilingual player history fits narrow screens and returns to menu", async ({ page }) => {
+  await page.goto("/");
+  for (const hr of [false, true]) {
+    if (hr) {
+      await page.setViewportSize({ width: 360, height: 640 });
+      await page.getByTitle("Hrvatski").click();
+    }
+    await expect(page.locator("#signature")).toHaveText("Made by LuXa");
+    await expect(page.locator("#map")).toHaveText("The Forest Cabin");
+    await page.getByRole("button", { name: hr ? "Novosti" : "Changelog" }).click();
+    const list = page.locator("#releases");
+    await expect(list.locator("article").first()).toContainText(
+      hr ? "Proširena šuma" : "A wider forest",
+    );
+    expect(
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+        const letters = "ČĆŽŠĐčćžšđ";
+        const faces = await document.fonts.load('700 18px "Barlow Condensed"', letters);
+        return faces.length > 0 && faces.every((face) => face.status === "loaded");
+      }),
+    ).toBe(true);
+    await expect(list.locator("b").first()).toHaveText("0.9.1-alpha.3");
+    await expect(list.locator("b").last()).toHaveText("0.1.0");
+    expect(await list.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await expect(page.locator("#changeBack")).toBeInViewport({ ratio: 1 });
+    await page.locator("#changeBack").click();
+    await expect(page.locator("#menu")).toBeVisible();
   }
 });

@@ -14,6 +14,8 @@ import { config } from "../src/shared/config.ts";
 import { arena } from "../src/shared/world.ts";
 import { cookie, temporary } from "./profiles.ts";
 
+const load = Number(process.env.ENEMIES ?? 60);
+const graphics = process.env.PRESET ?? "high";
 const mixedOnly = process.argv.includes("--mixed");
 const directory = process.argv.slice(2).find((arg) => arg !== "--mixed") ?? "test-results/visuals";
 mkdirSync(directory, { recursive: true });
@@ -58,15 +60,15 @@ Simulation.prototype.start = function (ids, ...args) {
   run.ticks = (stage === "day" ? 75 : stage === "horde" ? 350 : 590) * config.targetHz;
   if (stage !== "horde" && stage !== "boss") return;
   active.length = 0;
-  const count = stage === "horde" ? 60 : 1;
+  const count = stage === "horde" ? load : 1;
   let row = 0;
   for (let i = 0; i < count; i++) {
-    const type = scheduled(10, i);
+    const type = scheduled(count > 1 ? 30 : 10, i);
     let pos =
-      count === 1 ? { x: 0.6, z: 8.2 } : { x: (((i * 5) % 9) - 4) * 1.45, z: 5.2 + (i % 3) * 1.46 };
+      count === 1 ? { x: 0.6, z: 8.2 } : { x: (((i * 5) % 9) - 4) * 1.45, z: 6.6 + (i % 3) * 1.12 };
     if (i >= 9) {
       do {
-        pos = { x: ((row % 17) - 8) * 2.1, z: -6 - Math.floor(row / 17) * 2.3 };
+        pos = { x: ((row % 17) - 8) * 2.1, z: -6.6 - Math.floor(row / 17) * 2.3 };
         row++;
         if (pos.z < -29) throw Error("No clear horde positions");
       } while (!grid(type).clear(pos, pos));
@@ -84,8 +86,9 @@ try {
   const address = app.http.address();
   if (!address || typeof address === "string") throw Error("Missing port");
   const url = `http://127.0.0.1:${address.port}`;
-  await page.addInitScript(() =>
-    localStorage.setItem("final-stand:preferences", JSON.stringify({ graphics: "high" })),
+  await page.addInitScript(
+    (graphics) => localStorage.setItem("final-stand:preferences", JSON.stringify({ graphics })),
+    graphics,
   );
   // Sample callback work separately from intervals. Count redundant HUD writes and depth draws.
   await page.addInitScript(() => {
@@ -131,7 +134,7 @@ try {
   for (const name of mixedOnly ? ["horde"] : ["day", "night", "cabin", "boss", "horde"]) {
     stage = name;
     const mixed = name === "horde";
-    rules.firstWave = mixed || name === "boss" ? 10 : 1;
+    rules.firstWave = mixed ? 30 : name === "boss" ? 10 : 1;
     arena.spawnZ = name === "cabin" ? 0 : 11;
     const peer = mixed
       ? io(url, {
@@ -165,9 +168,10 @@ try {
       if (mixed) {
         await page.locator("#count").waitFor({ state: "hidden" });
         await page.waitForFunction(
-          () =>
+          (n) =>
             Reflect.get(document.querySelector("#game canvas") ?? {}, "snapshot")
-              ?.renderedEnemies === 60,
+              ?.renderedEnemies === n,
+          load,
         );
         await page.mouse.click(576, 324);
         await page.waitForFunction(() => document.querySelector("#magazine")?.textContent === "11");
@@ -201,7 +205,7 @@ try {
             };
           },
         );
-        console.log("60 enemies, High", await metrics(), {
+        console.log(load, graphics, await metrics(), {
           mean: durations.reduce((a, b) => a + b) / durations.length,
           p95: durations[18],
           hidden,

@@ -1,0 +1,129 @@
+import type { Language } from "../../shared/config.ts";
+
+// Keep prerelease history newest first. Every player-facing change needs both languages.
+export const releases: readonly [
+  version: string,
+  enTitle: string,
+  en: string,
+  hrTitle: string,
+  hr: string,
+][] = [
+  [
+    "0.9.1-alpha.3",
+    "A wider forest",
+    "Explore a larger forest and a three-room cabin. Look for the teal shop ring. Larger hordes, new sounds and hit effects, kill streaks and a last-enemy marker arrive together. Gameplay is now in English.",
+    "Proširena šuma",
+    "Istraži veću šumu i kolibu s tri prostorije. Tirkizni krug označava trgovinu. Čekaju te veće horde, novi zvukovi i efekti pogodaka, nizovi eliminacija i oznaka posljednjeg neprijatelja. Sučelje u igri sada je na engleskom.",
+  ],
+  [
+    "0.9.1-alpha.2",
+    "Build your arsenal",
+    "Keep purchased weapons and their ammunition. Unlock a second upgrade tier, buy supplies in bulk and try the revised opening economy.",
+    "Proširi arsenal",
+    "Kupljeno oružje ostaje tvoje sa zasebnim zalihama streljiva. Otključaj drugu razinu nadogradnji i kupuj više zaliha odjednom. Promijenjene su i početne cijene.",
+  ],
+  [
+    "0.9.1-alpha.1.1",
+    "Back together",
+    "Continue a saved CO-OP game with the same partner. Rejoin your seat after a connection loss and hold E for four seconds to revive.",
+    "Ponovno zajedno",
+    "Nastavi spremljenu CO-OP igru s istim suigračem. Vrati se nakon prekida veze i drži E četiri sekunde za oživljavanje.",
+  ],
+  [
+    "0.9.1-alpha.1",
+    "Move and aim",
+    "Crouch, manage stamina and control recoil. Turn on the performance display in Settings.",
+    "Kretanje i ciljanje",
+    "Čučni, prati izdržljivost i kontroliraj trzaj. U postavkama uključi prikaz performansi.",
+  ],
+  [
+    "0.9.0",
+    "Forest soundscape",
+    "Hear nearby threats and adjust the music, weapons and forest sounds separately.",
+    "Zvukovi šume",
+    "Slušaj prijetnje u blizini i zasebno prilagodi glasnoću glazbe, oružja i šume.",
+  ],
+  [
+    "0.9.0-alpha.1",
+    "After dark",
+    "New forest scenery, characters, lighting and graphics presets.",
+    "Nakon sumraka",
+    "Novi krajolik, likovi, osvjetljenje i grafičke postavke.",
+  ],
+  [
+    "0.6.0",
+    "Save and return",
+    "Continue solo runs from a completed wave, review records or watch another player.",
+    "Spremi i nastavi",
+    "Nastavi samostalnu igru nakon završenog vala, pregledaj rezultate ili promatraj drugog igrača.",
+  ],
+  [
+    "0.5.0",
+    "Field gear",
+    "Add upgrades, throw grenades and collect supplies from fallen enemies.",
+    "Oprema",
+    "Nadogradi opremu, bacaj granate i prikupljaj zalihe od poraženih neprijatelja.",
+  ],
+  [
+    "0.5.0-alpha.1",
+    "Cabin store",
+    "Spend rewards on weapons and supplies or share funds with a teammate.",
+    "Trgovina u kolibi",
+    "Potroši nagrade na oružje i zalihe ili podijeli novac sa suigračem.",
+  ],
+  [
+    "0.4.0",
+    "Special enemies",
+    "Face bosses, choose a difficulty and revive downed teammates.",
+    "Posebni neprijatelji",
+    "Suoči se sa šefovima, odaberi težinu i oživi suigrača.",
+  ],
+  [
+    "0.4.0-alpha.2",
+    "Hold the line",
+    "Survive endless waves of walkers with breaks between attacks.",
+    "Obrana",
+    "Preživi beskrajne valove neprijatelja uz predah između napada.",
+  ],
+  [
+    "0.4.0-alpha.1",
+    "First shots",
+    "Aim the pistol and land headshots.",
+    "Prvi pucnji",
+    "Ciljaj pištoljem i pogodi metu u glavu.",
+  ],
+  [
+    "0.3.0",
+    "Together",
+    "Invite a second player to a shared lobby and explore together.",
+    "Zajedno",
+    "Pridruži se drugom igraču u predvorju i istražujte zajedno.",
+  ],
+  [
+    "0.2.0",
+    "First steps",
+    "Explore the clearing with a shoulder camera.",
+    "Prvi koraci",
+    "Istraži čistinu s kamerom iznad ramena.",
+  ],
+  [
+    "0.1.0",
+    "The Forest Cabin",
+    "First look at the cabin and the bilingual menu.",
+    "The Forest Cabin",
+    "Prvi pogled na kolibu i dvojezični izbornik.",
+  ],
+];
+export function historyList(language: Language) {
+  return releases.map(([version, title, body, naslov, tekst]) => {
+    const entry = document.createElement("article"),
+      number = document.createElement("b"),
+      heading = document.createElement("h3"),
+      copy = document.createElement("p");
+    number.textContent = version;
+    heading.textContent = language === "hr" ? naslov : title;
+    copy.textContent = language === "hr" ? tekst : body;
+    entry.append(number, heading, copy);
+    return entry;
+  });
+}

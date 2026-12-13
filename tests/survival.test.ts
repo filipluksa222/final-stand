@@ -73,7 +73,7 @@ test.each(Object.keys(enemies) as Enemy["type"][])(
     advanceWalkers([e], players, 40, 1);
     expect(p.combat.state.health).toBe(100 - def.attack.damage);
     const nav = grid(type);
-    expect(nav.clear({ x: 1.21 - def.radius, z: 4 }, center)).toBe(false);
+    expect(nav.clear({ x: 1.41 - def.radius, z: 5.6 }, center)).toBe(false);
     for (const side of [-1, 1]) {
       const attacker = createWalker(2, { x: 3, z: side * 7 }, 0, type);
       p.combat.state.health = 100;
@@ -88,7 +88,7 @@ test.each(Object.keys(enemies) as Enemy["type"][])(
 );
 
 test("a boss can spawn and reach a survivor flush against the inside of a wall", () => {
-  const p = player(4.52, 0),
+  const p = player(6.72, 0),
     players = new Map([["a", p]]);
   const site = spawnPoint(
     0,
@@ -98,22 +98,22 @@ test("a boss can spawn and reach a survivor flush against the inside of a wall",
       ...balance,
       safeDistance: 0,
       locations: [
-        { x: 5.5, z: 0 },
-        { x: 7, z: 0 },
+        { x: 7.7, z: 0 },
+        { x: 8.5, z: 0 },
       ],
     },
     "boss",
   );
-  expect(site).toEqual({ x: 7, z: 0 });
+  expect(site).toEqual({ x: 8.5, z: 0 });
   const e = createWalker(1, site ?? center, 0, "boss");
   for (let i = 0; i < 500; i++) advanceWalkers([e], players, i, 1);
   expect(p.combat.state.health).toBeLessThan(100);
 });
 
 test("slam telegraphs, checks cover and distance at impact and respects recovery", () => {
-  const e = createWalker(1, { x: 2, z: 5 }, 0, "boss");
-  const a = player(2, 6),
-    b = player(2, 3);
+  const e = createWalker(1, { x: 2, z: 6.6 }, 0, "boss");
+  const a = player(2, 7.6),
+    b = player(2, 4.6);
   const players = new Map([
     ["a", a],
     ["b", b],
@@ -154,7 +154,7 @@ test.each([true, false])(
     const step = () => w.step(players, () => clears++);
     for (let i = 0; i < 150; i++) {
       step();
-      expect(w.active.length).toBeLessThanOrEqual(60);
+      expect(w.active.length).toBeLessThanOrEqual(120);
       expect(w.run.killed + w.run.pending + w.active.length).toBe(100);
       expect(w.run.bossWave).toBe(true);
       if (i > 60) for (const e of w.active) if (e !== boss) e.health = 0;
@@ -172,7 +172,7 @@ test.each([true, false])(
 );
 
 test("toxic pools tick once a second, respect walls, expire, cap and clear with the wave", () => {
-  const p = player(2, 5),
+  const p = player(2, 6.6),
     players = new Map([["a", p]]);
   const w = new Waves({ ...encounter, spawnDelay: 1000 });
   w.begin(players);
@@ -183,8 +183,8 @@ test("toxic pools tick once a second, respect walls, expire, cap and clear with 
   const step = (n: number) => {
     while (n--) w.step(players, () => {});
   };
-  kill(2, 5);
-  kill(3, 3);
+  kill(2, 6.6);
+  kill(3, 4.6);
   step(30);
   expect(p.combat.state.health).toBe(100);
   step(1);
@@ -195,7 +195,7 @@ test("toxic pools tick once a second, respect walls, expire, cap and clear with 
   step(30);
   expect(p.combat.state.health).toBe(84);
   expect(w.hazards).toHaveLength(0);
-  for (let i = 4; i < 24; i++) kill(i, 5);
+  for (let i = 4; i < 24; i++) kill(i, 6.6);
   step(1);
   expect(w.hazards).toHaveLength(toxicZone.limit);
   for (const e of w.active) e.health = 0;
@@ -229,13 +229,13 @@ function rescueFixture(wall = false) {
   };
   if (wall) {
     // Go through the front door and straddle the wall to its right.
-    step(60, () => {
-      sim.input("a", command(sim.tick < 48 ? 1 : 0), now);
+    step(48, () => {
+      sim.input("a", command(sim.tick < 36 ? 1 : 0), now);
       sim.input("b", command(1), now);
     });
     step(26, () => {
       sim.input("a", command(0, 1), now);
-      sim.input("b", command(0, sim.tick < 74 ? 1 : 0), now);
+      sim.input("b", command(0, sim.tick < 62 ? 1 : 0), now);
     });
     sim.input("a", command(), now);
   }
@@ -293,8 +293,8 @@ test("walls block otherwise close rescues", () => {
   if (!a || !b) throw Error("missing participant");
   expect(b.life).toBe("downed");
   expect(Math.hypot(a.state.x - b.state.x, a.state.z - b.state.z)).toBeLessThan(rescue.range);
-  expect(a.state.z).toBeGreaterThan(4);
-  expect(b.state.z).toBeLessThan(4);
+  expect(a.state.z).toBeGreaterThan(5.6);
+  expect(b.state.z).toBeLessThan(5.6);
   expect(hold()).toBe(false);
   step(120);
   expect(state().b?.revive).toBe(0);

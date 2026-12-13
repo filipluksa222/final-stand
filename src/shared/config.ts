@@ -1,6 +1,6 @@
 export const config = {
-  version: "0.9.1-alpha.2",
-  protocol: 11,
+  version: "0.9.1-alpha.3",
+  protocol: 12,
   breakTicks: 900,
   capacity: { singleplayer: 1, cooperative: 2, participants: 2 },
   languages: ["en", "hr"],

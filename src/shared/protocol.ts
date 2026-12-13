@@ -39,15 +39,18 @@ export interface Intent {
 export interface Shot {
   shooter: string;
   melee?: boolean;
+  weapon?: CombatState["weapon"];
+  low?: boolean;
   origin: Point;
   point: Point;
-  hit?: Hit & { damage: number; instant?: boolean; mixed?: boolean };
-  additional?: { point: Point; hit: NonNullable<Shot["hit"]> }[];
+  hit?: Hit & { damage: number; critical?: boolean; instant?: boolean; mixed?: boolean };
+  additional?: { origin?: Point; point: Point; hit: NonNullable<Shot["hit"]> }[];
 }
 
 // Only transient frames can carry shots. Session and recovery views never do.
 export interface Frame extends Snapshot {
   shots?: Shot[];
+  eliminations?: { id: number; owner: string; streak: number; boss?: boolean; head?: boolean }[];
 }
 
 export type Life = "alive" | "downed" | "dead";

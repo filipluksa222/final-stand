@@ -17,14 +17,14 @@ test("radius-expanded ground blocks walls, rocks and trees but leaves both linte
     expect(navigation.clear(p, p)).toBe(false);
   }
   expect(navigation.clear({ x: 0, z: 6 }, { x: 0, z: -6 })).toBe(true);
-  expect(navigation.clear({ x: 1, z: 6 }, { x: 1, z: 0 })).toBe(false);
-  expect(navigation.clear(center, { x: 30, z: 0 })).toBe(false);
+  expect(navigation.clear({ x: 1.2, z: 6 }, { x: 1.2, z: 0 })).toBe(false);
+  expect(navigation.clear(center, { x: 37, z: 0 })).toBe(false);
 });
 test.each([-1, 1])("A* and actual Walker motion enter the cabin on side %i", (side) => {
   const p = player(0, 0),
     e = createWalker(1, { x: 3, z: side * 7 });
   const path = navigation.path(e, center);
-  expect(path.some((n) => n.z === 4 * side && Math.abs(n.x) < 0.86)).toBe(true);
+  expect(path.some((n) => n.z === 5.5 * side && Math.abs(n.x) < 1.06)).toBe(true);
   const players = new Map([["a", p]]);
   for (let tick = 0; tick < 240; tick++) {
     const prev = { x: e.x, z: e.z };
@@ -35,10 +35,10 @@ test.each([-1, 1])("A* and actual Walker motion enter the cabin on side %i", (si
   expect(p.combat.state.health).toBeLessThan(100);
 });
 test("paths around the cabin stay clear and recover when the destination moves", () => {
-  const a = { x: -7, z: 0 },
-    b = { x: 7, z: 0 };
+  const a = { x: -8, z: 0 },
+    b = { x: 8, z: 0 };
   const path = navigation.path(a, b);
-  expect(path.some((n) => Math.abs(n.z) > 4)).toBe(true);
+  expect(path.some((n) => Math.abs(n.z) > 5.6)).toBe(true);
   let prev = a;
   for (const n of path) {
     expect(navigation.clear(prev, n)).toBe(true);
@@ -56,7 +56,7 @@ test("paths around the cabin stay clear and recover when the destination moves",
 });
 test("disconnected components cannot produce a path or a teleport", () => {
   const nav = new Navigation(
-    [{ kind: "wall", x: 0, z: 0, width: 1, depth: 60, bottom: 0, top: 2 }],
+    [{ kind: "wall", x: 0, z: 0, width: 1, depth: 74, bottom: 0, top: 2 }],
     0.34,
   );
   const a = { x: -2, z: 0 },
@@ -64,13 +64,13 @@ test("disconnected components cannot produce a path or a teleport", () => {
   expect(nav.reachable(a, b)).toBe(false);
   expect(nav.path(a, b)).toEqual([]);
   const e = createWalker(1, center);
-  advanceWalkers([e], new Map([["a", player(5, 0)]]), 1, 1);
+  advanceWalkers([e], new Map([["a", player(7.2, 0)]]), 1, 1);
   expect(e).toMatchObject({ behavior: "idle", ...center });
 });
 test("perimeter selection skips solid, occupied and unsafe spawns and defers if blocked", () => {
   const players = [player()];
   const spots = [
-    { x: 5, z: 0 },
+    { x: 7.2, z: 0 },
     { x: 0, z: 12 },
     { x: 0, z: 29 },
     { x: 0, z: -29 },
@@ -104,7 +104,7 @@ test("nearest reachable target, switching margin and immediate loss of dead targ
   b.combat.state.health = 0;
   advanceWalkers([e], players, 2, 1);
   expect(e).toMatchObject({ target: "a", windup: 0, behavior: "chase" });
-  a.state = { x: 5, z: 0 };
+  a.state = { x: 7.2, z: 0 };
   expect(selectTarget(e, players)).toBe("");
 });
 test("separation spreads coincident Walkers and a blocked crowd shares a two-search budget", () => {
@@ -139,11 +139,11 @@ test("attacks require reach and a clear path for the full wind-up, then respect 
   p.state.z += 2;
   step(1);
   expect(e.windup).toBe(0);
-  Object.assign(e, { x: 3, z: 4.5 });
-  p.state = { x: 3, z: 3.5 };
+  Object.assign(e, { x: 3, z: 6.1 });
+  p.state = { x: 3, z: 5.1 };
   step(20);
   expect(p.combat.state.health).toBe(96);
-  expect(e.z).toBeGreaterThanOrEqual(4.46 - 1e-8);
+  expect(e.z).toBeGreaterThanOrEqual(6.06 - 1e-8);
 });
 test("endless schedule matches cooperative and rounded solo totals", () => {
   expect(Array.from({ length: 12 }, (_, i) => count(i + 1, false))).toEqual([
@@ -158,11 +158,11 @@ test.each([1, 2])(
   (size) => {
     const players = new Map([["a", player()]]);
     if (size === 2) players.set("b", player(2));
-    const w = new Waves({ ...balance, counts: [100], spawnInterval: 1, spawnDelay: 300 }, () => 0);
+    const w = new Waves({ ...balance, counts: [160], spawnInterval: 1, spawnDelay: 300 }, () => 0);
     w.begin(players);
-    const cap = size === 1 ? 40 : 60;
+    const cap = size === 1 ? 80 : 120;
     const step = () => w.step(players, () => {});
-    for (let i = 0; i < 80; i++) step();
+    for (let i = 0; i < cap + 5; i++) step();
     expect(w.active).toHaveLength(cap);
     expect(w.run.pending).toBe(w.run.total - cap);
     for (const e of w.active) e.health = 0;
