@@ -1,4 +1,5 @@
 import { createServer, type RequestListener } from "node:http";
+import type { Socket } from "node:net";
 import { Server } from "socket.io";
 import { config } from "../shared/config.ts";
 import { type ClientEvents, compatible, type ServerEvents } from "../shared/protocol.ts";
@@ -24,6 +25,15 @@ export function createApp(
       return;
     }
     serve(req, res);
+  });
+  // Node's HTTP close reaps idle keep-alives, but can wait indefinitely for
+  // a browser preconnection that has never sent a request.
+  const connections = new Set<Socket>();
+  let closing = false;
+  http.on("connection", (socket) => {
+    if (closing) return socket.destroy();
+    connections.add(socket);
+    socket.once("close", () => connections.delete(socket));
   });
   const io = new Server<ClientEvents, ServerEvents>(http, {
     serveClient: false,
@@ -209,6 +219,10 @@ export function createApp(
     close: async () => {
       clearInterval(timer);
       sessions.close();
+      closing = true;
+      for (const socket of connections) {
+        if (socket.bytesRead === 0) socket.destroy();
+      }
       await io.close();
       await persistence.drain();
     },
