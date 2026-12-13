@@ -2,7 +2,7 @@
 
 Browser-based 3D third-person horde survival shooter with singleplayer and online co-op.
 
-**v0.9.0 · Audio, Optimization & QA** adds local Web Audio, adjustable sound levels and optional frame measurements. Play solo or survive with a teammate in a 60 × 60 m clearing. The server hosts one run at a time. Both cabin entrances work for players and enemies.
+**v0.9.1-alpha.1 · Movement & Gunplay** adds crouch, recoil, moving reloads and a performance display. Play solo or survive with a teammate in a 60 × 60 m clearing. The server hosts one run at a time. Both cabin entrances work for players and enemies.
 
 ![Co-op at sunset on wave ten](docs/visuals/horde.jpg)
 
@@ -17,6 +17,7 @@ These Chromium captures use the production client and an isolated scenario serve
 | Left mouse  | Press to fire or hold with SMG, assault rifle or LMG               |
 | Right mouse | Hold for a closer shoulder view and tighter spread                 |
 | R           | Reload from the limited reserve                                    |
+| Ctrl        | Hold to crouch. Release to stand.                                  |
 | Shift       | Hold to sprint while moving and out of aim                         |
 | Space       | Dodge in the movement direction or forward while stationary        |
 | E           | Revive first, then store, then intermission Ready                  |
@@ -32,7 +33,7 @@ These Chromium captures use the production client and an isolated scenario serve
 
 Click or press a key to enable audio. Settings has six volume sliders, Mute all and Reset audio. Zero silences a channel. Audio preferences follow the same browser profile as language and graphics. The camera determines left/right placement, including when spectating. Pause or disconnect stops the mix. If the browser suspends audio, interact with the page again. Play can continue without sound.
 
-For the Windows setup, optional `?perf=1` measurements and V1 checks, see the [owner test guide](docs/QA.md).
+Enable **Performance display** in Settings for FPS, ping and mean frame time while playing. For the Windows setup, optional `?perf=1` measurements and V1 checks, see the [owner test guide](docs/QA.md).
 
 ## Lighting and graphics
 
@@ -44,9 +45,9 @@ Choose **Low** for reduced resolution, fewer plants and contact shadows, **Mediu
 
 Choose a difficulty inside Singleplayer for a new run or have the co-op host choose in the lobby. Easy, Normal, Hard and Nightmare change counts, health and damage. Solo applies its own count reduction.
 
-Watch the perimeter. Walkers track the closest reachable survivor, wind up and strike for 10 base damage. Break contact or use cover before a strike lands. The pistol deals 20 body damage. All firearms triple headshot damage. The gold marker distinguishes headshots. Friendly fire is disabled.
+Watch the perimeter. Walkers track the closest reachable survivor, wind up and strike for 10 base damage. Break contact or use cover before a strike lands. The pistol starts at 14 damage with a 1.75× head multiplier. Range, spread and ±10% variation affect results. Short bursts limit climb and bloom. See the [weapon tables](docs/GAME_DESIGN.md#movement-and-gunplay). The gold marker distinguishes headshots. Friendly fire is disabled.
 
-The pistol starts with 12 rounds loaded and 96 in reserve. Reloads take 1.5 seconds and start automatically on empty with reserves remaining. Sprinting widens spread. Dodging and reloading block shots. When dry, use V for a 35-damage swing within 1.5 m. Look for blue ammunition boxes dropped by enemies.
+The pistol starts with 12 rounds loaded and 96 in reserve (132 on Hard, 216 on Nightmare). Moving slows reloads. Stationary pistol reloads take 1.5 seconds and start automatically on empty with reserves remaining. Sprinting widens spread. Dodging and reloading block shots. When dry, use V for a 35-damage swing within 1.5 m. Look for blue ammunition boxes dropped by enemies.
 
 Fast orange Runners join on wave 3, armored Brutes on wave 5 and green Toxics on wave 7. Step out of the green pools Toxics leave behind. Every tenth wave includes a horned Boss. Watch its health bar for the countdown, back away from the amber melee warning and leave the red circle before the slam lands.
 
@@ -78,6 +79,7 @@ No external services, accounts or environment file are required. To change the b
 
 ## Saves, statistics and spectating
 
+- Use matching protocol 9 clients and server. Version 0.9.0 checkpoints are preserved but cannot resume under these rules. Confirm New Game only when ready to replace the old save.
 - **Singleplayer** offers New Game and Continue Game. Wait for **Saved** after a wave. Continue restores the start of the shopping break with that wave paid, your equipment and the original difficulty. After leaving or a restart, later purchases and unfinished-wave progress are lost. Confirming a new run replaces the save when the admitted scene loads. Personal records remain.
 - **Statistics** filters completed runs by mode and difficulty. Defeat records individual results and clears the matching solo save. Leaving or timing out before defeat earns no completion. Co-op starts fresh every time.
 - **Spectate** lets a second connection watch a solo run. Drag to turn the camera. Escape opens local settings and leave controls. The player retains control and the observer earns no credit. Co-op uses both seats.

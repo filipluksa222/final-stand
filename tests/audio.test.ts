@@ -257,3 +257,24 @@ it("drops combat backlog and stops the mix on game over", () => {
   expect(mixer.play.mock.calls.map((c) => c[0])).toEqual(["over"]);
   expect(mixer.stop).toHaveBeenCalledOnce();
 });
+
+it("reports bounded acknowledgement, correction and tick samples without reusing stale timestamps", () => {
+  const meter = monitor();
+  for (let i = 1; i <= 610; i++) {
+    meter.input(i, 50 * i);
+    meter.snapshot(50 * i + 25, 33);
+    meter.reconcile(i, i % 2 ? 0.2 : 0, 0.1, 50 * i + 25);
+  }
+  const report = () =>
+    meter.report(undefined, "low", { width: 100, height: 100 } as HTMLCanvasElement);
+  expect(report()).toMatchObject({
+    ackMs: { samples: 600, mean: 25, p95: 25 },
+    visualOffsetM: { max: 0.1 },
+    positionErrorM: { p95: 0.2 },
+    correctionFraction: 0.5,
+    snapshotMs: { mean: 50 },
+    serverTickMs: { mean: 33 },
+  });
+  meter.reset();
+  expect(report().ackMs.samples).toBe(0);
+});

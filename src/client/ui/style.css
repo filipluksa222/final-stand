@@ -357,8 +357,13 @@ meter::-moz-meter-bar {
 #crosshair:after {
   content: "";
   position: absolute;
-  inset: 1px -11px;
-  background: linear-gradient(to right, #fff 27%, transparent 27% 73%, #fff 73%);
+  inset: 1px calc(-5px - var(--cone, 6px));
+  background: linear-gradient(
+    to right,
+    #fff 6px,
+    transparent 6px calc(100% - 6px),
+    #fff calc(100% - 6px)
+  );
 }
 #crosshair:after {
   transform: rotate(90deg);
@@ -417,13 +422,15 @@ dialog output {
   color: #82eabc;
   white-space: nowrap;
 }
-#ping {
+#ping,
+#performanceReadout {
   position: absolute;
   top: calc(4vh + 54px);
   left: 3vw;
   background: #0b1722dc;
   padding: 4px 10px;
 }
+#performanceReadout:empty,
 #ping:empty,
 #rtt:empty {
   display: none;
@@ -1214,6 +1221,7 @@ body.observing :is(#shopHint, #skip, #keyGuide, #crosshair) {
 #preferences fieldset input {
   margin: 3px 0 0;
 }
+#performanceToggle,
 #mute {
   width: 20px;
   height: 20px;

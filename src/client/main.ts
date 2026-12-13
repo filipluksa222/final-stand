@@ -68,6 +68,13 @@ const locale = element<HTMLSelectElement>("locale");
 const qualitySelect = element<HTMLSelectElement>("quality");
 let loaded = 0;
 let errorLabel: "fallback" | "loadError" | "previewError" = "fallback";
+const display = element<HTMLInputElement>("performanceToggle");
+display.checked = settings.performance;
+display.onchange = () => {
+  settings.performance = display.checked;
+  change();
+};
+let pingMs: number | undefined;
 const speed = element<HTMLInputElement>("speed");
 const field = element<HTMLInputElement>("field");
 const fullscreen = element<HTMLButtonElement>("fullscreen");
@@ -108,6 +115,7 @@ function render() {
     "displayName",
     "map",
     "graphics",
+    "performanceLabel",
     "bindings",
     "prototype",
     "drag",
@@ -232,6 +240,7 @@ const { socket, close } = connect(
   },
   (ms) => {
     const label = ms === undefined ? "" : `${ms} ms`;
+    pingMs = ms;
     element("rtt").textContent = element("ping").textContent = label;
     element("connection").textContent = [translate(settings.language)[status], label]
       .filter(Boolean)
@@ -243,13 +252,15 @@ function renderProfile() {
   const language = settings.language,
     t = translate(language),
     c = profile.save;
-  element("saveInfo").textContent = c
-    ? `${t.completed} ${c.completed} · ${t.next} ${c.next} · ${t[c.difficulty]} · ${date(c.savedAt, language)}`
-    : t.noSave;
+  element("saveInfo").textContent = profile.legacy
+    ? t.oldSave
+    : c
+      ? `${t.completed} ${c.completed} · ${t.next} ${c.next} · ${t[c.difficulty]} · ${date(c.savedAt, language)}`
+      : t.noSave;
   element("soloHeading").textContent = t.options[0] ?? "";
   element("soloBack").textContent = t.back;
   newGame.disabled = play.disabled;
-  nextGame.disabled = play.disabled || !c;
+  nextGame.disabled = play.disabled || !c || !!profile.legacy;
   for (const key of ["resultStatus", "pauseStatus", "saveStatus"])
     element(key).textContent = saveStatus && !observer ? t[saveStatus] : "";
   if (stats.open) records(language, profile);
@@ -393,6 +404,7 @@ function scene(mode: Mode, watching = false) {
   session = graphics(game, settings, mode === "singleplayer" && !watching, {
     watching,
     mixer,
+    ping: () => pingMs,
     send: (command) => {
       if (socket.connected) socket.volatile.emit("input", command);
     },

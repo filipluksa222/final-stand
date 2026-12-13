@@ -139,7 +139,8 @@ export function createApp(
         const p = await persistence.admission(owner);
         if (!socket.connected) return;
         const solo = mode === "singleplayer";
-        if (solo && choice === "continue" && !p.checkpoint) return admit("invalidSave");
+        if (solo && choice === "continue" && p.checkpoint?.version !== 2)
+          return admit("invalidSave");
         if (solo && p.checkpoint && choice !== "continue" && choice !== "replace") {
           socket.emit("profile", summary(p));
           return admit("confirmNew");

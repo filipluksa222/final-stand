@@ -9,12 +9,14 @@ export function controls() {
     yaw: 0,
     aim: false,
     sprint: false,
+    crouch: false,
     dodge: false,
   };
   let pitch = -0.14;
   function refresh() {
     input.forward = Number(held.has("KeyW")) - Number(held.has("KeyS"));
     input.right = Number(held.has("KeyD")) - Number(held.has("KeyA"));
+    input.crouch = held.has("ControlLeft") || held.has("ControlRight");
     input.sprint = held.has("ShiftLeft") || held.has("ShiftRight");
   }
   return {
@@ -22,11 +24,15 @@ export function controls() {
     get pitch() {
       return pitch;
     },
-    look(dx: number, dy: number, sensitivity: number) {
+    resetAim(yaw: number, basePitch: number) {
+      input.yaw = yaw;
+      pitch = basePitch;
+    },
+    look(dx: number, dy: number, sensitivity: number, offset = 0) {
       input.yaw += dx * 0.002 * sensitivity;
       pitch = Math.max(
-        pitchLimits.min,
-        Math.min(pitchLimits.max, pitch - dy * 0.002 * sensitivity),
+        pitchLimits.min - offset,
+        Math.min(pitchLimits.max - offset, pitch - dy * 0.002 * sensitivity),
       );
     },
     key(code: string, down: boolean) {

@@ -37,7 +37,7 @@ async function setup({ onTestFinished }: TestContext, secure = false) {
       (_, res) => res.writeHead(404).end(),
       store,
       () => now,
-      encounter,
+      { ...encounter, combatRandom: () => 0.5 },
       secure,
     );
   let app = start(storage);
@@ -182,6 +182,7 @@ test("authoritative solo save, spectator restrictions, discarded progress and ow
     right: 0,
     aim: true,
     sprint: false,
+    crouch: false,
     dodge: false,
   };
   const shot = { ...sid, tick: 0, type: "fire", yaw: 0, pitch: -0.14, seq: 1 };
@@ -214,10 +215,18 @@ test("authoritative solo save, spectator restrictions, discarded progress and ow
   expect(first.enemies[0]?.[5]).toBe(75);
   const saved = receive(a, "profile");
   let frame = first;
-  for (let seq = 1; seq <= 4; seq++) {
-    a.emit("combat", { ...shot, tick: frame.tick, seq });
+  for (let seq = 1; seq <= 6; seq++) {
+    a.emit("combat", {
+      ...shot,
+      pitch: -0.14 - (frame.players[ticket.playerId]?.recoil?.pitch ?? 0),
+      tick: frame.tick,
+      seq,
+    });
     frame = await tick(a);
-    if (seq < 4) frame = await tick(a);
+    if (seq < 6) {
+      frame = await tick(a);
+      frame = await tick(a);
+    }
   }
   expect(writes).toHaveBeenCalledTimes(2);
   expect((await saved).save).toMatchObject({ completed: 1, next: 2, difficulty: "easy" });
@@ -228,8 +237,8 @@ test("authoritative solo save, spectator restrictions, discarded progress and ow
   b.disconnect();
   a.emit("action", { type: "nextWave", ...sid, wave: 1 });
   expect((await tick(a)).run.wave).toBe(2);
-  a.emit("combat", { ...shot, tick: frame.tick + 6, seq: 5 });
-  expect((await tick(a)).players[ticket.playerId]?.combat.magazine).toBe(7);
+  a.emit("combat", { ...shot, tick: frame.tick + 6, seq: 7 });
+  expect((await tick(a)).players[ticket.playerId]?.combat.magazine).toBe(5);
   expect(writes).toHaveBeenCalledTimes(2);
   await restart();
   const visitor = await connect(spectator);
@@ -269,8 +278,8 @@ test("authoritative solo save, spectator restrictions, discarded progress and ow
   expect(restored.players[fresh.playerId]).toMatchObject({
     ack: 0,
     balance: 775,
-    combat: { magazine: 8 },
-    score: { shots: 4, earnings: 275 },
+    combat: { magazine: 6 },
+    score: { shots: 6, earnings: 275 },
   });
   const watchAgain = receive(visitor.s, "session");
   visitor.s.emit("spectate");

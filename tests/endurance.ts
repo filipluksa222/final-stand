@@ -58,6 +58,7 @@ for (let tick = 0; tick < 9000; tick++) {
           seq: tick + 1,
           sprint: false,
           aim: false,
+          crouch: false,
           dodge: false,
           yaw: 0,
         },
@@ -66,8 +67,14 @@ for (let tick = 0; tick < 9000; tick++) {
     if (tick === 90) {
       for (const item of ["lmg", "upgrade-damage", "upgrade-fireRate", "upgrade-capacity"] as const)
         if (buy(item) !== "bought") throw Error("failed purchase");
-      press("fire");
     }
+    if (
+      tick > 90 &&
+      player.combat.weapon === "lmg" &&
+      !player.combat.switching &&
+      !player.score.shots
+    )
+      press("fire");
     if (tick <= 90) continue;
     if (tick % 4 === 0) press("hold");
     if (tick % 30 === 0) {

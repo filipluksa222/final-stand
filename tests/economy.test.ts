@@ -20,7 +20,10 @@ import { encounter } from "./scenario.ts";
 function fixture(weapon: Weapon = "pistol") {
   const combat = new Combat(),
     p = spawn();
-  if (weapon !== "pistol") select(combat.state, loaded(weapon));
+  if (weapon !== "pistol") {
+    select(combat.state, loaded(weapon));
+    while (combat.state.switching) advanceWeapon(combat.state);
+  }
   let tick = 0,
     seq = 0;
   function send(type: Intent["type"], { duplicate = false, observed = tick } = {}) {
@@ -144,8 +147,10 @@ test.each(["stop", "clear", "switch"] as const)("%s cancels held and pending fir
   if (reset === "switch") {
     send("pistol");
     step();
+    while (state.switching) step();
     send("primary");
     step();
+    while (state.switching) step();
   } else {
     send("fire");
     combat[reset]();
@@ -162,7 +167,7 @@ test("switching cancels reload without credit and shares the previous interval",
   send("fire");
   send("reload");
   step();
-  expect(state.reload).toBe(87);
+  expect(state.reload).toBe(99);
   send("pistol");
   send("fire");
   step();
@@ -170,9 +175,9 @@ test("switching cancels reload without credit and shares the previous interval",
     weapon: "pistol",
     magazine: 12,
     reload: 0,
-    stowed: { weapon: "sniper", magazine: 4, reserve: 25 },
+    stowed: { weapon: "sniper", magazine: 4, reserve: 40 },
   });
-  for (let i = 2; i < 30; i++) {
+  for (let i = 2; i < 45; i++) {
     send("fire");
     expect(step()).toBeUndefined();
   }
@@ -183,7 +188,7 @@ test("switching cancels reload without credit and shares the previous interval",
   expect(state).toMatchObject({
     weapon: "sniper",
     magazine: 4,
-    reserve: 25,
+    reserve: 40,
     stowed: { weapon: "pistol", magazine: 11, reserve: 96 },
   });
 });
@@ -192,11 +197,13 @@ test("one shell resolves eight impacts, capping overkill and counting each targe
   const a = createWalker(1, { x: 0.68, z: 6.9 }),
     b = createWalker(2, { x: 0.68, z: 6 });
   a.health = 20;
+  b.health = 150;
   send("fire");
   const shot = step([a, b]);
-  expect(shot?.hit).toEqual({ id: 1, zone: "body", damage: 92 });
-  expect([a.health, b.health, state.magazine]).toEqual([0, 28, 7]);
-  expect(combat.score).toMatchObject({ kills: 1, damage: 92 });
+  expect(shot?.hit).toEqual({ id: 1, zone: "body", damage: 20 });
+  expect(shot?.additional?.[0]?.hit).toEqual({ id: 2, zone: "body", damage: 140 });
+  expect([a.health, b.health, state.magazine]).toEqual([0, 10, 7]);
+  expect(combat.score).toMatchObject({ kills: 1, damage: 160 });
   expect(a.contributions.get("a")).toBe(20);
   for (let i = 0; i < 30; i++) expect(step([a, b])).toBeUndefined();
 });
@@ -322,12 +329,23 @@ test("downing stops automatic fire, preserves purchased ammo and applies the flo
   for (let i = 1; i <= 80; i++) {
     sim.input(
       "a",
-      { seq: i, round: 1, forward: 1, right: 0, yaw: 0, aim: false, sprint: false, dodge: false },
+      {
+        seq: i,
+        round: 1,
+        forward: 1,
+        right: 0,
+        yaw: 0,
+        aim: false,
+        sprint: false,
+        crouch: false,
+        dodge: false,
+      },
       (tick * 1000) / 30,
     );
     step();
   }
   expect(sim.transact("a", { ...order, type: "buy", item: "smg" }, "s")).toBe("bought");
+  for (let i = 0; i < 9; i++) step();
   sim.combat("a", { ...order, tick, type: "fire", yaw: 0, pitch: 0 }, "s", (tick * 1000) / 30);
   const me = () => sim.snapshot("s").players.a;
   const position = me()?.state;

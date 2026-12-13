@@ -145,7 +145,8 @@ export class SessionManager {
     if (mode !== "singleplayer" && mode !== "cooperative") return "full";
     const name = displayName(raw);
     if (!name) return "invalidName";
-    if (saved && (mode !== "singleplayer" || saved.profileId !== profileId)) return "invalidSave";
+    if (saved && (saved.version !== 2 || mode !== "singleplayer" || saved.profileId !== profileId))
+      return "invalidSave";
     if (!this.canJoin(socket, mode, profileId)) return "full";
     this.current ??= new Session(mode, this.rules);
     const s = this.current;
@@ -160,7 +161,7 @@ export class SessionManager {
         s.simulation.onBoundary = (boundary) =>
           this.events?.checkpoint({
             ...boundary,
-            version: 1,
+            version: 2,
             profileId,
             runId: s.runId,
             difficulty: s.difficulty,

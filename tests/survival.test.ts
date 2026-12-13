@@ -217,6 +217,7 @@ function rescueFixture(wall = false) {
     yaw: 0,
     aim: false,
     sprint: false,
+    crouch: false,
     dodge: false,
   });
   const step = (ticks = 1, send?: () => void) => {

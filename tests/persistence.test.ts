@@ -27,6 +27,7 @@ import {
   summary,
   validate,
 } from "../src/server/profiles.ts";
+import { SessionManager } from "../src/server/sessions.ts";
 import { Simulation } from "../src/server/simulation.ts";
 import { JsonStorage, maxBytes, storageDiagnostic } from "../src/server/storage.ts";
 import { equip } from "../src/shared/combat.ts";
@@ -57,7 +58,7 @@ function checkpoint(): Checkpoint {
     healingCredit: 1234,
   });
   return {
-    version: 1,
+    version: 2,
     profileId: id,
     runId: randomUUID(),
     difficulty: "hard",
@@ -106,7 +107,7 @@ test("capture includes kill and wave awards exactly once before catch-up loot or
   sim.start(["a"], 0);
   const target = sim.waves.active[0];
   assert(target);
-  target.health = 20;
+  target.health = 14;
   sim.combat(
     "a",
     { sessionId: "s", type: "fire", tick: 0, round: 1, seq: 1, yaw: 0, pitch: -0.14 },
@@ -119,9 +120,9 @@ test("capture includes kill and wave awards exactly once before catch-up loot or
     completed: 1,
     balance: 775,
     score: { kills: 1, earnings: 275 },
-    combat: { magazine: 11, cooldown: 6 },
+    combat: { magazine: 11, cooldown: 9 },
   });
-  expect(sim.snapshot("s").players.a?.combat.cooldown).toBe(3);
+  expect(sim.snapshot("s").players.a?.combat.cooldown).toBe(6);
   const next = new Simulation(encounter);
   next.start(["b"], 5000, "normal", saved);
   expect(next.snapshot("n").players.b).toMatchObject({
@@ -216,7 +217,7 @@ test("profile and boundary validation rejects unsupported, foreign and inconsist
       Object.assign(c.combat, { weapon: "unknown" });
     },
     (c) => {
-      Object.assign(c, { version: 2 });
+      Object.assign(c, { version: 3 });
     },
     (c) => {
       Object.assign(c, { token: "unexpected" });
@@ -489,4 +490,62 @@ test("the pending storage limit rejects excess work and recovers after drain", a
   await store.drain();
   expect(await Promise.all(accepted)).toHaveLength(64);
   expect((await store.read(id)).id).toBe(id);
+});
+
+test("v1 checkpoints remain intact and visible but only an explicit new run replaces them", async ({
+  onTestFinished,
+}) => {
+  const temp = temporary();
+  onTestFinished(temp.dispose);
+  const c = checkpoint();
+  c.version = 1;
+  Reflect.deleteProperty(c.combat, "switching");
+  const p = profile(c);
+  const run = randomUUID();
+  startRun(p, "cooperative", run);
+  finalize(p, run, { ...result(), mode: "cooperative" });
+  const before = JSON.stringify(p),
+    file = join(temp.directory, `${id}.json`);
+  await writeFile(file, before);
+  const store = new JsonStorage(temp.directory);
+  const saved = await store.read(id);
+  expect(summary(saved)).toMatchObject({
+    legacy: true,
+    save: { completed: 2 },
+    records: [{ runs: 1 }],
+  });
+  expect(new SessionManager().join("socket", "singleplayer", "Ana", "hard", id, c)).toBe(
+    "invalidSave",
+  );
+  expect(await readFile(file, "utf8")).toBe(before);
+  await store.update(id, (doc) => startRun(doc, "singleplayer", randomUUID()));
+  const replaced = await store.read(id);
+  expect(replaced.checkpoint).toBeNull();
+  expect(replaced.id).toBe(id);
+  expect(replaced.records).toEqual(saved.records);
+});
+test("v2 boundary preserves fractional reload, switch lock, bonus reserve, stamina delay and long cooldown", () => {
+  const c = checkpoint();
+  Object.assign(c.combat, { switching: 4, reload: 11.5, cooldown: 45, reserve: 132 });
+  c.position.regenDelay = 90;
+  const valid = validate(profile(c), id);
+  const sim = new Simulation();
+  sim.start(["a"], 0, "hard", valid.checkpoint ?? undefined);
+  const a = sim.snapshot("s").players.a;
+  assert(a);
+  expect(a.combat).toEqual(c.combat);
+  expect(a.state).toMatchObject({ regenDelay: 90, crouched: false, zoom: 0 });
+  expect(a.recoil).toBeUndefined();
+  for (const bad of [
+    { switching: 7 },
+    { switching: 1.5 },
+    { cooldown: 46 },
+    { reserve: 133 },
+    { reload: -0.1 },
+    { reload: Infinity },
+  ]) {
+    expect(() => validate(profile({ ...c, combat: { ...c.combat, ...bad } }), id)).toThrow(
+      InvalidProfile,
+    );
+  }
 });

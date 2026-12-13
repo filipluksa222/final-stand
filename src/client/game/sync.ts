@@ -1,3 +1,4 @@
+import type { Weapon } from "../../shared/combat.ts";
 import { config } from "../../shared/config.ts";
 import type { Levels } from "../../shared/equipment.ts";
 import {
@@ -8,14 +9,22 @@ import {
   simulate,
   spawn,
 } from "../../shared/movement.ts";
-import type { Command, Snapshot } from "../../shared/protocol.ts";
+import type { Command, Difficulty, Snapshot } from "../../shared/protocol.ts";
 import { move, world } from "../../shared/world.ts";
 
-type Sample = Pick<Snapshot["players"][string], "state" | "ack"> & { combat?: { levels: Levels } };
+type Sample = Pick<Snapshot["players"][string], "state" | "ack"> & {
+  combat?: { levels: Levels; weapon?: Weapon };
+};
 
 export class Prediction {
   state = spawn();
   private levels?: Levels;
+  difficulty: Difficulty = "normal";
+  private weapon?: Weapon;
+  private velocity = { x: 0, z: 0 };
+  get offset() {
+    return Math.hypot(this.correction.x, this.correction.z);
+  }
   private previous = spawn();
   private pending: Command[] = [];
   private seq = 0;
@@ -24,6 +33,8 @@ export class Prediction {
 
   reset({ state, ack, combat }: Sample) {
     this.levels = combat?.levels;
+    this.weapon = combat?.weapon;
+    this.velocity.x = this.velocity.z = 0;
     this.state = { ...state };
     this.previous = { ...state };
     this.seq = ack;
@@ -39,7 +50,7 @@ export class Prediction {
     }
     this.pending.push(command);
     Object.assign(this.previous, this.state);
-    simulate(this.state, command, world, this.levels);
+    simulate(this.state, command, world, this.levels, this.difficulty, this.weapon);
     return command;
   }
   reconcile(sample: Sample) {
@@ -49,11 +60,18 @@ export class Prediction {
       this.seq = Math.max(this.seq, seq);
       return;
     }
-    this.pending = this.pending.filter((c) => c.seq > sample.ack);
+    let consumed = 0;
+    for (const command of this.pending) {
+      if (command.seq > sample.ack) break;
+      consumed++;
+    }
+    if (consumed) this.pending.splice(0, consumed);
     const old = this.state;
     this.levels = sample.combat?.levels;
+    this.weapon = sample.combat?.weapon;
     this.state = { ...sample.state };
-    for (const command of this.pending) simulate(this.state, command, world, this.levels);
+    for (const command of this.pending)
+      simulate(this.state, command, world, this.levels, this.difficulty, this.weapon);
     const dx = old.x - this.state.x,
       dz = old.z - this.state.z;
     const dyaw = angleDelta(this.state.yaw, old.yaw);
@@ -61,7 +79,10 @@ export class Prediction {
     shift.x += dx;
     shift.z += dz;
     shift.yaw += dyaw;
-    if (Math.hypot(shift.x, shift.z) > 0.6 || Math.abs(shift.yaw) > 1) {
+    // Facing changes must never discard position easing. Reset only on large displacements.
+    if (Math.abs(shift.yaw) > 1) shift.yaw = 0;
+    if (this.offset > 1.5) {
+      this.velocity.x = this.velocity.z = 0;
       this.correction = { x: 0, z: 0, yaw: 0 };
       Object.assign(this.previous, this.state);
     } else {
@@ -73,10 +94,17 @@ export class Prediction {
   visual(alpha: number, dt: number) {
     const p = this.state,
       shift = this.correction;
-    const decay = Math.exp(-14 * dt);
-    shift.x *= decay;
-    shift.z *= decay;
-    shift.yaw *= decay;
+    // Critically damp the presentation offset. Retain velocity across opposite one-tick
+    // corrections from coalesced input, without changing simulation or collision state.
+    const rate = 10,
+      decay = Math.exp(-rate * dt);
+    const vx = (this.velocity.x + rate * shift.x) * dt,
+      vz = (this.velocity.z + rate * shift.z) * dt;
+    this.velocity.x = (this.velocity.x - rate * vx) * decay;
+    this.velocity.z = (this.velocity.z - rate * vz) * decay;
+    shift.x = (shift.x + vx) * decay;
+    shift.z = (shift.z + vz) * decay;
+    shift.yaw *= Math.exp(-14 * dt);
     const position = { x: p.x, z: p.z };
     // Keep visual easing on the same side of walls as the reconciled body.
     move(

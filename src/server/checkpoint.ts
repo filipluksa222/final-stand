@@ -1,4 +1,12 @@
-import { type CombatState, effective, maximum, type Slot, weapons } from "../shared/combat.ts";
+import {
+  type CombatState,
+  effective,
+  maximum,
+  openingReserve,
+  type Slot,
+  switchTicks,
+  weapons,
+} from "../shared/combat.ts";
 import { config } from "../shared/config.ts";
 import { economy } from "../shared/economy.ts";
 import { categories, levelLimit, throwing, types } from "../shared/equipment.ts";
@@ -15,7 +23,7 @@ export interface Boundary {
   score: Score;
 }
 export interface Checkpoint extends Boundary, SavedGame {
-  version: 1;
+  version: 1 | 2;
   profileId: string;
   runId: string;
 }
@@ -60,7 +68,8 @@ export function validScore(s: Score, aggregate = false) {
     (aggregate || s.earnings <= economy.limit)
   );
 }
-function validInventory(c: CombatState) {
+function validInventory(c: CombatState, version: 1 | 2, difficulty: SavedGame["difficulty"]) {
+  const legacy = version === 1;
   const slot = ["weapon", "magazine", "reserve"];
   if (
     !exact(c, [
@@ -76,6 +85,7 @@ function validInventory(c: CombatState) {
       "cooldown",
       "credit",
       "reload",
+      ...(legacy ? [] : ["switching"]),
       ...(c?.stowed ? ["stowed"] : []),
     ]) ||
     !exact(c.levels, categories) ||
@@ -88,10 +98,24 @@ function validInventory(c: CombatState) {
     typeof s.weapon === "string" &&
     Object.hasOwn(weapons, s.weapon) &&
     integer(s.magazine, effective(s.weapon, c.levels).capacity) &&
-    integer(s.reserve, weapons[s.weapon].reserve);
+    integer(
+      s.reserve,
+      !legacy && s.weapon === "pistol"
+        ? openingReserve[difficulty]
+        : legacy && s.weapon === "sniper"
+          ? 25
+          : weapons[s.weapon].reserve,
+    );
+  if (!validSlot(c)) return false;
   const caps = maximum(c.levels);
+  const oldSeconds = { pistol: 1.5, smg: 1.8, shotgun: 2.6, ar: 2.1, lmg: 3.8, sniper: 2.9 };
+  const seconds = legacy ? oldSeconds[c.weapon] : weapons[c.weapon].reloadSeconds;
+  const maxReload = Math.ceil(seconds * config.targetHz);
+  const rpm =
+    legacy && (c.weapon === "pistol" || c.weapon === "sniper")
+      ? (c.weapon === "pistol" ? 300 : 60) * (1 + 0.05 * c.levels.fireRate)
+      : effective(c.weapon, c.levels).rpm;
   return (
-    validSlot(c) &&
     (c.stowed
       ? exact(c.stowed, slot) &&
         validSlot(c.stowed) &&
@@ -104,9 +128,12 @@ function validInventory(c: CombatState) {
     integer(c.throwCooldown, throwing.cooldown) &&
     integer(c.healingCredit, 9999) &&
     (!c.healingCredit || (c.levels.steal > 0 && c.health < caps.health)) &&
-    integer(c.cooldown, config.targetHz) &&
-    integer(c.credit, Math.round(effective(c.weapon, c.levels).rpm * 100) - 1) &&
-    integer(c.reload, Math.ceil(weapons[c.weapon].reloadSeconds * config.targetHz)) &&
+    integer(c.cooldown, legacy ? config.targetHz : 45) &&
+    (legacy || integer(c.switching, switchTicks(c.weapon))) &&
+    integer(c.credit, Math.round(rpm * 100) - 1) &&
+    (legacy
+      ? integer(c.reload, maxReload)
+      : Number.isFinite(c.reload) && c.reload >= 0 && c.reload <= maxReload) &&
     (!c.reload || (c.reserve > 0 && c.magazine < effective(c.weapon, c.levels).capacity))
   );
 }
@@ -126,7 +153,7 @@ export function validCheckpoint(c: Checkpoint, owner: string, active?: string) {
       "balance",
       "score",
     ]) ||
-    c.version !== 1 ||
+    (c.version !== 1 && c.version !== 2) ||
     c.profileId !== owner ||
     c.runId !== active ||
     !timestamp(c.savedAt) ||
@@ -139,7 +166,7 @@ export function validCheckpoint(c: Checkpoint, owner: string, active?: string) {
     c.score.deaths ||
     c.score.revives ||
     c.score.assists ||
-    !validInventory(c.combat)
+    !validInventory(c.combat, c.version, c.difficulty)
   )
     return false;
   const p = c.position;
@@ -157,7 +184,7 @@ export function validCheckpoint(c: Checkpoint, owner: string, active?: string) {
     ) &&
     p.stamina >= 0 &&
     p.stamina <= staminaLimit(c.combat.levels) &&
-    integer(p.regenDelay, movement.regenDelayTicks) &&
+    integer(p.regenDelay, c.version === 1 ? 24 : movement.regenDelayTicks) &&
     typeof p.exhausted === "boolean"
   );
 }

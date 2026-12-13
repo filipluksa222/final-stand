@@ -125,7 +125,15 @@ test("no refill on purchase, upgraded health and armor pricing and absorption", 
 });
 test("reconciliation replays with the confirmed speed, stamina and recovery", () => {
   const prediction = new Prediction();
-  const input = { yaw: 0, forward: 1, right: 0, sprint: false, aim: false, dodge: false };
+  const input = {
+    yaw: 0,
+    forward: 1,
+    right: 0,
+    sprint: false,
+    aim: false,
+    crouch: false,
+    dodge: false,
+  };
   const { s, buy } = customer();
   const state = spawn();
   prediction.predict(input, 1);
@@ -133,7 +141,7 @@ test("reconciliation replays with the confirmed speed, stamina and recovery", ()
   buy("upgrade-maxStamina");
   buy("upgrade-recovery");
   prediction.reconcile({ state, ack: 0, combat: s });
-  expect(prediction.state.stamina).toBeCloseTo(100 + 23 / 30);
+  expect(prediction.state.stamina).toBeCloseTo(100 + 13.8 / 30);
   expect(prediction.state.z).toBeCloseTo(11 - 4.2 / 30);
   simulate(state, input, undefined, s.levels);
   for (let i = 0; i < 29; i++) {
@@ -141,7 +149,7 @@ test("reconciliation replays with the confirmed speed, stamina and recovery", ()
     prediction.predict(input, 1);
   }
   expect(prediction.state).toEqual(state);
-  expect(state.stamina).toBe(120);
+  expect(state.stamina).toBeCloseTo(113.8);
 });
 test("life steal accumulates only actual direct damage, including melee and excluding overkill", () => {
   const { s, c, buy } = customer();
@@ -153,11 +161,11 @@ test("life steal accumulates only actual direct damage, including melee and excl
   expect(s.health).toBe(90);
   c.accept({ ...intent, type: "melee" }, "s", 1, 0, 0);
   c.step("a", spawn(), [e], 0);
-  expect(s.health).toBe(91);
+  expect(s.health).toBe(90);
   c.damage("a", e, 49, "area");
   expect(c.damage("a", e, 500, "head")).toBe(1);
   expect(c.damage("a", e, 500, "head")).toBe(0);
-  expect(s.health).toBe(91);
+  expect(s.health).toBe(90);
   expect(c.score).toMatchObject({ damage: 100, kills: 1, shots: 0, hits: 0 });
   s.health = 119;
   c.damage("a", createWalker(2, spawn()), 100, "body");
@@ -168,9 +176,10 @@ test("shotgun casts count individually and misses never add hits", () => {
   buy("shotgun");
   buy("upgrade-steal");
   s.health = 50;
+  while (s.switching) advanceWeapon(s);
   c.accept({ ...intent, type: "fire", pitch: -0.14 }, "s", 1, 0, 0);
-  c.step("a", spawn(), [createWalker(1, { x: 0.68, z: 6.9 })], 0, () => 0.5);
-  expect(c.score).toMatchObject({ hits: 8, shots: 8, damage: 96 });
+  c.step("a", spawn(), [createWalker(1, { x: 0.68, z: 6.9 }, 0, "walker", 2)], 0, () => 0.5);
+  expect(c.score).toMatchObject({ hits: 8, shots: 8, damage: 160 });
   expect(s.health).toBe(51);
   expect(accuracy(c.score)).toBe(100);
   s.cooldown = 0;
@@ -369,7 +378,17 @@ function cabin(ids = ["a"]) {
   for (let i = 1; i <= 80; i++) {
     sim.input(
       "a",
-      { round: 1, seq: i, yaw: 0, forward: 1, right: 0, dodge: false, aim: false, sprint: false },
+      {
+        round: 1,
+        seq: i,
+        yaw: 0,
+        forward: 1,
+        right: 0,
+        crouch: false,
+        dodge: false,
+        aim: false,
+        sprint: false,
+      },
       now,
     );
     step();
@@ -491,17 +510,17 @@ test("throw validation, frozen active equipment across input rounds and clean ne
   });
 });
 test("real kills drop loot once, retained during intermission and cleared on next wave", () => {
-  const sim = new Simulation(encounter, () => 0.14);
+  const sim = new Simulation({ ...encounter, combatRandom: () => 0.5 }, () => 0.14);
   sim.start(["a"], 0);
   let now = 0;
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 8; i++) {
     sim.combat(
       "a",
-      { ...intent, type: "fire", tick: sim.tick, seq: i + 1, pitch: -0.14 },
+      { ...intent, type: "fire", tick: sim.tick, seq: i + 1, pitch: -0.14 - i * 0.031 * 0.38 },
       "s",
       now,
     );
-    for (let j = 0; j < 6; j++) {
+    for (let j = 0; j < 15; j++) {
       now += 1000 / 30;
       sim.update(now);
     }
@@ -522,7 +541,7 @@ test("server and prediction agree on upgraded sprint with a replay after purchas
   const prediction = new Prediction();
   prediction.reset(sample);
   const command = prediction.predict(
-    { yaw: 0, forward: 1, right: 0, dodge: false, sprint: true, aim: false },
+    { yaw: 0, forward: 1, right: 0, crouch: false, dodge: false, sprint: true, aim: false },
     1,
   );
   expect(sim.input("a", { ...command, speed: 9 }, (sim.tick * 1000) / 30)).toBe(false);

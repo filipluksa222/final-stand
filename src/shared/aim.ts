@@ -1,7 +1,7 @@
 import { type Enemy, enemies } from "./enemies.ts";
 import { cabin, type Position, type Solid, world } from "./world.ts";
 
-const pivot = 1.55;
+const standingPivot = 1.55;
 const padding = 0.16;
 
 // Include low branches and the beams beneath the roof in the camera sweep.
@@ -28,6 +28,7 @@ export function clearance(
   dy: number,
   dz: number,
   solids: readonly Solid[] = obstacles,
+  pivot = standingPivot,
 ) {
   let limit = dy < 0 ? Math.min(1, (pivot - padding) / -dy) : 1;
   for (const s of solids) {
@@ -55,14 +56,15 @@ export const pitchLimits = { min: -1.12, max: 0.95 };
 export interface Point extends Position {
   y: number;
 }
-export function boom(origin: Position, yaw: number, pitch: number, zoom: number) {
+export function boom(origin: Position, yaw: number, pitch: number, zoom: number, drop = 0) {
+  const pivot = standingPivot - drop;
   const distance = 3.35 - 1.83 * zoom;
   const shoulder = 0.75 - 0.23 * zoom;
   const back = distance * Math.cos(pitch);
   const x = shoulder * Math.cos(yaw) - back * Math.sin(yaw);
   const z = shoulder * Math.sin(yaw) + back * Math.cos(yaw);
   const y = 0.22 - distance * Math.sin(pitch);
-  const safe = clearance(origin, x, y, z);
+  const safe = clearance(origin, x, y, z, obstacles, pivot);
   return { x, y, z, distance, safe, pivot };
 }
 
@@ -124,20 +126,26 @@ export function castShot(
   p: Position,
   yaw: number,
   pitch: number,
-  aim: boolean,
+  aim: boolean | number,
   targets: readonly Enemy[],
   range: number,
-  spreadYaw = 0,
-  spreadPitch = 0,
+  spreadX = 0,
+  spreadY = 0,
+  drop = 0,
 ) {
-  const b = boom(p, yaw, pitch, Number(aim));
-  const camera = along({ ...p, y: pivot }, b, b.safe);
-  const a = yaw + spreadYaw,
-    v = pitch + spreadPitch;
-  const direction = { x: Math.sin(a) * Math.cos(v), y: Math.sin(v), z: -Math.cos(a) * Math.cos(v) };
+  const b = boom(p, yaw, pitch, Number(aim), drop);
+  const camera = along({ ...p, y: b.pivot }, b, b.safe);
+  // Sample the same circular cone projected by the HUD, even at steep camera angles.
+  const forwardScale = Math.cos(pitch) - spreadY * Math.sin(pitch);
+  const norm = Math.hypot(1, spreadX, spreadY);
+  const direction = {
+    x: (Math.sin(yaw) * forwardScale + Math.cos(yaw) * spreadX) / norm,
+    y: (Math.sin(pitch) + Math.cos(pitch) * spreadY) / norm,
+    z: (-Math.cos(yaw) * forwardScale + Math.sin(yaw) * spreadX) / norm,
+  };
   const sight = trace(camera, direction, range + b.distance, targets);
   const intended = sight.point;
-  const chest = { x: p.x, y: 1.36, z: p.z };
+  const chest = { x: p.x, y: 1.36 - drop, z: p.z };
   const offset = {
     x: 0.28 * Math.cos(yaw) + 0.68 * Math.sin(yaw),
     y: 0.04 + 0.68 * Math.sin(pitch),
@@ -145,7 +153,12 @@ export function castShot(
   };
   // Check the whole reach, including thin walls between the torso and model.
   const reach = trace(chest, offset, 1, targets);
-  if (reach.distance < 1) return { origin: chest, ...reach };
+  if (reach.distance < 1)
+    return {
+      origin: chest,
+      ...reach,
+      distance: reach.distance * Math.hypot(offset.x, offset.y, offset.z),
+    };
   // At contact range a shoulder sightline may meet a Walker before muzzle depth.
   // Shorten the boom of the firing ray to the chest, still testing every obstruction.
   const forward = (q: Point) =>

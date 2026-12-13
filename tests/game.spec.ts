@@ -43,6 +43,10 @@ async function snapshot(page: Page) {
             z: number;
             yaw: number;
             mode: string;
+            crouched: boolean;
+            cameraY: number;
+            aimPitch: number;
+            spreadPixels: number;
             distance: number;
             fov: number;
           };
@@ -99,6 +103,13 @@ test("prototype draws, moves, sprints, aims and freezes on pause", async ({ page
   expect((await snapshot(page)).distance).toBeLessThan(initial.distance - 1);
   await page.mouse.up({ button: "right" });
   await expect.poll(async () => (await snapshot(page)).fov).toBeGreaterThan(64);
+  await page.keyboard.down("Control");
+  await expect.poll(async () => (await snapshot(page)).crouched).toBe(true);
+  await expect
+    .poll(async () => (await snapshot(page)).cameraY)
+    .toBeLessThan(initial.cameraY - 0.35);
+  await page.keyboard.up("Control");
+  await expect.poll(async () => (await snapshot(page)).crouched).toBe(false);
   await page.keyboard.down("Shift");
   await page.keyboard.down("w");
   await expect.poll(async () => (await snapshot(page)).mode).toBe("sprint");
@@ -174,9 +185,14 @@ test.describe("Live combat", () => {
     await expect(page.locator("canvas")).toHaveCount(1);
     await expect(page.locator("#drag")).toBeVisible();
     await expect(page.locator("#magazine")).toHaveText("12");
+    const rested = await snapshot(page);
     await page.locator("#game canvas").click();
     await Promise.all([
-      expect.poll(async () => (await snapshot(page)).confirmed.enemies[0]?.[5]).toBe(80),
+      expect.poll(async () => (await snapshot(page)).aimPitch).toBeGreaterThan(rested.aimPitch),
+      expect
+        .poll(async () => (await snapshot(page)).spreadPixels)
+        .toBeGreaterThan(rested.spreadPixels),
+      expect.poll(async () => (await snapshot(page)).confirmed.enemies[0]?.[5]).toBe(86),
       expect(page.locator("#hitmarker")).toBeVisible(),
     ]);
     await expect(page.locator("#magazine")).toHaveText("11");
@@ -204,6 +220,7 @@ test("Croatian and camera preferences persist across reload", async ({ page }) =
   await page.locator("#volume-master").fill("0");
   await page.locator("#volume-music").fill("23");
   await page.locator("#mute").check();
+  await page.locator("#performanceToggle").check();
   await page.locator("#speed").fill("1.8");
   await page.locator("#field").fill("78");
   await page.locator("#quality").selectOption("medium");
@@ -214,6 +231,7 @@ test("Croatian and camera preferences persist across reload", async ({ page }) =
   await expect(page.locator("#volume-master")).toHaveValue("0");
   await expect(page.locator("#volume-music")).toHaveValue("23");
   await expect(page.locator("#mute")).toBeChecked();
+  await expect(page.locator("#performanceToggle")).toBeChecked();
   await page.getByRole("button", { name: "Vrati zadani zvuk" }).click();
   await expect(page.locator("#volume-master")).toHaveValue("70");
   await expect(page.locator("#mute")).not.toBeChecked();
@@ -228,6 +246,9 @@ test("Croatian and camera preferences persist across reload", async ({ page }) =
   await running(page);
   await expect(page.locator("#stamina")).toHaveText("Izdržljivost");
   await expect(page.locator("#wave")).toHaveText("Val 1");
+  await expect(page.locator("#performanceReadout")).toHaveText(
+    /\d+ FPS · Odziv \d+ ms · Vrijeme kadra \d+\.\d ms/,
+  );
   const solo = await snapshot(page);
   expect(solo.fov).toBe(78);
   const surface = page.locator("#game canvas");
@@ -236,6 +257,7 @@ test("Croatian and camera preferences persist across reload", async ({ page }) =
   expect(solo.confirmed.enemies[0]?.[5]).toBe(75);
   await page.keyboard.press("Escape");
   await expect(page.locator("#resume")).toHaveText("Nastavi");
+  await expect(page.locator("#performanceReadout")).toBeEmpty();
   await page.locator("#openSettings").click();
   await page.locator("#quality").selectOption("high");
   await expect(surface).toHaveJSProperty("width", 720);
@@ -247,6 +269,14 @@ test("Croatian and camera preferences persist across reload", async ({ page }) =
   await exit(page);
 });
 
+// Use drag controls to restore the initial sight line after a confirmed kick.
+async function compensate(page: Page) {
+  const pitch = (await snapshot(page)).aimPitch;
+  await page.evaluate(
+    (movementY) => window.dispatchEvent(new MouseEvent("mousemove", { buttons: 1, movementY })),
+    Math.round((pitch + 0.14) / 0.002),
+  );
+}
 async function running(page: Page) {
   await expect(page.locator("body")).toHaveAttribute("data-phase", "running");
 }
@@ -296,6 +326,12 @@ test.describe("Cooperative combat", () => {
       await expect(page.locator("#ping")).toHaveText(/^\d+ ms$/);
       const original = await snapshot(guest);
       expect(original.characters).toHaveLength(2);
+      await guest.keyboard.down("Control");
+      const peerCrouch = async () =>
+        (await snapshot(page)).confirmed.players[original.playerId]?.state.crouched;
+      await expect.poll(peerCrouch).toBe(true);
+      await guest.keyboard.up("Control");
+      await expect.poll(peerCrouch).toBe(false);
       async function move(client: Page, observer: Page) {
         const initial = await snapshot(client);
         await client.keyboard.down("w");
@@ -318,13 +354,13 @@ test.describe("Cooperative combat", () => {
       await page.locator("#game canvas").click();
       await Promise.all([
         expect(page.locator("#hitmarker")).toBeVisible(),
-        expect(guest.locator(".damage:visible")).toHaveText("20"),
+        expect(guest.locator(".damage:visible")).toHaveText("14"),
         ...both.map((client) =>
-          expect(client.locator(".enemy").first()).toHaveText(/Walker · 110/),
+          expect(client.locator(".enemy").first()).toHaveText(/Walker · 116/),
         ),
       ]);
       for (const client of both)
-        expect((await snapshot(client)).confirmed.enemies[0]?.[5]).toBe(110);
+        expect((await snapshot(client)).confirmed.enemies[0]?.[5]).toBe(116);
       await expect(page.locator("#magazine")).toHaveText("11");
       await expect(guest.locator("#magazine")).toHaveText("12");
       await page.keyboard.press("r");
@@ -338,7 +374,7 @@ test.describe("Cooperative combat", () => {
         await page.setViewportSize({ width: 720, height: 480 });
       }
       await move(guest, page);
-      await expect(page.locator("#reserve")).toHaveText("95");
+      await expect(page.locator("#reserve")).toHaveText("131");
       await move(page, guest);
       await page.locator("#game canvas").click();
       await expect(page.locator("#magazine")).toHaveText("11");
@@ -399,20 +435,21 @@ test.describe("Survival", () => {
     await page.evaluate(() =>
       window.dispatchEvent(new MouseEvent("mousemove", { buttons: 1, movementX: -100 })),
     );
-    for (let hp = 100; hp > 0; hp -= 20) {
+    for (let hp = 100; hp > 0; hp -= 14) {
       await expect
         .poll(async () => {
           const { combat, enemies } = (await snapshot(page)).confirmed;
           return [combat.cooldown, enemies[0]?.[5]];
         })
         .toEqual([0, hp]);
+      await compensate(page);
       await canvas.click();
     }
     await expect.poll(async () => (await snapshot(page)).confirmed.run.phase).toBe("intermission");
     const cleared = (await snapshot(page)).confirmed;
     expect(cleared.enemies).toEqual([]);
     expect(cleared.run).toMatchObject({ completed: 1, killed: 1, pending: 0 });
-    expect(cleared.combat).toMatchObject({ magazine: 7, reserve: 96 });
+    expect(cleared.combat).toMatchObject({ magazine: 4, reserve: 96 });
     expect(cleared.combat.health).toBeLessThan(100);
     expect(cleared.combat.armor).toBeLessThan(50);
     await expect(page.locator("#kills")).toHaveText("Kills 1");
@@ -509,6 +546,19 @@ test.describe("Cabin store", () => {
     page,
     server,
   }) => {
+    // Drop only automatic trigger refreshes. Movement and snapshots continue through the gap.
+    await page.addInitScript(() => {
+      const send = WebSocket.prototype.send;
+      WebSocket.prototype.send = function (data) {
+        if (
+          typeof data === "string" &&
+          data.includes('"type":"hold"') &&
+          Reflect.get(window, "dropHolds")
+        )
+          return;
+        send.call(this, data);
+      };
+    });
     await page.goto("/");
     await page.getByRole("button", { name: "Co-op Survival" }).click();
     const peer = io(server.url, {
@@ -561,13 +611,28 @@ test.describe("Cabin store", () => {
         .toMatchObject({ balance: 50, combat: { weapon: "smg", magazine: 35 } });
       expect((await snapshot(page)).confirmed.run.ticks).toBeGreaterThan(start);
       await page.keyboard.press("b");
+      await expect.poll(() => observed?.players[playerId]?.combat.switching).toBe(0);
       await page.keyboard.press("2");
       await expect(page.locator("#activeWeapon")).toHaveText("Pistol");
+      await expect.poll(() => observed?.players[playerId]?.combat.switching).toBe(0);
       await page.keyboard.press("1");
       await expect(page.locator("#activeWeapon")).toHaveText("SMG");
+      await expect.poll(() => observed?.players[playerId]?.combat.switching).toBe(0);
       await page.mouse.move(350, 240);
       await page.mouse.down();
       await expect.poll(() => observed?.players[playerId]?.combat.magazine).toBeLessThan(32);
+      await page.evaluate(() => Reflect.set(window, "dropHolds", true));
+      const expiryTicks = Math.ceil((config.staleMs * config.targetHz) / 1000);
+      const gap = observed?.tick ?? 0;
+      await expect.poll(() => observed?.tick).toBeGreaterThan(gap + expiryTicks + 3);
+      await expect.poll(() => observed?.players[playerId]?.combat.cooldown).toBe(0);
+      const expiredAt = observed?.tick ?? 0;
+      const expired = observed?.players[playerId]?.combat.magazine ?? 0;
+      expect(expired).toBeGreaterThan(0);
+      await expect.poll(() => observed?.tick).toBeGreaterThan(expiredAt + expiryTicks);
+      expect(observed?.players[playerId]?.combat.magazine).toBe(expired);
+      await page.evaluate(() => Reflect.set(window, "dropHolds", false));
+      await expect.poll(() => observed?.players[playerId]?.combat.magazine).toBeLessThan(expired);
       await page.mouse.up();
       await expect
         .poll(async () => (await snapshot(page)).confirmed.combat.magazine)
@@ -577,7 +642,6 @@ test.describe("Cabin store", () => {
       const stoppedAt = observed?.tick ?? 0;
       const stopped = observed?.players[playerId]?.combat.magazine;
       expect(stopped).toBeGreaterThan(0);
-      const expiryTicks = Math.ceil((config.staleMs * config.targetHz) / 1000);
       await expect.poll(() => observed?.tick).toBeGreaterThan(stoppedAt + expiryTicks);
       expect(observed?.players[playerId]?.combat.magazine).toBe(stopped);
       await page.keyboard.down("Tab");
@@ -667,13 +731,14 @@ test.describe("Profiles", () => {
     await page.locator("#newGame").click();
     await running(page);
     const before = await snapshot(page);
-    for (const health of [75, 55, 35, 15]) {
+    for (const health of [75, 61, 47, 33, 19, 5]) {
       await expect
         .poll(async () => {
           const { combat, enemies } = (await snapshot(page)).confirmed;
           return [combat.cooldown, enemies[0]?.[5]];
         })
         .toEqual([0, health]);
+      await compensate(page);
       await page.locator("#game canvas").click();
     }
     await expect(page.locator("#saveStatus")).toHaveText("Saved");
@@ -700,7 +765,7 @@ test.describe("Profiles", () => {
     });
     expect(after.confirmed.players[after.playerId]).toMatchObject({
       balance: 775,
-      combat: { magazine: 8 },
+      combat: { magazine: 6 },
     });
     await exit(page);
     await play.click();

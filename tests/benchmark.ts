@@ -145,7 +145,10 @@ try {
           next.enemies.length === 60 &&
           Object.values(next.players).every(
             (p) =>
-              p.combat.weapon !== "pistol" && p.combat.levels.damage && p.combat.grenades.shock,
+              p.combat.weapon !== "pistol" &&
+              !p.combat.switching &&
+              p.combat.levels.damage &&
+              p.combat.grenades.shock,
           )
         ) {
           console.log(
@@ -195,6 +198,7 @@ try {
             yaw: 0,
             sprint: !started,
             aim: !!started,
+            crouch: false,
             dodge: false,
           };
           client.emit("input", command);

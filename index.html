@@ -30,7 +30,7 @@
           <span id="lifeMessage"></span>
           <meter id="revival" min="0" aria-labelledby="lifeMessage"></meter>
         </div>
-        <span id="ping"></span>
+        <span id="ping"></span><span id="performanceReadout"></span>
         <div id="count" hidden></div>
         <div id="drag" hidden></div>
         <div id="crosshair"></div>
@@ -157,6 +157,12 @@
         <div>
           <label for="quality"
             ><span id="graphics">Graphics</span><select id="quality"></select></label
+          >
+          <label for="performanceToggle"
+            ><span id="performanceLabel">Performance display</span><input
+              id="performanceToggle"
+              type="checkbox"
+            ></label
           >
           <label for="speed"
             ><span id="sensitivity">Mouse sensitivity</span

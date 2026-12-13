@@ -1,5 +1,7 @@
+import type { Weapon } from "./combat.ts";
 import { config } from "./config.ts";
 import { bonus, type Levels } from "./equipment.ts";
+import type { Difficulty } from "./protocol.ts";
 import { arena, move, type Position, type Solid, world } from "./world.ts";
 
 export const step = 1 / config.targetHz;
@@ -10,8 +12,14 @@ export const movement = {
   sprintCost: 15,
   resumeSprintAt: 25,
   dodgeCost: 25,
-  regen: 20,
-  regenDelayTicks: 24,
+  regen: { easy: 15, normal: 12, hard: 10, nightmare: 8 },
+  regenDelayTicks: 3 * config.targetHz,
+  crouchSpeed: 0.55,
+  crouchRecovery: 1.25,
+  crouchDrop: 0.4,
+  lmgSpeed: 0.85,
+  adsTicks: 6,
+  lmgAdsTicks: 9,
   dodgeTicks: 10,
   dodgeDistance: 3,
   radius: 0.36,
@@ -23,6 +31,7 @@ export interface PlayerInput {
   right: number;
   yaw: number;
   sprint: boolean;
+  crouch: boolean;
   aim: boolean;
   dodge: boolean;
 }
@@ -33,6 +42,8 @@ export interface PlayerState extends Position {
   stamina: number;
   mode: "idle" | "walk" | "sprint" | "dodge";
   aiming: boolean;
+  crouched: boolean;
+  zoom: number;
   dodgeLeft: number;
   dodgeX: number;
   dodgeZ: number;
@@ -52,6 +63,8 @@ export function spawn(levels?: Levels): PlayerState {
     stamina: staminaLimit(levels),
     mode: "idle",
     aiming: false,
+    crouched: false,
+    zoom: 0,
     dodgeLeft: 0,
     dodgeX: 0,
     dodgeZ: 0,
@@ -70,6 +83,8 @@ export function simulate(
   input: PlayerInput,
   solids: readonly Solid[] = world,
   levels?: Levels,
+  difficulty: Difficulty = "normal",
+  weapon: Weapon = "pistol",
 ) {
   const m = movement;
   p.tick++;
@@ -84,8 +99,12 @@ export function simulate(
     p.dodgeZ = length ? z : -cos;
     p.stamina -= m.dodgeCost;
   }
-  if (!input.sprint || p.stamina >= m.resumeSprintAt) p.exhausted = false;
+  if (p.stamina >= m.resumeSprintAt) p.exhausted = false;
   p.aiming = input.aim && !p.dodgeLeft;
+  p.crouched = input.crouch && !p.dodgeLeft;
+  const heavy = weapon === "lmg";
+  const delta = 1 / (heavy ? m.lmgAdsTicks : m.adsTicks);
+  p.zoom = Math.max(0, Math.min(1, p.zoom + (p.aiming ? delta : -delta)));
   const oldX = p.x,
     oldZ = p.z;
   if (p.dodgeLeft) {
@@ -102,8 +121,13 @@ export function simulate(
     p.dodgeLeft--;
   } else {
     const cost = m.sprintCost * step;
-    const sprint = input.sprint && !p.aiming && !p.exhausted && p.stamina >= cost;
-    const distance = (sprint ? m.sprint : m.walk) * step * (1 + bonus(levels, "moveSpeed") / 100);
+    const sprint = input.sprint && !p.crouched && !p.aiming && !p.exhausted && p.stamina >= cost;
+    const distance =
+      (sprint ? m.sprint : m.walk) *
+      (heavy ? m.lmgSpeed : 1) *
+      (p.crouched ? m.crouchSpeed : 1) *
+      step *
+      (1 + bonus(levels, "moveSpeed") / 100);
     move(p, x * distance, z * distance, m.radius, solids);
     x = p.x - oldX;
     z = p.z - oldZ;
@@ -116,7 +140,11 @@ export function simulate(
   else
     p.stamina = Math.min(
       staminaLimit(levels),
-      p.stamina + m.regen * step * (1 + bonus(levels, "recovery") / 100),
+      p.stamina +
+        m.regen[difficulty] *
+          (p.crouched ? m.crouchRecovery : 1) *
+          step *
+          (1 + bonus(levels, "recovery") / 100),
     );
 
   const facing = p.aiming ? input.yaw : p.mode === "idle" ? p.yaw : Math.atan2(x, -z);
