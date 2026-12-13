@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { constants } from "node:fs";
-import { lstat, mkdir, open, opendir, rename, unlink } from "node:fs/promises";
+import { lstat, mkdir, open, opendir, realpath, rename, unlink } from "node:fs/promises";
 import { constants as osConstants } from "node:os";
-import { isAbsolute, join, resolve, sep } from "node:path";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { emptyProfile, InvalidProfile, type Profile, validate, validId } from "./profiles.ts";
 
 import { type TeamFile, validateTeam } from "./team.ts";
@@ -40,6 +40,12 @@ export interface Storage {
 }
 export const maxBytes = 64 * 1024;
 const temporary = /^\.profile-[0-9a-f-]{36}\.tmp$/;
+const staticRoots = ["dist/client", "public"];
+function checkDirectory(path: string, root: string) {
+  const child = relative(root, path);
+  if (!isAbsolute(child) && child !== ".." && !child.startsWith(`..${sep}`))
+    throw new Error("Use an absolute profile directory outside static files");
+}
 export class JsonStorage implements Storage {
   private directory: string;
   private tails = new Map<string, Promise<void>>();
@@ -47,17 +53,21 @@ export class JsonStorage implements Storage {
   private ready?: Promise<void>;
   constructor(directory: string) {
     const path = resolve(directory);
-    if (
-      !isAbsolute(directory) ||
-      ["dist/client", "public"].some(
-        (root) => path === resolve(root) || path.startsWith(resolve(root) + sep),
-      )
-    )
+    if (!isAbsolute(directory))
       throw new Error("Use an absolute profile directory outside static files");
+    for (const root of staticRoots) checkDirectory(path, resolve(root));
     this.directory = path;
   }
   private async prepare() {
     await mkdir(this.directory, { recursive: true, mode: 0o700 });
+    // Resolve links and Windows junctions before even sweeping abandoned temp files.
+    const directory = await realpath(this.directory);
+    for (const root of staticRoots) {
+      const canonical = await realpath(resolve(root)).catch((error: NodeJS.ErrnoException) => {
+        if (error.code !== "ENOENT") throw error;
+      });
+      if (canonical) checkDirectory(directory, canonical);
+    }
     for await (const entry of await opendir(this.directory)) {
       if (entry.isFile() && temporary.test(entry.name))
         await unlink(join(this.directory, entry.name));

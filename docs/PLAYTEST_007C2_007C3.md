@@ -1,8 +1,8 @@
 # FINAL STAND · Combined Windows LAN playtest
 
-0.9.1-alpha.3 · Tasks 007C.2 and 007C.3 · **Owner test pending**
+0.9.1 · Tasks 007C.2 and 007C.3 · **Owner test pending**
 
-Use one combined playtest after delivery. Leave untested boxes blank. For failures record wave, role, time, expected and actual behavior. [Automated measurements](PERFORMANCE_007C3.md) are separate. Complete ordinary saves and restarts **before** any admin changes. Continue existing saves before confirming a replacement.
+Use the [0.9.1 acceptance list](RELEASE_0.9.1.md) to guide one combined playtest after delivery. Leave untested boxes blank. For failures record wave, role, time, expected and actual behavior. [Automated measurements](PERFORMANCE_007C4.md) are separate. Complete ordinary saves and restarts **before** any admin changes. Continue existing saves before confirming a replacement.
 
 ## Update the host
 
@@ -27,7 +27,7 @@ node --version
 git diff $before HEAD -- package.json package-lock.json
 ```
 
-If expecting saves and the folder is missing, find the previous DATA_DIR before proceeding. Reuse a working install for the version-only package changes from 007C.2. Run `npm.cmd ci` if node_modules is missing, dependencies are incomplete or dependency versions changed.
+If expecting saves and the folder is missing, find the previous DATA_DIR before proceeding. Reuse a working install for the version-only package changes from 007C.3. Run `npm.cmd ci` if node_modules is missing, dependencies are incomplete or dependency versions changed.
 
 ```powershell
 if (!(Test-Path node_modules)) { npm.cmd ci }
@@ -41,7 +41,7 @@ ipconfig
 npm.cmd start
 ```
 
-Keep the existing trusted private LAN firewall configuration. Do not expose port 3000 publicly. In a second host PowerShell window check for ok, 0.9.1-alpha.3 and protocol 12, then open the host browser.
+Keep the existing trusted private LAN firewall configuration. Do not expose port 3000 publicly. In a second host PowerShell window check for ok, 0.9.1 and protocol 12, then open the host browser.
 
 ```powershell
 Invoke-RestMethod 'http://localhost:3000/health'
@@ -207,6 +207,7 @@ Record both inventories and balances in the break. Continue after restart, compa
 - [ ] Save CO-OP progress.
 - [ ] Verify autosave after a completed wave.
 - [ ] Verify manual save during intermission.
+- [ ] Immediately after Continue, buy supplies and pause to save. Repeat with a team transfer. After restart compare quantities and both balances.
 - [ ] Verify active-combat save explanation.
 - [ ] Restart server.
 - [ ] Continue with the same two players.
@@ -310,7 +311,7 @@ Use a separate admin run for late waves. Let spawns accumulate to 80 solo or 120
 
 ### Language and menus
 
-Switch languages, open and scroll the history from 0.1.0 to 0.9.1-alpha.3, play and return. Expect č ć đ š ž and uppercase equivalents, English in every live screen and restored menu language.
+Switch languages, open and scroll the history from 0.1.0 to 0.9.1, play and return. Expect č ć đ š ž and uppercase equivalents, English in every live screen and restored menu language.
 
 - [ ] Test English main menu.
 - [ ] Test Croatian main menu.

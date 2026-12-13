@@ -2,11 +2,11 @@
 
 Browser-based 3D third-person horde survival shooter with singleplayer and online co-op.
 
-**v0.9.1-alpha.3 · World, audio and combat** expands the forest to 73.5 × 73.5 m. Fight through a two-door cabin with a central hall and two side rooms. Late waves can sustain 80 enemies solo or 120 in CO-OP, bosses included. One server hosts one run at a time.
+**[v0.9.1 · Technical release candidate](docs/RELEASE_0.9.1.md)** improves manual saves and horde navigation. Owner hardware testing and production approval are pending. The forest measures 73.5 × 73.5 m. Fight through a two-door cabin with a central hall and two side rooms. Late waves can sustain 80 enemies solo or 120 in CO-OP, bosses included. One server hosts one run at a time.
 
 Choose English or Croatian for the main menu, lobby and **Changelog**. Gameplay uses English, including pause, shop, spectating and Admin Menu. Returning to the menu restores your choice. Adjust Camera shake in Settings or set it to zero. Listen for changes near the end of a magazine, when armor breaks and at low health. The last enemy gets a visible ring once spawning finishes.
 
-[Windows LAN setup and combined owner playtest](docs/PLAYTEST_007C2_007C3.md) · [Local performance and limitations](docs/PERFORMANCE_007C3.md)
+[Windows LAN setup and combined owner playtest](docs/PLAYTEST_007C2_007C3.md) · [Local performance and limitations](docs/PERFORMANCE_007C4.md) · [Hosting and backup prerequisites](docs/DEPLOYMENT.md)
 
 ![Co-op at sunset on wave thirty](docs/visuals/horde.jpg)
 
@@ -138,7 +138,7 @@ npm run test:e2e
 
 If the browser download is unavailable, an installed compatible Chromium can be selected on Linux with `CHROMIUM_PATH=/usr/bin/chromium npm run test:e2e`. Tests use headless software WebGL. CI uses Playwright's own browser.
 
-CI uses one job and one production build for the Chromium checks. New commits cancel superseded runs on the same PR. Keep checks focused while iterating and run the complete applicable suite before submission. See [AGENTS.md](AGENTS.md) for the efficiency policy.
+CI reuses one production build for Chromium and runs a separate native Windows storage job. New commits cancel superseded runs on the same PR. Keep checks focused while iterating and run the complete applicable suite before submission. See [AGENTS.md](AGENTS.md) for the efficiency policy.
 
 After building, run `node tests/visual-benchmark.ts` to capture six JPEGs under `test-results/visuals` and inspect rendering and cleanup counters. This separate probe uses a temporary profile directory. See [visual measurements](docs/ARCHITECTURE.md#task-007a-rendering-probe) for the staging and timing limits.
 

@@ -218,7 +218,20 @@ test.describe("Live combat", () => {
       page.locator("#game canvas").click(),
       expect.poll(async () => (await snapshot(page)).aimPitch).toBeGreaterThan(rested.aimPitch),
       expect.poll(async () => (await snapshot(page)).confirmed.enemies[0]?.[5]).toBe(86),
-      expect(page.locator("#hitmarker")).toBeVisible(),
+      // Locator backoff can span the whole 360 ms marker. Observe actual
+      // visibility on the same animation clock as the transient crosshair.
+      page.waitForFunction(
+        () => {
+          const marker = document.getElementById("hitmarker");
+          return (
+            marker?.checkVisibility({ visibilityProperty: true, opacityProperty: true }) &&
+            marker.getBoundingClientRect().width > 0 &&
+            marker.getBoundingClientRect().height > 0
+          );
+        },
+        undefined,
+        { polling: "raf", timeout: 15000 },
+      ),
     ]);
     await expect(page.locator("#magazine")).toHaveText("11");
     await page.keyboard.press("r");

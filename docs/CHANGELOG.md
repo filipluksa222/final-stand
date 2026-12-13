@@ -2,6 +2,13 @@
 
 For every release update the bilingual player history in `src/client/ui/releases.ts` alongside this technical log. Keep the latest version first, match package and shared versions, check both menu languages, include player-visible changes only and verify narrow-screen navigation.
 
+## 0.9.1 — Integrated QA and technical release candidate
+
+- Preserve same-tick purchases and transfers on manual intermission saves. Keep protocol 12 and schemas 1 / 3 / 2 for profile, solo and team.
+- Reject data directories resolving into static content before cleanup and persistence. Verify production admin isolation.
+- Reuse A* work arrays and approach goals and skip distant separation candidates. Average seeded update time fell 16% solo and 19% paired. Solo tail times rose in these samples. See [measurements](PERFORMANCE_007C4.md).
+- Add [wave budgets](ECONOMY_007C4.md), [owner acceptance](RELEASE_0.9.1.md) and [deployment prerequisites](DEPLOYMENT.md). No gameplay tuning or deployment.
+
 ## 0.9.1-alpha.3 — World, Audio, Combat Polish & Player Experience
 
 - Expanded the shared arena by 50.06%, rebuilt the cabin and reduced the interaction circle by about half. Added safe restore placement for obstructed saved positions. Profile 1, solo 3 and team 2 remain current.

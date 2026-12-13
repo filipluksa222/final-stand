@@ -22,6 +22,10 @@ export class Navigation {
   private boxes;
   private limit;
   private bands;
+  // Unit cardinal edges with a Manhattan heuristic only enqueue at f or f + 2.
+  // Search is synchronous and routes never retain the frontier arrays.
+  private current: Cell[] = [];
+  private later: Cell[] = [];
   searches = 0;
   expanded = 0;
   constructor(solids: readonly Solid[], radius: number) {
@@ -138,18 +142,22 @@ export class Navigation {
     if (!start || !end || start.component !== end.component) return [];
     this.searches++;
     // A* with integer f-score buckets. Consistency means the minimum never decreases.
-    const open: Cell[][] = [];
+    let open = this.current,
+      later = this.later;
+    open.length = later.length = 0;
     let f = heuristic(start, end);
-    open[f] = [start];
+    open.push(start);
     start.generation = this.searches;
     start.cost = 0;
     start.parent = undefined;
-    for (let work = 0; work < this.cells.size && f < open.length; ) {
-      const c = open[f]?.pop();
-      if (!c) {
-        f++;
-        continue;
+    for (let work = 0; work < this.cells.size; ) {
+      if (!open.length) {
+        if (!later.length) break;
+        [open, later] = [later, open];
+        f += 2;
       }
+      const c = open.pop();
+      if (!c) break;
       const g = c.cost;
       if (g + heuristic(c, end) !== f) continue;
       this.expanded++;
@@ -166,8 +174,7 @@ export class Navigation {
         edge.cost = g + 1;
         edge.parent = c;
         const priority = g + 1 + heuristic(edge, end);
-        open[priority] ??= [];
-        open[priority].push(edge);
+        (priority === f ? open : later).push(edge);
       }
     }
     return [];

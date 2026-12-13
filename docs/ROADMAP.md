@@ -16,7 +16,8 @@
 | Task 007C.1 — Movement & Gunplay v0.9.1-alpha.1         | Merged into main | Prediction, crouch, stamina, handling, performance display and saves                  |
 | Hotfix 007C.1.1 — CO-OP stability v0.9.1-alpha.1.1      | Merged into main | Team saves, reconnect, rescue rules, rendering and development controls               |
 | Task 007C.2 — Economy & Progression v0.9.1-alpha.2      | Merged into main | Directional movement, ownership, upgrades, pricing and horde scaling                  |
-| Task 007C.3 — World, Audio & Combat v0.9.1-alpha.3      | Implemented      | Larger forest and cabin, 80/120 limits, audio, hit feedback, menu and release history |
+| Task 007C.3 — World, Audio & Combat v0.9.1-alpha.3      | Merged into main | Larger forest and cabin, 80/120 limits, audio, hit feedback, menu and release history |
+| Task 007C.4 — Integrated QA v0.9.1                      | Technical RC     | Manual save fixes, private storage checks, horde optimization and release evidence    |
 | v1.0.0 — Production Release                             | Planned          | Owner-approved release after validation                                               |
 
-Next, run the [combined 007C.2 and 007C.3 hardware playtest](PLAYTEST_007C2_007C3.md). Review walking, rescue connectivity, restored inventories, late-wave frame pacing and audio balance. Physical GPU and LAN validation remain open. No production release or deployment is included.
+Use the [0.9.1 acceptance list](RELEASE_0.9.1.md) for the [combined 007C.2 and 007C.3 hardware playtest](PLAYTEST_007C2_007C3.md). Review walking, rescue connectivity, restored inventories, late-wave frame pacing and audio balance. Physical GPU and LAN validation remain open. No production release or deployment is included.

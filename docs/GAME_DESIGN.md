@@ -4,7 +4,7 @@
 
 A lightweight, visually appealing browser-based 3D third-person horde survival shooter for two friends on desktop. Survival play draws inspiration from Killing Floor and the shoulder camera from Fortnite. Aim for quick launch, enjoyable repeat runs and easy maintenance. Use original or properly licensed content.
 
-This document defines the **approved V1 destination**. Version 0.9.1-alpha.3 implements endless solo and co-op waves, five enemy types, four difficulties, rescues, intermissions, results, pause and reconnect. The Weapons & Economy milestone includes the firearm roster, melee, cabin purchases, transfers, upgrades, grenades, drops and solo self-revive. Anonymous profiles now retain solo and team wave boundaries and personal records. A second participant can observe solo play.
+This document defines the **approved V1 destination**. Version 0.9.1 implements endless solo and co-op waves, five enemy types, four difficulties, rescues, intermissions, results, pause and reconnect. The Weapons & Economy milestone includes the firearm roster, melee, cabin purchases, transfers, upgrades, grenades, drops and solo self-revive. Anonymous profiles now retain solo and team wave boundaries and personal records. A second participant can observe solo play.
 
 Eventually self-host on an existing Linux VPS with CloudPanel and NGINX. Keep infrastructure small. No paid services or assets, AI APIs, external databases, generative AI, LLM integrations, machine learning or external inference. Use ordinary programmed behaviors, state machines and navigation. The scenery and sound are procedural.
 
@@ -250,6 +250,8 @@ The cabin uses amber window lights against a cool forest. Doors are pinned open.
 The forest changes from wind and bird calls to a darker drone and distant calls on the shared sky clock. The pulse recedes in the shop break. Boss waves add a faster rhythm and a warning. Listen for nearby movement, attack windups and impacts. Visual warnings remain available at zero volume. Music and effects are local preferences, including for observers.
 
 ## Provisional tuning
+
+The [wave 1–50 budget model](ECONOMY_007C4.md) flags Nightmare resupply and boss costs, a Hard damage-first advantage and late Easy and Normal surpluses. Verify these in play before tuning. Version 0.9.1 preserves the approved numbers.
 
 Keep all numerical gameplay values in configuration as their systems are introduced. Final balance follows playtesting. The mode capacities and feature boundaries above define V1 scope.
 

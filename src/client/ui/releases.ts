@@ -9,6 +9,13 @@ export const releases: readonly [
   hr: string,
 ][] = [
   [
+    "0.9.1",
+    "More reliable saves",
+    "Manual saves now keep purchases and money transfers even if you pause immediately. Large hordes also take less time to find their way around the cabin.",
+    "Pouzdanije spremanje",
+    "Ručno spremanje sada bilježi kupnje i prijenose novca čak i ako odmah pauziraš igru. Velike skupine neprijatelja brže pronalaze put oko kolibe.",
+  ],
+  [
     "0.9.1-alpha.3",
     "A wider forest",
     "Explore a larger forest and a three-room cabin. Look for the teal shop ring. Larger hordes, new sounds and hit effects, kill streaks and a last-enemy marker arrive together. Gameplay is now in English.",
