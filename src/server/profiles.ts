@@ -54,13 +54,14 @@ export function startRun(p: Profile, mode: Mode, runId: string) {
   p.active[mode] = runId;
   return true;
 }
+// Only the paused session may submit a manual revision at the same tick (shop orders).
 export function saveWave(p: Profile, c: Checkpoint, manual = false) {
   if (
     p.active.singleplayer !== c.runId ||
     c.profileId !== p.id ||
     (p.checkpoint &&
       (p.checkpoint.completed > c.completed ||
-        (p.checkpoint.completed === c.completed && (!manual || p.checkpoint.ticks >= c.ticks))))
+        (p.checkpoint.completed === c.completed && (!manual || p.checkpoint.ticks > c.ticks))))
   )
     return false;
   p.checkpoint = c;

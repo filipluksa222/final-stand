@@ -234,6 +234,8 @@ export class SessionManager {
         s.simulation.onBoundary = s.saveSolo = (boundary: Boundary, manual = false) => {
           if (s.cheated) return;
           s.soloPending++;
+          // Register the capture now. A later order can dirty this tick while I/O is pending.
+          s.lastManual = boundary.ticks;
           this.events?.checkpoint(
             {
               ...boundary,
@@ -248,10 +250,8 @@ export class SessionManager {
             manual,
             (saved) => {
               s.soloPending--;
-              if (saved) {
-                s.durableWave = boundary.completed;
-                s.lastManual = boundary.ticks;
-              } else s.lastManual = -1;
+              if (saved) s.durableWave = boundary.completed;
+              else s.lastManual = -1;
             },
           );
         };
@@ -472,7 +472,10 @@ export class SessionManager {
     const s = this.current;
     const player = s?.member(socket);
     if (s?.phase !== "running" || !player) return "unavailable";
-    return s.simulation.transact(player.id, value, s.id);
+    const receipt = s.simulation.transact(player.id, value, s.id);
+    // Orders settle between ticks, including immediately after Continue or Resume.
+    if (receipt === "bought" || receipt === "sent") (s.team ?? s).lastManual = -1;
+    return receipt;
   }
   combat(socket: string, value: unknown) {
     const s = this.current;

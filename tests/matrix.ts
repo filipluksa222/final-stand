@@ -119,6 +119,7 @@ async function sample(players: number, cap: number) {
         bosses: sim.waves.active.filter((e) => e.type === "boss").length,
         mean: costs.reduce((a, b) => a + b) / costs.length,
         p95: costs[Math.ceil(costs.length * 0.95) - 1],
+        p99: costs[Math.ceil(costs.length * 0.99) - 1],
         max: costs.at(-1),
         over: costs.filter((c) => c > step).length,
         hz: (sim.tick - 150) / elapsed,
@@ -138,7 +139,11 @@ async function sample(players: number, cap: number) {
     ),
   );
 }
-for (const cap of [40, 60, 80, 120]) {
-  if (cap !== 60 && cap <= 80) await sample(1, cap);
-  await sample(2, cap);
-}
+if (process.argv.includes("--caps")) {
+  await sample(1, 80);
+  await sample(2, 120);
+} else
+  for (const cap of [40, 60, 80, 120]) {
+    if (cap !== 60 && cap <= 80) await sample(1, cap);
+    await sample(2, cap);
+  }

@@ -398,7 +398,7 @@ test("a real pair saves both wallets, resumes reversed after restart and never r
   await tick(a);
   const frozen = phase(a, "paused");
   a.emit("action", { type: "pause" });
-  const before = (await frozen).snapshot;
+  let before = (await frozen).snapshot;
   expect(before.players[host.playerId]).toMatchObject({ balance: 649, combat: { magazine: 6 } });
   expect(before.players[host.playerId]?.combat.reload).toBeGreaterThan(0);
   expect(before.players[peer.playerId]?.balance).toBe(719);
@@ -408,6 +408,32 @@ test("a real pair saves both wallets, resumes reversed after restart and never r
   const duplicate = receive(a, "persistence");
   a.emit("save");
   expect(await duplicate).toBe("unchanged");
+  // Resume and transfer before any simulation step. Both wallets must replace
+  // the manual boundary even though the tick and remaining time are identical.
+  advance(1000);
+  const resumed = phase(a, "running");
+  for (const seat of [a, b]) seat.emit("action", { type: "resume" });
+  const again = (await resumed).snapshot;
+  const receipt = receive(b, "receipt");
+  b.emit("transact", {
+    type: "send",
+    sessionId: host.sessionId,
+    round: again.round,
+    recipient: host.playerId,
+    amount: 19,
+    seq: 1,
+  });
+  expect(await receipt).toBe("sent");
+  const frozenAgain = phase(a, "paused");
+  b.emit("action", { type: "pause" });
+  const revision = (await frozenAgain).snapshot;
+  expect(revision.tick).toBe(before.tick);
+  expect(revision.players[host.playerId]?.balance).toBe(668);
+  expect(revision.players[peer.playerId]?.balance).toBe(700);
+  before = revision;
+  const committed = saved(a);
+  a.emit("save");
+  await committed;
   const spy = vi.spyOn(storage, "team");
   const visitor = (await connect(owners[2])).s;
   visitor.emit("save");
@@ -460,7 +486,7 @@ test("a real pair saves both wallets, resumes reversed after restart and never r
   await barrier(returning);
   const next = await tick(hostAgain);
   expect(next.run.wave).toBe(2);
-  expect(next.players[first.playerId]?.balance).toBe(719);
+  expect(next.players[first.playerId]?.balance).toBe(700);
   const paused = phase(hostAgain, "paused");
   hostAgain.emit("action", { type: "pause" });
   await paused;
@@ -569,3 +595,35 @@ test.for([false, true])(
     expect(await denied).toBe("denied");
   },
 );
+
+test("the production gate stays closed with both development settings present", async (ctx) => {
+  const secret = randomUUID();
+  vi.stubEnv("NODE_ENV", "production");
+  vi.stubEnv("FINAL_STAND_DEV_ADMIN", "1");
+  vi.stubEnv("FINAL_STAND_DEV_ADMIN_PASSWORD", secret);
+  ctx.onTestFinished(() => {
+    vi.unstubAllEnvs();
+  });
+  const { url, connect } = await setup(ctx);
+  const { s } = await connect(await cookie(url));
+  const access = vi.fn();
+  s.on("adminAccess", access);
+  const admission = receive(s, "admitted");
+  s.emit("join", "singleplayer", "Ana");
+  const seat = await admission;
+  const running = phase(s, "running");
+  s.emit("action", { type: "loaded" });
+  await running;
+  const paused = phase(s, "paused");
+  s.emit("action", { type: "pause" });
+  await paused;
+  s.emit("authenticate", secret);
+  s.emit("admin", { type: "money", target: seat.playerId, value: 500 });
+  await barrier(s);
+  expect(access).not.toHaveBeenCalled();
+  const resumed = phase(s, "running");
+  s.emit("action", { type: "resume" });
+  const view = await resumed;
+  expect(view.cheated).toBeUndefined();
+  expect(view.snapshot.players[seat.playerId]?.balance).toBe(500);
+});

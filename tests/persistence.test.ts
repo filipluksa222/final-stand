@@ -781,3 +781,60 @@ test("team v1 keeps the original timer and both legacy inventories without grant
   file.save.remaining = 601;
   expect(() => validateTeam(file, file.teamId)).toThrow(InvalidProfile);
 });
+
+test("an order between Continue and immediate pause is durable without advancing the clock", async ({
+  onTestFinished,
+}) => {
+  const temp = temporary();
+  onTestFinished(temp.dispose);
+  const store = new JsonStorage(temp.directory);
+  const c = checkpoint();
+  c.version = 3;
+  c.remaining = 421;
+  c.position.x = -1;
+  c.position.z = 0;
+  await store.create(id);
+  await store.update(id, (p) => {
+    startRun(p, "singleplayer", c.runId);
+    return saveWave(p, c);
+  });
+  const events = new Persistence(store, () => {});
+  const manager = new SessionManager(() => 0, encounter, events);
+  const seat = manager.join("a", "singleplayer", "Ana", "hard", id, c);
+  assert(typeof seat !== "string");
+  manager.action("a", { type: "loaded" });
+  const buy = { sessionId: seat.sessionId, round: 1, seq: 1, type: "buy", item: "shock" };
+  expect(manager.transact("a", buy)).toBe("bought");
+  expect(manager.transact("a", buy)).toBe("invalid");
+  manager.action("a", { type: "pause" });
+  expect(manager.save("a")).toBeUndefined();
+  expect(manager.save("a")).toBe("saving");
+  await events.drain();
+  expect(manager.save("a")).toBe("unchanged");
+  const restored = await new JsonStorage(temp.directory).read(id);
+  expect(restored.checkpoint).toMatchObject({
+    ticks: c.ticks,
+    remaining: 421,
+    balance: 464,
+    combat: { grenades: { shock: 3 } },
+    score: c.score,
+  });
+});
+
+test("a data directory alias into static files is rejected before writes or cleanup", async ({
+  onTestFinished,
+}) => {
+  const temp = temporary();
+  onTestFinished(temp.dispose);
+  const target = join(temp.directory, "public");
+  await mkdir(target);
+  const alias = join(temp.directory, "alias");
+  await symlink(target, alias, process.platform === "win32" ? "junction" : "dir");
+  const cwd = vi.spyOn(process, "cwd").mockReturnValue(temp.directory);
+  try {
+    await expect(new JsonStorage(alias).create(id)).rejects.toThrow("outside static files");
+    expect(await readdir(target)).toEqual([]);
+  } finally {
+    cwd.mockRestore();
+  }
+});

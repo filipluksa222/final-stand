@@ -379,3 +379,69 @@ test("recovery reproduces an active slam and a live pool without replaying eithe
   sim.update(31434);
   expect(sim.snapshot("session").players.a?.combat).toEqual(impact.players.a?.combat);
 });
+
+test("simultaneous slams, then a final blast settle a mixed wave and respawn exactly once", () => {
+  const sim = new Simulation({ ...balance, firstWave: 30 }, () => 0.99);
+  sim.start(["a", "b"], 0);
+  const a = createWalker(1, { x: -1, z: 9 }, 0, "boss");
+  const b = createWalker(2, { x: 1, z: 9 }, 0, "boss");
+  for (const boss of [a, b]) {
+    boss.behavior = "area";
+    boss.windup = 1;
+  }
+  sim.waves.active = [a, b, createWalker(3, { x: 0, z: 8 }, 90)];
+  Object.assign(sim.waves.run, { total: 3, pending: 0 });
+  expect(sim.snapshot("s").warningBoss).toBe(1);
+  sim.update(34);
+  const hit = sim.frame("s");
+  expect(hit.enemies.filter((e) => e[6] === "recover")).toHaveLength(2);
+  for (const p of Object.values(hit.players))
+    expect(p.combat).toMatchObject({ health: 20, armor: 0 });
+  const bodies = "bodies";
+  const guest = sim[bodies].get("b");
+  if (!guest) throw Error();
+  guest.combat.state.health = 0;
+  sim.update(67);
+  expect(sim.revive("a", 1, 30, true)).toBe(true);
+  for (const enemy of sim.waves.active) enemy.health = 1;
+  const projectiles = "projectiles";
+  for (const owner of ["a", "b"])
+    sim.field[projectiles].push({
+      id: owner === "a" ? 11 : 12,
+      owner,
+      type: "frag",
+      x: 0,
+      y: 0,
+      z: 9,
+      dx: 0,
+      dz: 0,
+      remaining: 1,
+    });
+  let saves = 0;
+  sim.onTeamBoundary = (players, remaining) => {
+    saves++;
+    expect(remaining).toBe(900);
+    expect(players.map((p) => p.balance)).toEqual([2443, 971]);
+  };
+  sim.update(100);
+  const clear = sim.frame("s");
+  expect(clear.run).toMatchObject({ completed: 30, killed: 3, phase: "intermission", pending: 0 });
+  expect(clear.eliminations?.map((e) => [e.owner, e.streak])).toEqual([
+    ["a", 1],
+    ["a", 2],
+    ["a", 3],
+  ]);
+  expect(clear.loot).toHaveLength(4);
+  expect(clear.players.a?.score).toMatchObject({ revives: 0, kills: 3, damage: 3 });
+  expect(clear.players.b).toMatchObject({
+    life: "alive",
+    revive: 0,
+    score: { deaths: 1, kills: 0 },
+  });
+  sim.update(134);
+  const next = sim.frame("s");
+  expect(next.eliminations).toBeUndefined();
+  expect(next.players.a?.balance).toBe(2443);
+  expect(next.players.b?.balance).toBe(971);
+  expect(saves).toBe(1);
+});

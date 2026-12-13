@@ -74,17 +74,20 @@ export function selectTarget(e: Walker, players: Players) {
   return best;
 }
 
+const largestRadius = Math.max(...Object.values(enemies).map((enemy) => enemy.radius));
+
 function steer(e: Walker, goal: Position, horde: Walker[], speed: number) {
   const length = distance(e, goal);
   let dx = (goal.x - e.x) / Math.max(speed, length),
     dz = (goal.z - e.z) / Math.max(speed, length);
   const { radius } = enemies[e.type];
+  const reach = radius + largestRadius;
   for (const other of horde) {
     if (other === e) continue;
-    const gap = radius + enemies[other.type].radius;
     const x = e.x - other.x,
       z = e.z - other.z;
-    if (Math.abs(x) >= gap || Math.abs(z) >= gap) continue;
+    if (Math.abs(x) >= reach || Math.abs(z) >= reach) continue;
+    const gap = radius + enemies[other.type].radius;
     const d = Math.sqrt(x * x + z * z);
     if (d >= gap) continue;
     if (!d) {
@@ -116,6 +119,8 @@ export function advanceWalkers(
   bossDamageFactor = damageFactor,
 ) {
   let budget = 2;
+  // Survivors do not move during the horde step. Share even failed wall approaches.
+  const approaches = new Map<Survivor, Partial<Record<Enemy["type"], Position | null>>>();
   for (let i = 0; i < horde.length; i++) {
     const e = horde[(i + 2 * tick) % horde.length];
     if (!e) continue;
@@ -190,7 +195,14 @@ export function advanceWalkers(
       continue;
     }
     e.windup = 0;
-    let goal = navigation.approach(p.state, attack.reach);
+    let goals = approaches.get(p);
+    if (!goals) {
+      goals = {};
+      approaches.set(p, goals);
+    }
+    if (goals[e.type] === undefined)
+      goals[e.type] = navigation.approach(p.state, attack.reach) ?? null;
+    let goal = goals[e.type];
     if (!goal) {
       e.behavior = "idle";
       e.rethink = 0;

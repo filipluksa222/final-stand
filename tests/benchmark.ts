@@ -245,6 +245,11 @@ try {
   if (!peakLoot || !peakFlights || !peakFires) throw Error("Missing field load");
   const duration = (performance.now() - started) / 1000;
   costs.sort((a, b) => a - b);
+  function afterGC() {
+    if (!global.gc) return;
+    global.gc();
+    return process.memoryUsage().heapUsed / 2 ** 20;
+  }
   console.log({
     node: process.version,
     cpu: cpus()[0]?.model,
@@ -259,6 +264,7 @@ try {
     snapshotsPerClient: frames / clients.length / duration,
     meanMs: costs.reduce((a, b) => a + b, 0) / costs.length,
     p95Ms: costs[Math.ceil(costs.length * 0.95) - 1],
+    p99Ms: costs[Math.ceil(costs.length * 0.99) - 1],
     maxMs: costs.at(-1),
     searches: searchStats().searches - searches,
     expanded: searchStats().expanded - expanded,
@@ -273,6 +279,7 @@ try {
     inboundKBs: inbound / duration / 1000,
     initialHeapMB: heap / 1e6,
     finalHeapMB: process.memoryUsage().heapUsed / 1e6,
+    postGCHeapMiB: afterGC(),
     peakRssMiB: process.resourceUsage().maxRSS / 1024,
   });
 } finally {
