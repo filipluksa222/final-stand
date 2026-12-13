@@ -678,8 +678,13 @@ test.describe("Profiles", () => {
     }
     await expect(page.locator("#saveStatus")).toHaveText("Saved");
     await exit(page);
+    // Unload the menu before shutdown so its socket can't reconnect to the new server.
+    await page.goto("about:blank");
     await server.restart();
-    await page.reload();
+    // Keep the profile cookie but request fresh HTML instead of a cached document.
+    const response = await page.goto("/?restart=1");
+    expect(response?.status()).toBe(200);
+    await expect(page.getByRole("status")).toHaveText("Server online");
     await play.click();
     await expect(page.locator("#saveInfo")).toContainText("Waves cleared 1 · Next wave 2 · Easy");
     page.once("dialog", (dialog) => dialog.dismiss());
