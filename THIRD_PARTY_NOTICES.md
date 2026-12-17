@@ -33,5 +33,28 @@ Retain [the shipped notice](public/audio/NOTICE.txt) with the game. All audio fi
 
 - [Gunshot Sounds](https://opengameart.org/content/gunshot-sounds) by Tabasco, © 2009 Vincent Sevedge. The listing says CC0. We retain the archive's [CC BY 3.0 Unported](https://creativecommons.org/licenses/by/3.0/) attribution and license. Edited field recordings, trimmed, filtered, retimed and layered with bass transients, mechanical details and short reflections. Suffixes 0 and 1 designate separate takes or composites. CZ-52 (cz.wav) → pistol 6896/6876 and smg 6155/5919. SKS (sks.wav) → ar 7598/7290 and lmg 8840/8693. Mosin Nagant (mosin.wav) → sniper 12840/13457 and, combined with shotty.wav, shotgun 10294/10512.
 - [Gun Reload Sound Effects](https://opengameart.org/content/gun-reload-sound-effects) by BMacZero, [CC0](https://creativecommons.org/publicdomain/zero/1.0/). Trimmed, filtered and levelled clipload1.wav → reload 6554, clipload2.wav → insert 5701, both spliced → chamber 7205, singlebullet1.wav → shell 5657. Clip transients also layered into SMG, AR and LMG.
-- Original English announcements rendered offline via FFmpeg Flite with [CMU Arctic RMS](https://github.com/marytts/voice-cmu-rms/blob/master/LICENSE.txt), Carnegie Mellon University, [Flite terms](https://github.com/festvox/flite/blob/master/COPYING). Permissive use including commercial distribution. Only rendered clips ship. Lowered pitch, band EQ, compression, radio reflections and a synthesized impact. double 15449, triple 14758, multi 14429, bossWave 18783. Reserved only for later use are quad 13338, rampage 16240, bloodbath 15406, carnage 12863, massacre 14249, annihilation 20439 and extinction 17643.
-- 27 clips total 304,084 bytes. Other combat sounds, monster calls, ambience, score and fallback patches are original Web Audio synthesis.
+- [WARLORD — Video Game Announcer](https://opengameart.org/content/warlord-video-game-announcer), recorded and produced by VoiceBosch (SoundBiter SFX). Original recordings and adapted clips are [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), separately from the source code. Silence trimmed, tails faded, downmixed to mono, moderately compressed, loudness adjusted, peak limited and encoded to Vorbis. See the shipped notice for the original WAV filenames and source directory. No endorsement implied.
+- 36 clips total 529,886 bytes. The boss warning, other combat effects, monster calls, ambience, score and fallback patches are original Web Audio synthesis.
+
+| WARLORD file            | Bytes | Use      |
+| ----------------------- | ----: | -------- |
+| start.ogg               | 13733 | Active   |
+| rampage.ogg             | 18685 | Reserved |
+| double.ogg              | 17290 | Active   |
+| triple.ogg              | 21141 | Active   |
+| dominating.ogg          | 18126 | Reserved |
+| unstoppable.ogg         | 20400 | Reserved |
+| targetLocked.ogg        | 18646 | Reserved |
+| firstBlood.ogg          | 19047 | Active   |
+| headshot.ogg            | 17270 | Active   |
+| multi.ogg               | 19023 | Active   |
+| lastManStanding.ogg     | 26488 | Reserved |
+| objectiveCompleted.ogg  | 25375 | Reserved |
+| complete.ogg            | 19236 | Active   |
+| missionFailed.ogg       | 20072 | Reserved |
+| missionAccomplished.ogg | 21008 | Reserved |
+| finalStand.ogg          | 19455 | Reserved |
+| annihilation.ogg        | 22494 | Reserved |
+| eradication.ogg         | 20359 | Reserved |
+| targetSecured.ogg       | 20198 | Reserved |
+| over.ogg                | 21353 | Active   |

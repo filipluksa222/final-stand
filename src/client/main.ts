@@ -452,7 +452,7 @@ function leave() {
   action({ type: "leave" });
   finish();
 }
-function scene(mode: Mode, watching = false) {
+function scene(mode: Mode, watching = false, joining = false) {
   if (!graphics) return;
   mixer.fadeTitle();
   disposeMenu?.();
@@ -461,6 +461,7 @@ function scene(mode: Mode, watching = false) {
   game.hidden = false;
   session = graphics(game, settings, mode === "singleplayer" && !watching, {
     watching,
+    joining,
     mixer,
     ping: () => pingMs,
     send: (command) => {
@@ -502,7 +503,7 @@ function join(mode: Mode, choice?: SoloChoice) {
   saveStatus = undefined;
   reason = undefined;
   try {
-    scene(mode);
+    scene(mode, false, choice !== "continue");
     if (mode === "singleplayer") session?.lock();
     renderSession();
     socket.emit(

@@ -10,67 +10,33 @@ https://opengameart.org/content/gun-reload-sound-effects
 https://creativecommons.org/publicdomain/zero/1.0/
 Edited, filtered and mixed mechanical samples for reloads and automatic fire.
 
-Announcements rendered offline and modified with pitch, EQ, dynamics, impact and echoes.
-CMU Flite https://github.com/festvox/flite/blob/master/COPYING
-CMU Arctic RMS https://github.com/marytts/voice-cmu-rms/blob/master/LICENSE.txt
-
-                  Language Technologies Institute
-                     Carnegie Mellon University
-                      Copyright (c) 1999-2017
-                        All Rights Reserved.
-
-  Permission is hereby granted, free of charge, to use and distribute
-  this software and its documentation without restriction, including
-  without limitation the rights to use, copy, modify, merge, publish,
-  distribute, sublicense, and/or sell copies of this work, and to
-  permit persons to whom this work is furnished to do so, subject to
-  the following conditions:
-   1. The code must retain the above copyright notice, this list of
-      conditions and the following disclaimer.
-   2. Any modifications must be clearly marked as such.
-   3. Original authors' names are not deleted.
-   4. The authors' names are not used to endorse or promote products
-      derived from this software without specific prior written
-      permission.
-
-  CARNEGIE MELLON UNIVERSITY AND THE CONTRIBUTORS TO THIS WORK
-  DISCLAIM ALL WARRANTIES WITH REGARD TO THIS SOFTWARE, INCLUDING
-  ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS, IN NO EVENT
-  SHALL CARNEGIE MELLON UNIVERSITY NOR THE CONTRIBUTORS BE LIABLE
-  FOR ANY SPECIAL, INDIRECT OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
-  WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN
-  AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION,
-  ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
-  THIS SOFTWARE.
-
-This voice is free for use for any purpose (commercial or otherwise)
-subject to the pretty light restrictions detailed below.
-
-############################################################################
-###                                                                       ##
-###                     Carnegie Mellon University                        ##
-###                         Copyright (c) 2003                            ##
-###                        All Rights Reserved.                           ##
-###                                                                       ##
-###  Permission to use, copy, modify,  and licence this software and its  ##
-###  documentation for any purpose, is hereby granted without fee,        ##
-###  subject to the following conditions:                                 ##
-###   1. The code must retain the above copyright notice, this list of    ##
-###      conditions and the following disclaimer.                         ##
-###   2. Any modifications must be clearly marked as such.                ##
-###   3. Original authors' names are not deleted.                         ##
-###                                                                       ##
-###  THE AUTHORS OF THIS WORK DISCLAIM ALL WARRANTIES WITH REGARD TO      ##
-###  THIS SOFTWARE, INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY   ##
-###  AND FITNESS, IN NO EVENT SHALL THE AUTHORS BE LIABLE FOR ANY         ##
-###  SPECIAL, INDIRECT OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES            ##
-###  WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN   ##
-###  AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION,          ##
-###  ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF       ##
-###  THIS SOFTWARE.                                                       ##
-###                                                                       ##
-############################################################################
-###                                                                       ##
-###  See http://www.festvox.org/cmu_arctic/ for more details              ##
-###                                                                       ##
-############################################################################
+WARLORD — Video Game Announcer (SoundBiter SFX)
+Recorded and produced by VoiceBosch. Attribution: VoiceBosch.
+https://opengameart.org/content/warlord-video-game-announcer
+Original and adapted recordings: CC BY-SA 4.0
+https://creativecommons.org/licenses/by-sa/4.0/
+Trimmed silence, faded tails, mixed to mono, applied moderate compression,
+loudness adjustment and peak limiting, encoded as 44.1 kHz Ogg Vorbis.
+No endorsement implied. Supplied without warranties. This license applies
+to these recordings independently of the game's source code.
+Original files at https://opengameart.org/sites/default/files/
+01._start.wav -> start.ogg
+02._rampage.wav -> rampage.ogg
+03._double_kill.wav -> double.ogg
+04._triple_kill.wav -> triple.ogg
+05._dominating.wav -> dominating.ogg
+06._unstoppable.wav -> unstoppable.ogg
+07._target_locked.wav -> targetLocked.ogg
+08._first_blood.wav -> firstBlood.ogg
+09._headshot.wav -> headshot.ogg
+13._elimination.wav -> multi.ogg
+15._last_man_standing.wav -> lastManStanding.ogg
+17._objective_completed.wav -> objectiveCompleted.ogg
+19._round_winner.wav -> complete.ogg
+20._mission_failed.wav -> missionFailed.ogg
+22._mission_accomplished.wav -> missionAccomplished.ogg
+23._final_stand.wav -> finalStand.ogg
+24._annihilation.wav -> annihilation.ogg
+26._eradication.wav -> eradication.ogg
+28._target_secured.wav -> targetSecured.ogg
+29._game_over.wav -> over.ogg

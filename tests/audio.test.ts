@@ -475,3 +475,63 @@ it("selects the nearest pursuing enemy around a surviving teammate and reseeds o
   sound.apply({ ...next, tick: next.tick + 1 }, "a");
   expect(mixer.play).toHaveBeenCalledOnce();
 });
+
+it("starts only on fresh admission, never on a restored checkpoint, observer or reconnect", () => {
+  const { frame, mixer } = frames();
+  const sound = soundtrack(mixer);
+  sound.reset(frame, true);
+  sound.reset(frame, true);
+  soundtrack(mixer).reset(frame);
+  soundtrack(mixer).reset(
+    { ...frame, run: { ...frame.run, ticks: 300, phase: "intermission" } },
+    true,
+  );
+  sound.reset({ ...frame, round: 2 }, true);
+  expect(mixer.play.mock.calls.map((c) => c[0])).toEqual(["start"]);
+});
+
+it("uses cumulative local kills across recovery and eight active seconds between headshots", () => {
+  const { frame, mixer, sound } = frames();
+  mixer.play.mockReturnValue(true);
+  let kills = 0;
+  let tick = 0;
+  function kill(head: boolean, streak = 1, owner = "a") {
+    const next = structuredClone(frame);
+    next.tick = ++tick;
+    const player = next.players.a;
+    if (!player) throw Error();
+    if (owner === "a") kills++;
+    player.score.kills = kills;
+    next.eliminations = [{ id: tick, owner, head, streak }];
+    sound.apply(next, "a");
+    sound.apply(next, "a");
+    return next;
+  }
+  kill(true, 1, "b");
+  kill(true);
+  kill(false);
+  const saved = kill(true);
+  sound.reset(saved);
+  kill(true);
+  const rest = { ...saved, run: { ...saved.run, phase: "intermission" as const } };
+  for (let i = 0; i < 300; i++) sound.apply({ ...rest, tick: ++tick }, "a");
+  kill(true);
+  const resumed = kill(true);
+  for (let i = 0; i < 236; i++)
+    sound.apply({ ...resumed, tick: ++tick, eliminations: undefined }, "a");
+  kill(true);
+  kill(true);
+  kill(true, 2);
+  kill(true, 3);
+  kill(true, 4);
+  const calls = mixer.play.mock.calls.map((c) => c[0]);
+  expect(
+    calls.filter((c) =>
+      ["firstBlood", "complete", "headshot", "double", "triple", "multi"].includes(c),
+    ),
+  ).toEqual(["firstBlood", "headshot", "complete", "headshot", "double", "triple", "multi"]);
+  const restored = soundtrack(mixer);
+  restored.reset(saved);
+  restored.apply({ ...saved, tick: saved.tick + 1 }, "a");
+  expect(mixer.play.mock.calls.filter((c) => c[0] === "firstBlood")).toHaveLength(1);
+});

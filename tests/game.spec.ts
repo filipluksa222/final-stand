@@ -1192,8 +1192,8 @@ test("uses one decoded bank and still fires with both pistol takes unavailable",
   await running(page);
   const canvas = page.locator("#game canvas");
   const metrics = () => canvas.evaluate((el) => Reflect.get(el, "metrics").audio);
-  await expect.poll(async () => (await metrics()).decoded).toBe(18);
-  expect(new Set(requests).size).toBe(20);
+  await expect.poll(async () => (await metrics()).decoded).toBe(22);
+  expect(new Set(requests).size).toBe(24);
   await page.keyboard.press("f");
   await expect
     .poll(async () => await canvas.evaluate((el) => Reflect.get(el, "metrics").flashlight))
@@ -1204,6 +1204,6 @@ test("uses one decoded bank and still fires with both pistol takes unavailable",
   await expect
     .poll(async () => await canvas.evaluate((el) => Reflect.get(el, "metrics").flashlight))
     .toBe(false);
-  expect(requests).toHaveLength(20);
+  expect(requests).toHaveLength(24);
   await exit(page);
 });

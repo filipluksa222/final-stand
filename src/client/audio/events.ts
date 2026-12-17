@@ -19,11 +19,22 @@ export function soundtrack(
   let previous: Frame | undefined;
   const enemies = new Map<number, EnemySample>();
   let heartbeat = 0;
+  let headshotCooldown = 0;
   let detail = 0,
     growl = 0;
-  function reset(frame?: Frame) {
+  function reset(frame?: Frame, joining = false) {
+    if (
+      joining &&
+      !previous?.round &&
+      frame?.round === 1 &&
+      !frame.tick &&
+      !frame.run.ticks &&
+      frame.run.phase === "active"
+    )
+      mixer.play("start", "interface", undefined, 5);
     predicted = undefined;
     if (previous) for (const id of Object.keys(previous.players)) mixer.cancelReload?.(id);
+    if (previous?.sessionId !== frame?.sessionId) headshotCooldown = 0;
     previous = frame;
     heartbeat = 0;
     enemies.clear();
@@ -69,11 +80,28 @@ export function soundtrack(
       reset(frame);
       return;
     }
+    if (last.run.phase === "active") headshotCooldown = Math.max(0, headshotCooldown - delta);
     const cue = announcement(frame, local);
     if (bossStart(last, frame)) {
       mixer.play("slam", "enemies", undefined, 6);
       mixer.play("bossWave", "interface", undefined, 6);
-    } else if (cue) mixer.play(cue, "interface", undefined, 5);
+    } else if (cue) {
+      const before = last.players[local]?.score.kills;
+      const kills = frame.players[local]?.score.kills;
+      const fresh = before !== undefined && kills !== undefined && kills > before;
+      const chain = cue === "double" || cue === "triple" || cue === "multi";
+      if (!chain) mixer.play(cue, "interface", undefined, 5);
+      if (fresh && run.phase === "active") {
+        if (chain) mixer.play(cue, "interface");
+        else if (!before) mixer.play("firstBlood", "interface");
+        else if (
+          !headshotCooldown &&
+          frame.eliminations?.some((e) => e.owner === local && e.head)
+        ) {
+          if (mixer.play("headshot", "interface")) headshotCooldown = 8 * config.targetHz;
+        }
+      }
+    }
     if (run.phase !== last.run.phase) {
       if (run.phase === "intermission") mixer.play("complete", "interface", undefined, 5);
       if (run.phase === "active" && !run.bossWave) mixer.play("wave", "interface", undefined, 5);
