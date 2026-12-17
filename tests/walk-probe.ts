@@ -1,5 +1,5 @@
 // Fixed clocks for replaying the owner's sequence without GPU or network noise.
-import { PerspectiveCamera, Scene } from "three";
+import { PerspectiveCamera, Scene, Vector3 } from "three";
 import { followCamera } from "../src/client/game/camera.ts";
 import { controls } from "../src/client/game/input.ts";
 import { Prediction } from "../src/client/game/sync.ts";
@@ -16,7 +16,15 @@ const paths = {
   wall: [7.75, 5],
   blocked: [2, 11],
 } as const;
-export function trace(path: keyof typeof paths, coop: boolean, jitter: boolean, start: string) {
+export function trace(
+  path: keyof typeof paths,
+  coop: boolean,
+  jitter: boolean,
+  start: string,
+  hz = 60,
+  action = "shift",
+  duration = 2200,
+) {
   const sim = new Simulation({ ...balance, spawnDelay: 999 }, () => 0.5);
   const ids = coop ? ["a", "b"] : ["a"];
   sim.start(ids, 0);
@@ -36,6 +44,17 @@ export function trace(path: keyof typeof paths, coop: boolean, jitter: boolean, 
     camera = new PerspectiveCamera(),
     follow = followCamera(camera),
     model = character(new Scene());
+  const hips = model.root.children[0];
+  if (!hips) throw Error();
+  const legs = hips.children.filter((part) => Math.abs(part.position.x) === 0.119);
+  const feet = () =>
+    legs.map((thigh) => {
+      const knee = thigh.children[0];
+      if (!knee) throw Error();
+      const ankle = knee.getObjectByName("ankle");
+      const point = (ankle ?? knee).localToWorld(new Vector3(0, ankle ? 0 : -0.34, -0.035));
+      return { point, thigh: thigh.rotation.x, side: thigh.rotation.z, knee: knee.rotation.x };
+    });
   prediction.reset({ state: body.state, ack: body.ack });
   const queue: { at: number; cmd: Command }[] = [];
   const ticks = [],
@@ -47,12 +66,33 @@ export function trace(path: keyof typeof paths, coop: boolean, jitter: boolean, 
     received = 0;
   const offset = sim.round === 2 ? 500 : 0;
   const idle = start === "idle" ? 1000 : start === "spawn" ? 33 : 0;
-  for (let t = 1; t <= idle + 2200; t++) {
+  for (let t = 1; t <= idle + duration; t++) {
     const ms = t - idle,
       now = t + offset;
-    if (ms === 1) keys.key("KeyW", true);
-    if (ms === 1000) keys.key("ShiftLeft", true);
-    if (ms === 1130) keys.key("ShiftLeft", false);
+    if (ms === 1) {
+      keys.key(["A", "S", "D"].includes(action) ? `Key${action}` : "KeyW", true);
+      if (action === "diagonal") keys.key("KeyD", true);
+      if (action === "toggle") keys.key("KeyC", true);
+      if (action === "hold") keys.key("ControlLeft", true);
+      if (action === "combat") keys.input.aim = true;
+    }
+    if ((ms === 1000 || ms === 1130) && (action === "shift" || action === "ctrl"))
+      keys.key(action === "shift" ? "ShiftLeft" : "ControlLeft", ms === 1000);
+    if (action === "combat" && (ms === 400 || ms === 600))
+      sim.combat(
+        "a",
+        {
+          type: ms === 400 ? "fire" : "reload",
+          tick: sim.tick,
+          seq: ms,
+          sessionId: "s",
+          round: sim.round,
+          yaw: 0,
+          pitch: keys.pitch,
+        },
+        "s",
+        now,
+      );
     while (queue[0] && queue[0].at <= t) {
       const sample = queue.shift();
       if (sample && sim.input("a", sample.cmd, now)) received++;
@@ -84,11 +124,25 @@ export function trace(path: keyof typeof paths, coop: boolean, jitter: boolean, 
     });
     const visual = prediction.visual(remainder, dt);
     model.root.position.set(visual.x, 0, visual.z);
+    if (action === "combat" && t % 50 < dt * 1000) {
+      const frame = sim.frame("s");
+      model.updateWeapon(body.combat.state, frame.shots?.[0]);
+    }
+    const before = performance.now();
     model.pose(prediction.state, dt, keys.pitch, remainder);
+    const poseUs = (performance.now() - before) * 1000;
     follow(visual, 0, keys.pitch, false, 65, dt);
     frames.push({
       ms,
       dt,
+      poseUs,
+      feet: feet(),
+      x: visual.x,
+      hip: hips.position.y,
+      rotation: hips.rotation.x,
+      crouched: prediction.state.crouched,
+      reload: body.combat.state.reload,
+      shots: body.combat.score.shots,
       predicted: prediction.state.z,
       rendered: model.root.position.z,
       camera: camera.position.z,
@@ -98,12 +152,74 @@ export function trace(path: keyof typeof paths, coop: boolean, jitter: boolean, 
     });
     next = jitter
       ? t + (frames.length % 27 === 0 ? 86 : frames.length % 3 === 0 ? 21 : 15)
-      : Math.round((frames.length * 1000) / 60);
+      : Math.round((frames.length * 1000) / hz);
   }
   model.dispose();
   return { ticks, frames };
 }
-if (import.meta.main) {
+export function gaitReport(frames: ReturnType<typeof trace>["frames"]) {
+  const valid = frames.filter((f) => f.ms >= 180);
+  let joint = 0,
+    transition = 0,
+    phase = 0,
+    speed = 0,
+    hip = 0;
+  for (const [i, f] of valid.entries()) {
+    const last = valid[i - 1];
+    if (!last) continue;
+    speed += Math.hypot(f.x - last.x, f.rendered - last.rendered) / f.dt;
+    phase = Math.max(phase, Math.abs(f.phase - last.phase));
+    hip = Math.max(hip, Math.abs(f.hip - last.hip), Math.abs(f.rotation - last.rotation));
+    f.feet.forEach((foot, index) => {
+      const old = last.feet[index];
+      if (!old) throw Error();
+      const delta = Math.max(
+        Math.abs(foot.thigh - old.thigh),
+        Math.abs(foot.knee - old.knee),
+        Math.abs(foot.side - old.side),
+      );
+      joint = Math.max(joint, delta);
+      if (f.ms >= 1000 && f.ms < 1400) transition = Math.max(transition, delta);
+    });
+  }
+  const costs = valid.map((f) => f.poseUs).sort((a, b) => a - b);
+  return {
+    samples: valid.length,
+    speed: speed / (valid.length - 1),
+    phase,
+    hip,
+    joint,
+    transition,
+    floating: valid.filter((f) => f.feet.every((l) => l.point.y > 0.14)).length,
+    low: Math.min(...valid.flatMap((f) => f.feet.map((l) => l.point.y))),
+    correction: Math.max(...valid.map((f) => f.correction)),
+    medianUs: costs[Math.floor(costs.length / 2)],
+  };
+}
+if (import.meta.main && process.argv.includes("--gait")) {
+  for (const hz of [30, 60, 144, 240, 0])
+    for (const action of [
+      "walk",
+      "shift",
+      "ctrl",
+      "A",
+      "D",
+      "S",
+      "toggle",
+      "hold",
+      "diagonal",
+      "combat",
+    ]) {
+      const run = trace("open", false, !hz, "fresh", hz, action, action === "walk" ? 10000 : 2200);
+      console.log(
+        hz,
+        action,
+        JSON.stringify(gaitReport(run.frames), (_, v) =>
+          typeof v === "number" ? +v.toFixed(5) : v,
+        ),
+      );
+    }
+} else if (import.meta.main) {
   for (const path of Object.keys(paths) as (keyof typeof paths)[]) {
     for (const jitter of [false, true]) {
       const runs = [false, true].flatMap((coop) =>

@@ -135,9 +135,11 @@ export function character(scene: T.Scene, accent = 0) {
     part(thigh, 0x25353b, side * 0.088, -0.2, 0, 0.08, 0.16, 0.18);
     const knee = joint(thigh, 0, -0.39, 0);
     part(knee, 0x2a373f, 0, -0.158, 0, 0.167, 0.37, 0.197);
-    part(knee, boot, 0, -0.34, -0.035, 0.19, 0.2, 0.28);
+    const ankle = joint(knee, 0, -0.34, 0);
+    ankle.name = "ankle";
+    part(ankle, boot, 0, 0, -0.035, 0.19, 0.2, 0.28);
     part(knee, leather, 0, -0.25, 0, 0.2, 0.05, 0.23);
-    return { side, arm, elbow, thigh, knee };
+    return { side, arm, elbow, thigh, knee, ankle };
   });
   // One draw per articulated part, including only the equipped model.
   const meshes = Array.from(groups, ([parent, parts]) => {
@@ -160,6 +162,13 @@ export function character(scene: T.Scene, accent = 0) {
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.y = 0.018;
   root.add(shadow);
+  let lastX = 0,
+    lastZ = 0,
+    placed = false,
+    forward = 0,
+    right = 0,
+    run = 0,
+    bend = 0;
   let crouch = 0,
     phase = 0,
     time = 0;
@@ -217,25 +226,36 @@ export function character(scene: T.Scene, accent = 0) {
     if (kick && !dodge) {
       pitch = shotPitch;
     }
-    crouch = T.MathUtils.damp(crouch, p.crouched ? 1 : 0, 18, dt);
-    const sprint = p.mode === "sprint";
-    const moving = sprint || p.mode === "walk";
+    // Follow the displayed path after interpolation and collision. A reset or
+    // teleport establishes a new origin without counting it as a stride.
+    const dx = root.position.x - lastX,
+      dz = root.position.z - lastZ;
+    const distance = placed && dt > 0 ? Math.hypot(dx, dz) : 0;
+    lastX = root.position.x;
+    lastZ = root.position.z;
+    placed = true;
+    const travel = !dodge && distance > 0.00001 && distance <= dt * 12 + 0.02;
+    const angle = Math.atan2(dx, -dz) + root.rotation.y;
+    right = T.MathUtils.damp(right, travel ? Math.sin(angle) : 0, 24, dt);
+    forward = T.MathUtils.damp(forward, travel ? Math.cos(angle) : 0, 24, dt);
+    run = T.MathUtils.damp(run, p.mode === "sprint" ? 1 : 0, 13, dt);
+    bend = T.MathUtils.damp(bend, p.crouched ? 1 : 0, 20, dt);
+    crouch = T.MathUtils.damp(crouch, bend, 20, dt);
     time += dt;
-    if (moving) phase += dt * (sprint ? 15 : 10);
-    const direction = (p.travel ?? 0) / 1000;
-    const lateral = moving ? Math.sin(direction) : 0,
-      longitudinal = Math.cos(direction);
-    const stride = moving ? Math.sin(phase) : 0;
+    if (travel) phase += distance * (2.5 - 0.18 * run + 1.1 * crouch);
+    const weight = Math.min(1, Math.hypot(right, forward));
+    const stride = Math.sin(phase);
+    const reach = stride * (0.27 + 0.055 * run - 0.09 * crouch);
     const roll = dodge ? 1 - (p.dodgeLeft + 1 - alpha) / movement.dodgeTicks : 0;
     const tuck = Math.sin(roll * Math.PI);
     hips.position.y =
-      0.84 -
+      0.807 -
       movement.crouchDrop * crouch +
-      0.009 * Math.sin(time * 3) +
-      0.04 * Math.abs(stride) -
+      0.005 * Math.sin(time * 3) -
+      reach * reach * weight * 0.78 -
       0.2 * tuck;
     hips.rotation.x = -2 * Math.PI * roll;
-    chest.rotation.x = -(sprint ? 0.31 : 0.065) - 0.18 * crouch - tuck * 0.78;
+    chest.rotation.x = -0.065 - run * 0.245 - 0.18 * crouch - tuck * 0.78;
     if (dodge) {
       // Keep the head above the floor as the torso passes through the inverted pose.
       hips.position.y = Math.max(
@@ -243,25 +263,34 @@ export function character(scene: T.Scene, accent = 0) {
         0.2 - 0.91 * Math.cos(hips.rotation.x + chest.rotation.x),
       );
     }
-    chest.rotation.y = p.aiming ? 0.16 : stride * 0.12 - strike * 0.43;
-    chest.rotation.z = hit * 0.18 + stride * 0.035;
+    chest.rotation.y = p.aiming ? 0.16 : weight * stride * 0.12 - strike * 0.43;
+    chest.rotation.z = hit * 0.18 + weight * stride * 0.035;
     chest.rotation.x += hit * 0.13 + 0.013 * Math.sin(time * 2.8);
     head.rotation.y = -chest.rotation.y * 0.7;
     head.rotation.x = p.aiming ? pitch : 0;
-    for (const { side, arm, elbow, thigh, knee } of limbs) {
-      const swing = side * stride * longitudinal;
-      // Shorten the inward step so a side shuffle never crosses the planted foot.
-      const across = stride * lateral;
-      thigh.rotation.z = side * across * (across < 0 ? 0.035 : sprint ? 0.34 : 0.22);
-      thigh.rotation.y = -lateral * 0.24;
-      thigh.rotation.x = 1.08 * crouch + swing * (sprint ? 0.88 : 0.55) + tuck * 1.35;
-      knee.rotation.x =
-        -2.06 * crouch -
-        Math.max(0, -side * Math.cos(phase)) * (moving ? (sprint ? 1.12 : 0.58) : 0) -
-        tuck * 1.55;
-      arm.rotation.x = p.aiming ? 1.14 + pitch : -swing * (sprint ? 0.86 : 0.44) + tuck * 1.1;
+    for (const { side, arm, elbow, thigh, knee, ankle } of limbs) {
+      const swing = side * stride * forward;
+      // Two-link inverse kinematics. Tilt the leg plane for side steps,
+      // alternate the planted boot, and keep both soles parallel to the floor.
+      const across = reach * right;
+      const x = side * across * (across < 0 ? 0.23 : 0.8);
+      const z = side * reach * forward;
+      const lift =
+        Math.max(0, side * Math.cos(phase)) ** 2 * weight * (0.105 + 0.05 * run - 0.04 * crouch);
+      const y = hips.position.y - 0.1 - lift;
+      const vertical = Math.hypot(y, x);
+      const length = Math.min(0.73, Math.hypot(vertical, z));
+      const flex = Math.acos(
+        T.MathUtils.clamp((length * length - 0.39 ** 2 - 0.34 ** 2) / (2 * 0.39 * 0.34), -1, 1),
+      );
+      const hip =
+        Math.atan2(z, vertical) + Math.atan2(0.34 * Math.sin(flex), 0.39 + 0.34 * Math.cos(flex));
+      thigh.rotation.set(hip + tuck * 1.35, 0, Math.atan2(x, y), "ZXY");
+      knee.rotation.x = -flex - tuck * 1.55;
+      ankle.rotation.set(-hip + flex, 0, -thigh.rotation.z, "XYZ");
+      arm.rotation.x = p.aiming ? 1.14 + pitch : -swing * (0.44 + run * 0.42) + tuck * 1.1;
       arm.rotation.y = p.aiming ? side * 0.32 : 0;
-      elbow.rotation.x = p.aiming ? 0.72 : (sprint ? 1.22 : 0.32) + tuck;
+      elbow.rotation.x = p.aiming ? 0.72 : 0.32 + run * 0.9 + tuck;
       if (side === -1 && !dodge && (current !== "pistol" || reloadLeft)) {
         arm.rotation.x = 1.13 + pitch - 0.44 * dip;
         arm.rotation.y = -0.75;
@@ -282,7 +311,8 @@ export function character(scene: T.Scene, accent = 0) {
       hips.position.y = dead ? 0.21 : 0.84 - weight * 0.4;
       chest.rotation.x = dead ? 0 : -weight * (0.58 + 0.065 * Math.sin(time * 6));
       head.rotation.x = -0.28 * weight;
-      for (const { arm, thigh, knee, side } of limbs) {
+      for (const { arm, thigh, knee, side, ankle } of limbs) {
+        ankle.rotation.set(0, 0, 0);
         thigh.rotation.y = thigh.rotation.z = 0;
         thigh.rotation.x = weight * (rescuing && side === 1 ? 1.28 : 0.15);
         knee.rotation.x = -1.65 * weight;
