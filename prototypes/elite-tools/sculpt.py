@@ -247,6 +247,8 @@ def bake(directory,rig,body,stride):
     motion.LENGTH = {k: v*stride.BAKE for k,v in stride.LENGTH.items()}
     motion.pose = stride.pose
     motion.animate(rig,body)
+    if hasattr(stride, "pressure"):
+        stride.pressure(rig)
     scene.frame_set(1)
     scene.frame_end = motion.LENGTH['Idle']
     scene.render.filepath = '//elite-render.png'

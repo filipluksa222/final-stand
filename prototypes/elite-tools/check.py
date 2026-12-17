@@ -119,6 +119,10 @@ def validate(HERE,kind,impact_frame,cooldown,roll,max_height,sac=False):
     feet = [rigid('Foot.L',True),rigid('Foot.R',True)]
     hand = rigid('Hand.L')
     back = rigid('Chest')
+    # Include the weighted transition from the thorax into the lumbar spine.
+    torso = [i for i,v in enumerate(bodies[0].data.vertices) if any(
+        g.group==bodies[0].vertex_groups["Chest"].index and g.weight>.5 for g in v.groups)]
+    assert len(bodies)==1 and torso
     weight_error = max(abs(sum(g.weight for g in v.groups)-1) for o in bodies for v in o.data.vertices)
     root = np.array(rig.matrix_world)
     report = dict(source_reopened=True,finite_geometry=True,triangles=triangles,materials=len(bpy.data.materials),
@@ -207,7 +211,8 @@ def validate(HERE,kind,impact_frame,cooldown,roll,max_height,sac=False):
                 assert min(pressure)<.55
             assert result['settled_error']<.0001
             result.update(end_back_clearance=p[back,2].min(),foot_error=max(heels))
-            assert min(p[back,2].min(),p[rigid('Head'),2].min())<.015 and max(heels)<.001
+            result.update(end_torso_clearance=p[torso,2].min())
+            assert min(p[torso,2].min(),p[rigid('Head'),2].min())<.002 and max(heels)<.001
             assert height[-1]<max_height and abs(ground[-1])<.001
         print(name,frames,'frames OK',flush=True)
         report['clips'][name]=result
