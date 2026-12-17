@@ -1,0 +1,70 @@
+{
+  "browser": "156.0.8078.79",
+  "clip": "Run",
+  "results": [
+    {
+      "device": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "preset": "high",
+      "variant": "toxic",
+      "count": 1,
+      "size": [960, 540],
+      "aa": true,
+      "calls": 6,
+      "triangles": 5720,
+      "bytes": 445768,
+      "textureBytes": 5951248,
+      "start": {
+        "geometries": 0,
+        "textures": 1
+      },
+      "active": {
+        "geometries": 6,
+        "textures": 6
+      },
+      "end": {
+        "geometries": 0,
+        "textures": 1
+      },
+      "callbacks": [
+        0.6000000000349246, 0.5, 0.5, 0.3999999999650754, 0.29999999998835847, 0.3999999999650754,
+        0.3999999999650754, 1
+      ],
+      "sync": [
+        13.600000000034925, 12.5, 12.700000000011642, 12.099999999976717, 38.70000000001164, 15,
+        9.099999999976717, 9.700000000011642
+      ]
+    },
+    {
+      "device": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "preset": "low",
+      "variant": "toxic",
+      "count": 16,
+      "size": [691, 388],
+      "aa": false,
+      "calls": 6,
+      "triangles": 91520,
+      "bytes": 451588,
+      "textureBytes": 5951248,
+      "start": {
+        "geometries": 0,
+        "textures": 1
+      },
+      "active": {
+        "geometries": 6,
+        "textures": 6
+      },
+      "end": {
+        "geometries": 0,
+        "textures": 1
+      },
+      "callbacks": [
+        0.40000000002328306, 0.5, 0.40000000002328306, 0.19999999995343387, 0.40000000002328306,
+        0.3999999999650754, 1.2000000000116415, 0.5
+      ],
+      "sync": [
+        87.20000000001164, 76.89999999996508, 42.300000000046566, 78.19999999995343,
+        76.10000000003492, 86.29999999998836, 95.80000000004657, 60.5
+      ]
+    }
+  ]
+}
