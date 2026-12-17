@@ -84,16 +84,16 @@ test.each([1, 2])("sustained capacity includes both wave 30 bosses with %i seats
   expect(sim.waves.active.every((e) => grid(e.type).clear(e, e))).toBe(true);
   expect(sim.waves.run.pending).toBeGreaterThan(0);
 });
-test("authoritative per-seat chains count exactly three seconds with no wallet changes", () => {
+test("authoritative per-seat chains include the four-second deadline and exclude administrative skips", () => {
   const a = new KillChain(),
     b = new KillChain();
-  expect([a.record(10), b.record(10), a.record(100), a.record(101), a.record(192)]).toEqual([
+  expect([a.record(10), b.record(10), a.record(130), a.record(131), a.record(252)]).toEqual([
     1, 1, 2, 3, 1,
   ]);
   const sim = new Simulation();
   sim.start(["a", "b"], 0);
   const frame = sim.frame("s");
-  for (const [i, cue] of ["kill", "double", "triple", "multi", "multi"].entries()) {
+  for (const [i, cue] of ["kill", "double", "triple", "multi", "dominating"].entries()) {
     frame.eliminations = [{ id: i, owner: "b", streak: i + 1 }];
     expect(announcement(frame, "a")).toBeUndefined();
     expect(announcement(frame, "b")).toBe(cue);

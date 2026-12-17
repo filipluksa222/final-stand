@@ -57,7 +57,8 @@ type Pickup = NonNullable<Frame["pickups"]>[number];
 function collect({ type, boss }: Loot, combat: Combat, random: () => number, pickup: Pickup) {
   const state = combat.state;
   if (isPower(type)) {
-    const effects = (state.effects ??= {});
+    state.effects ??= {};
+    const effects = state.effects;
     if (type === "rapidFire" && !effects.rapidFire) state.credit = 0;
     effects[type] = durations[type];
     if (type === "instantReload") finishReload(state);

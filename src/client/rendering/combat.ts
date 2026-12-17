@@ -7,9 +7,11 @@ import { element } from "../ui/element.ts";
 import { money, translate } from "../ui/language.ts";
 import type { Preferences } from "../ui/settings.ts";
 import { feedback } from "./feedback.ts";
+import { lootHud } from "./loot.ts";
 import { quality } from "./quality.ts";
 import { walkers } from "./walkers.ts";
 export function combatView(scene: T.Scene, container: HTMLElement, settings: Preferences) {
+  const loot = lootHud();
   const marker = element("hitmarker");
   const point = new T.Vector3();
   const horde = walkers(scene, container, settings);
@@ -137,11 +139,12 @@ export function combatView(scene: T.Scene, container: HTMLElement, settings: Pre
       element("funds"),
       `${t.funds} · ${money(settings.language, frame.players[local]?.balance ?? 0)}`,
     );
-    setText(element("magazine"), String(state.magazine));
+    setText(element("magazine"), state.effects?.unlimitedAmmo ? "∞" : String(state.magazine));
     setText(element("reserve"), String(state.reserve));
     if (element("reloading").hidden === !!state.reload) element("reloading").hidden = !state.reload;
-    const hasAmmo = !!(state.magazine || state.reserve);
+    const hasAmmo = !!(state.effects?.unlimitedAmmo || state.magazine || state.reserve);
     if (element("empty").hidden !== hasAmmo) element("empty").hidden = hasAmmo;
+    loot.apply(frame, local, reset);
     alerts.apply(frame, local, reset);
     horde.apply(frame, reset);
     for (const shot of frame.shots ?? []) {
@@ -165,6 +168,7 @@ export function combatView(scene: T.Scene, container: HTMLElement, settings: Pre
   }
   function draw(camera: T.PerspectiveCamera, dt: number) {
     alerts.draw(camera, dt);
+    loot.draw(camera, dt);
     horde.draw(camera, dt);
     shards.count = 0;
     for (const fx of effects) {
@@ -217,11 +221,13 @@ export function combatView(scene: T.Scene, container: HTMLElement, settings: Pre
       fx.group.visible = false;
     }
     shards.count = 0;
+    loot.clear();
     alerts.clear();
     horde.clear();
   }
   function dispose() {
     clear();
+    loot.dispose();
     alerts.dispose();
     horde.dispose();
     for (const { group, text } of effects) {

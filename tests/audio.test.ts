@@ -413,6 +413,13 @@ it("preempts lesser speech, suppresses repeats and leaves no queue on mute", () 
     "triple",
     "double",
     "multi",
+    "dominating",
+    "rampage",
+    "unstoppable",
+    "annihilation",
+    "eradication",
+    "finalStand",
+    "rampage",
     "bossWave",
     "bossWave",
     "multi",
@@ -420,7 +427,7 @@ it("preempts lesser speech, suppresses repeats and leaves no queue on mute", () 
     mixer.play(cue, "interface");
     expect(live()).toBe(1);
   }
-  expect(sources).toHaveLength(4);
+  expect(sources).toHaveLength(10);
   mixer.configure({ ...defaults, muted: true });
   mixer.configure(defaults);
   expect(live()).toBe(0);

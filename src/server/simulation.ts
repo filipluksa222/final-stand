@@ -1,4 +1,5 @@
 import { randomInt } from "node:crypto";
+import { chainBonus, chainWindow } from "../shared/chains.ts";
 import { effective, maximum, openingReserve, slots, tickEffects } from "../shared/combat.ts";
 import { config } from "../shared/config.ts";
 import { economy, type Receipt } from "../shared/economy.ts";
@@ -18,6 +19,7 @@ import {
 import { world } from "../shared/world.ts";
 import type { Boundary } from "./checkpoint.ts";
 import { Combat } from "./combat.ts";
+import type { Wallet } from "./economy.ts";
 import { reward, transact } from "./economy.ts";
 import { Field } from "./field.ts";
 import { distance, grid, visible } from "./navigation.ts";
@@ -56,12 +58,30 @@ function valid(value: unknown): value is Command {
 }
 
 export class KillChain {
-  private last = -Infinity;
+  private deadline = -1;
   private count = 0;
-  record(tick: number) {
-    this.count = tick - this.last <= 3 * config.targetHz ? this.count + 1 : 1;
-    this.last = tick;
+  private window = 0;
+  total = 0;
+  paid = 0;
+  record(tick: number, sniper = false, wallet?: Wallet) {
+    if (tick > this.deadline) this.count = this.total = 0;
+    const previous = this.count;
+    this.count = Math.min(previous + 1, Math.floor(Number.MAX_SAFE_INTEGER / 2) - 30);
+    this.window = chainWindow(sniper);
+    this.deadline = tick + this.window;
+    this.paid = wallet?.earn(chainBonus(this.count) - chainBonus(previous)) ?? 0;
+    this.total += this.paid;
     return this.count;
+  }
+  view(tick: number) {
+    if (this.count < 2 || tick > this.deadline) return;
+    return {
+      count: this.count,
+      remaining: this.deadline - tick,
+      window: this.window,
+      total: this.total,
+      paid: this.paid,
+    };
   }
 }
 class Body {
@@ -406,15 +426,17 @@ export class Simulation {
     return true;
   }
 
-  private killed(enemy: Walker, id: string, head = false) {
+  private killed(enemy: Walker, id: string, head = false, sniper = false) {
     const owner = this.bodies.get(id);
     if (owner) {
-      const streak = owner.chain.record(this.tick);
+      const streak =
+        owner.life === "dead" ? 1 : owner.chain.record(this.tick, sniper, owner.combat.wallet);
       if (this.eliminations.length >= activeCaps.coop) this.eliminations.shift();
       this.eliminations.push({
         id: enemy.id,
         owner: id,
         streak,
+        ...(streak >= 2 ? { paid: owner.chain.paid, total: owner.chain.total } : {}),
         ...(head ? { head: true } : {}),
         ...(enemy.type === "boss" ? { boss: true } : {}),
       });
@@ -463,6 +485,7 @@ export class Simulation {
       if (body.combat.state.health) continue;
       if (this.over || (body.life === "downed" && !--body.bleed)) {
         if (body.life !== "dead") body.combat.score.deaths++;
+        if (body.life !== "dead") body.chain = new KillChain();
         this.removeEffects(body);
         body.life = "dead";
         body.bleed = body.revive = 0;
@@ -543,7 +566,7 @@ export class Simulation {
           this.waves.active,
           now,
           this.combatRandom,
-          (enemy, head) => this.killed(enemy, id, head),
+          (enemy, head, sniper) => this.killed(enemy, id, head, sniper),
           (intent) => {
             if (phase === "active") this.field.launch(id, body.state, body.combat.state, intent);
           },
@@ -564,6 +587,7 @@ export class Simulation {
         () => {
           this.field.clearCombat();
           for (const [id, body] of this.bodies) {
+            body.chain = new KillChain();
             const respawn = !this.alive(id) || !body.combat.state.health;
             body.combat.wallet.complete(this.waves.run.completed, respawn);
             const score = body.combat.score,
@@ -639,6 +663,7 @@ export class Simulation {
       players[id] = {
         state: { ...body.state },
         ack: body.ack,
+        chain: body.chain.view(this.tick),
         combatAck: body.combat.ack,
         ...(body.combat.recoil.pitch || body.combat.recoil.heat
           ? { recoil: { ...body.combat.recoil } }

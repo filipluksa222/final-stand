@@ -1,3 +1,5 @@
+import { chainCalls } from "../../shared/chains.ts";
+
 // Original mono patches. Each layer sweeps from start to end with a filtered noise component.
 type Layer = [
   start: number,
@@ -245,12 +247,17 @@ export const patches = {
     [330, 290, 0.8, 0.03, 0.11, 0.64],
   ],
 } satisfies Record<string, Layer[]>;
-export type Cue = keyof typeof patches;
+export type Cue = keyof typeof patches | keyof typeof import("../../shared/chains.ts").chainCalls;
 export type Bed = "day" | "night" | "pulse" | "tension" | "menu" | "rest";
 const rate = 22050;
 const tau = Math.PI * 2;
 export function synth(ctx: BaseAudioContext, name: Cue | Bed) {
-  const layers: Layer[] = name in patches ? patches[name as Cue] : [];
+  const layers: Layer[] =
+    name in patches
+      ? patches[name as keyof typeof patches]
+      : name in chainCalls
+        ? patches.multi
+        : [];
   const forest = name === "day" || name === "night";
   const duration = forest
     ? name === "day"

@@ -176,3 +176,48 @@ test("co-op first collector owns the effect, frozen on suspend and across interm
   expect(sim.snapshot("s").players.a?.combat.effects?.adrenaline).toBe(298);
   expect(sim.waves.run.phase).toBe("intermission");
 });
+
+import { KillChain } from "../src/server/simulation.ts";
+import { chainBonus, chainCall, chainCalls } from "../src/shared/chains.ts";
+
+test("only sniper eliminations extend the next inclusive window, with personal payouts", () => {
+  const chain = new KillChain(),
+    c = new Combat();
+  c.state.effects = { doubleCash: 450 };
+  const record = (tick: number, sniper = false) => chain.record(tick, sniper, c.wallet);
+  record(0);
+  c.state.weapon = "sniper";
+  expect(record(121, true)).toBe(1);
+  expect(record(301)).toBe(2);
+  expect(chain.view(301)).toMatchObject({ total: 5, paid: 5, remaining: 120 });
+  expect(record(421, true)).toBe(3);
+  expect(record(602)).toBe(1);
+  expect(c.score.earnings).toBe(10);
+});
+test("WARLORD thresholds, incremental and cumulative bonus beyond ten", () => {
+  const c = new Combat(),
+    chain = new KillChain();
+  const amounts = [0, 5, 10, 15, 20, 25, 30, 40, 50, 60];
+  const names = [
+    "DOUBLE KILL",
+    "TRIPLE KILL",
+    "ELIMINATION",
+    "DOMINATING",
+    "RAMPAGE",
+    "UNSTOPPABLE",
+    "ANNIHILATION",
+    "ERADICATION",
+    "FINAL STAND",
+  ];
+  for (let n = 1; n <= 100; n++) {
+    const before = c.score.earnings;
+    chain.record(n, false, c.wallet);
+    const expected = amounts[n - 1] ?? 60 + 2 * (n - 10);
+    expect(chainBonus(n)).toBe(expected);
+    expect(c.score.earnings).toBe(expected);
+    expect(chain.paid).toBe(expected - before);
+    const call = chainCall(n);
+    expect(call && chainCalls[call]).toBe(names[Math.min(n, 10) - 2]);
+  }
+  expect([15, 20, 50, 100].map(chainBonus)).toEqual([70, 80, 140, 240]);
+});

@@ -1,7 +1,7 @@
+import { chainCalls } from "../../shared/chains.ts";
 import { effective, type Weapon } from "../../shared/combat.ts";
 import { config } from "../../shared/config.ts";
 import { type EnemySample, unpack } from "../../shared/enemies.ts";
-import { drops } from "../../shared/equipment.ts";
 import type { Frame } from "../../shared/protocol.ts";
 import { announcement, bossStart, broken, criticalHealth, hitKind } from "../game/feedback.ts";
 import { daylight } from "../rendering/sky.ts";
@@ -89,11 +89,13 @@ export function soundtrack(
       const before = last.players[local]?.score.kills;
       const kills = frame.players[local]?.score.kills;
       const fresh = before !== undefined && kills !== undefined && kills > before;
-      const chain = cue === "double" || cue === "triple" || cue === "multi";
+      const chain = cue in chainCalls;
       if (!chain) mixer.play(cue, "interface", undefined, 5);
       if (fresh && run.phase === "active") {
-        if (chain) mixer.play(cue, "interface");
-        else if (!before) mixer.play("firstBlood", "interface");
+        if (chain) {
+          if (frame.eliminations?.some((e) => e.owner === local && e.streak >= 2 && e.streak <= 10))
+            mixer.play(cue, "interface");
+        } else if (!before) mixer.play("firstBlood", "interface");
         else if (
           !headshotCooldown &&
           frame.eliminations?.some((e) => e.owner === local && e.head)
@@ -186,7 +188,8 @@ export function soundtrack(
         )
           mixer.play("chamber", "weapons", state, 3, speed, id, combat.weapon);
       }
-      if (!combat.magazine && old.combat.magazine) mixer.play("empty", "weapons", state);
+      if (!combat.effects?.unlimitedAmmo && !combat.magazine && old.combat.magazine)
+        mixer.play("empty", "weapons", state);
       const mode = state.mode;
       if (mode === "dodge" && (old.state.mode !== mode || state.dodgeLeft > old.state.dodgeLeft))
         mixer.play("dodge", "environment", state, 3);
@@ -249,15 +252,8 @@ export function soundtrack(
     for (const zone of frame.hazards)
       if (!last.hazards.some((h) => h.id === zone.id) || crossed(32, zone.id))
         mixer.play("toxic", "environment", zone, 2);
-    for (const item of last.loot) {
-      if (item.remaining <= delta || frame.loot.some((l) => l.id === item.id)) continue;
-      if (
-        Object.values(frame.players).some(
-          ({ state }) => Math.hypot(item.x - state.x, item.z - state.z) <= drops.reach + 0.5,
-        )
-      )
-        mixer.play("pickup", "interface", item, 3);
-    }
+    if (frame.pickups?.some((p) => p.owner === local))
+      mixer.play("pickup", "interface", undefined, 3);
   }
   return { reset, music, apply, predict };
 }

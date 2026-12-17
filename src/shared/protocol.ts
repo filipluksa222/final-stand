@@ -1,4 +1,5 @@
 import type { Hit, Point } from "./aim.ts";
+import type { ChainView } from "./chains.ts";
 import type { CombatState } from "./combat.ts";
 import { config } from "./config.ts";
 import type { Receipt, Transaction } from "./economy.ts";
@@ -51,7 +52,15 @@ export interface Shot {
 export interface Frame extends Snapshot {
   pickups?: { owner: string; type: Loot["type"]; amount: number; grenade?: Grenade }[];
   shots?: Shot[];
-  eliminations?: { id: number; owner: string; streak: number; boss?: boolean; head?: boolean }[];
+  eliminations?: {
+    id: number;
+    owner: string;
+    streak: number;
+    paid?: number;
+    total?: number;
+    boss?: boolean;
+    head?: boolean;
+  }[];
 }
 
 export type Life = "alive" | "downed" | "dead";
@@ -99,6 +108,7 @@ export interface Snapshot {
   players: Record<
     string,
     {
+      chain?: ChainView;
       ack: number;
       recoil?: Recoil;
       combatAck?: number;

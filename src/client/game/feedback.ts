@@ -1,3 +1,4 @@
+import { chainCall, chainCalls } from "../../shared/chains.ts";
 import { type CombatState, maximum } from "../../shared/combat.ts";
 import { tuning } from "../../shared/equipment.ts";
 import type { Frame, Shot } from "../../shared/protocol.ts";
@@ -28,9 +29,7 @@ export function hitKind(hit: NonNullable<Shot["hit"]>) {
   return hit.zone === "head" && !hit.mixed ? "head" : hit.critical ? "critical" : "hit";
 }
 export const announcements = {
-  double: "Double Kill",
-  triple: "Triple Kill",
-  multi: "Elimination",
+  ...chainCalls,
   bossKill: "Boss eliminated",
   headKill: "Headshot kill",
   kill: "Elimination",
@@ -38,17 +37,7 @@ export const announcements = {
 export function announcement(frame: Frame, id: string) {
   const event = frame.eliminations?.findLast((e) => e.owner === id);
   if (!event) return;
-  return event.streak >= 4
-    ? "multi"
-    : event.streak === 3
-      ? "triple"
-      : event.streak === 2
-        ? "double"
-        : event.boss
-          ? "bossKill"
-          : event.head
-            ? "headKill"
-            : "kill";
+  return chainCall(event.streak) ?? (event.boss ? "bossKill" : event.head ? "headKill" : "kill");
 }
 
 export function bossStart(last: Frame, frame: Frame) {
