@@ -50,7 +50,7 @@ shader(enamel)['Base Color'].default_value = (.53, .42, .27, 1)
 
 # Thin mottled membrane. Reuse the skin normal and carry uneven fluid
 # color, inflamed edges and necrosis in the vertex channel.
-sac = finish('Bile membrane', (.49,.43,.134))
+sac = finish('Bile membrane', (.45,.394,.139))
 shader(sac)['Roughness'].default_value = .46
 tree = sac.node_tree
 normal = tree.nodes.new('ShaderNodeNormalMap')
@@ -65,7 +65,7 @@ scar = (.67, .5, .42)
 red = (.47, .12, .104)
 wine = (.19, .035, .055)
 black = (.024, .012, .018)
-bone = (.54, .52, .45)
+bone = (.51, .49, .38)
 ash = (.87, .92, .57)
 bruise = (.65, .42, .32)
 white = (1, 1, 1)
@@ -74,8 +74,8 @@ white = (1, 1, 1)
 # Omit buried end caps on tapered tendons and overlapping limb sections.
 build_mesh = mesh
 def mesh(name, mat, vertices, faces, smooth=False):
-    if name in ('Arm','Leg','Body','Hand','Neck','Bursa','Feature','Split','Smock',
-                'Ulcer','Mandible','Maxilla') and mat!=sac and len(faces)>3:
+    if name in ('Arm','Leg','Body','Hand','Neck','Bursa','Feature','Split',
+                'Ulcer','Mandible','Maxilla') and mat not in (sac,cloth) and len(faces)>3:
         if len(faces[-1])<=5 and mat!=enamel:
             faces = faces[:-2]
         elif name in ('Arm','Leg','Neck','Hand','Body','Bursa'):
@@ -120,9 +120,11 @@ def blister(name, x, y, z, radius, length=1.12, n=6):
     if radius<5:
         n = 5
     profile = [(-.93,.44),(-.32,1),(.48,.84),(.94,.36)]
+    if radius<3.6:
+        profile = [(-.93,.36),(0,1),(.91,.42)]
     mass(name,sac,[(z+h*length*radius,x+h*radius*.18,y,w*radius,w*radius*.91)
                    for h,w in profile],n,
-         lambda i,p: pigment([.067,.32,.72,.95][i//n]*random.uniform(.53,1)))
+         lambda i,p: pigment([.032,.24,.63,.77][i//n]*random.uniform(.46,1)))
 
 
 # Carve the Brute-style returning mouth into a narrower, canted skull.
@@ -184,8 +186,8 @@ for top, rim in enumerate([lower,upper]):
         h = (3.15 if abs(i)==4 else random.uniform(1.65,2.77)) + .45*top
         levels = [(z+sign*.17,x,y,.95,.8),(z-sign*h,x+.09*i,y-.49,.47 if abs(i)!=4 else .18,.35)]
         mass(name,enamel,levels[::-1] if top else levels,4,
-             lambda k,p: bone if (k<5)==bool(top) else (.36,.29,.21))
-mass('Mandible',wet,[(187,1,-37,4,4),(189,1,-37,6,5),(190.8,1,-36,4,4)],8,(.29,.075,.088))
+             lambda k,p: bone if (k<5)==bool(top) else (.25,.19,.12))
+mass('Mandible',wet,[(187,1,-37,4,4),(189,1,-37,6,5),(191.4,1,-36,2,2.4)],8,(.21,.045,.066))
 line('Mandible',wet,[(1,-41,189.5,.15),(1,-38,190.4,.28),(0,-34,190,.1)],wine)
 # Sunken nostrils, cartilage and split brow. The right eye is nearly buried.
 mass('Bridge',skin,[(198,0,-42,2,1.5),(199,-.5,-42,4,2.7),(202,-1,-41,2.5,4.2),
@@ -245,19 +247,29 @@ for s in [-1,1]:
 belly = [(95,3,-8,9,9),(99,4,-10,15,15),(107,5,-11,19,19),
          (115,5,-10,20,20),(124,4,-8,19,18),(132,3,-7,15,14),(139,1,-6,10,9)]
 def membrane(i,p):
-    return pigment([.025,.067,.23,.47,.36,.15,.035][i//14]*random.uniform(.52,1))
+    band = i//14
+    if band in (0,1,6) or i%14 in (7,8,9,10):
+        return (.096,.037,.063)
+    return pigment([0,0,.26,.45,.32,.12,0][band]*random.uniform(.34,1))
 mass('Bursa',sac,belly,14,membrane)
-for j,angle in enumerate([-.98,-.38,.26,.95,1.66]):
-    path = []
-    for i,(z,x,y,w,d) in enumerate(belly):
-        a = angle+.15*math.sin(1.7*i+j)
-        path.append((x+w*.99*math.sin(a),y-d*.99*math.cos(a),z,
-                     [.1,.38,.55,.69,.65,1.2,.31][i]))
-    line('Bursa',wet,path,wine if j%2 else (.27,.14,.08))
-    for k in (2,4):
-        x,y,z,_ = path[k]
-        line('Bursa',wet,[(x,y,z,.42),(x+3*math.cos(angle),y+3*math.sin(angle),z-3,.34),
-              (x+5*math.cos(angle),y+5*math.sin(angle),z-7,.08)],wine,3)
+
+def vessel(path, color):
+    points = []
+    for i,angle,width in path:
+        z,x,y,w,d = belly[i]
+        # Intersect radial ray with the polygonal section to seat each branch.
+        half = math.pi/14
+        r = math.cos(half)/math.cos(angle%(2*half)-half)
+        points.append((x+w*r*math.sin(angle),y-d*r*math.cos(angle),z,width))
+    line('Bursa',wet,points,color,4)
+
+vessel([(6,-.38,1),(5,-.41,1.3),(4,-.14,.86),(3,-.24,.57),(2,-.68,.22),(1,-.77,.05)],wine)
+vessel([(4,-.14,.63),(3,.13,.38),(2,.18,.1)],wine)
+vessel([(5,-.41,.84),(4,-.82,.57),(3,-.88,.18)],red)
+vessel([(1,.21,.9),(2,.51,.73),(3,.56,.52),(4,.94,.13)],wine)
+vessel([(2,.51,.55),(3,.33,.15),(4,.42,.08)],wine)
+vessel([(1,1.48,.5),(2,1.44,.36),(3,1.13,.6),(4,1.07,1.04),(5,.94,.5)],red)
+vessel([(1,-1.23,.52),(2,-1.29,.93),(3,-1.04,.33),(4,-1.28,.13)],wine)
 for b in [(13,-21,124,6),(20,-16,118,4.7),(18,-17,125,2.2),
           (10,-23,130,2.6),(14,-25,115,2),(4,-28,109,1.5)]:
     blister('Bursa',*b)
@@ -275,7 +287,7 @@ line('Body',wet,[(-19,12,153,.5),(-15,16,160,.8),(-12,14,167,.52),
 print('Trunk',count())
 
 # Ripped blue-grey work shirt. The uneven panels gape around the abdomen.
-dye = (.34,.78,.76)
+dye = (.32,.85,.85)
 grid = []
 for j,(z,y,w,d,start,end) in enumerate([
         (94,3,23,17,1.41,1.06),(108,3,25,18,1.52,1.1),(123,2,25,18,1.48,1.04),
@@ -291,16 +303,24 @@ paint(lambda i,p: (.28,.18,.09) if i<17 or i%17 in (0,16) else dye)
 for k in (0,1,16):
     line('Smock',enamel,[(*p,.34 if k==1 else .63) for p in grid[k::17]],
          (.46,.52,.41) if k==1 else (.12,.21,.23),3)
+# Ragged, stained reflective tape across the back of the smock.
+for j in [2,3]:
+    strip = []
+    for k in range(4,14):
+        a,b = (Vector(grid[17*i+k]) for i in [j,j+1])
+        for frac in (.46,.56):
+            x,y,z = a.lerp(b,frac)
+            strip.append((x*1.018,y*1.019,z))
+    mesh('Tape',enamel,strip,[(i,i+2,i+3,i+1) for i in range(0,18,2)
+                             if i!=12 and (j!=3 or i<10)])
+    paint(lambda i,p: (.12,.17,.12) if i<9 else (.07,.05,.03))
 mass('Pants',cloth,[(88,0,4,15,11),(97,0,4,19,14),(106,0,4,17,12)],10)
 mass('Belt',leather,[(98,0,4,19,14),(103,0,4,18,14)],10)
 for s in (-1,1):
     def section(name,mat,rows,n=8,torn=0):
         mass(name,mat,[(z,s*x,y,w,d) for z,x,y,w,d in rows],n,
              ash if mat==skin else white,torn)
-    section('Boot',wet,[(0,14,-1,6.6,15),(2.6,14,-1,7,15.4)],10)
-    paint_boot = parts[-1].data.color_attributes.active_color
-    for c in paint_boot.data:
-        c.color = (*black,1)
+    mass('Boot',wet,[(0,s*14,-1,6.6,15),(2.6,s*14,-1,7,15.4)],10,black)
     section('Boot',leather,[(2,14,-1,7,15.4),(7,14,-1,6.8,15),(12,14,3,6,9),
                             (19,14,4,6,7)],9)
     section('Boot',cloth,[(16,14,4,6.3,7.4),(19,14,4,6.4,7.6)])
@@ -314,7 +334,7 @@ for s in (-1,1):
         line('Leg',wet,[(-10,-12,55,.2),(-13,-12,48,.71),(-13,-8,39,.32),(-11,-4,29,.1)],wine)
     else:
         section('Leg',leather,[(44,14,-3,7,8),(50,14,-6,8,9)])
-        section('Leg',enamel,[(25,14,3,6,7),(28,14,3,6,7)])
+        mass('Leg',enamel,[(25,14,3,6,7),(28,14,3,6,7)],8,(.15,.18,.13))
     for i in range(3):
         line('Leg',cloth,mirror(s,[(4,-5,91-i*6,.3),(12,-10,86-i*6,1.45),
                                   (21,-4,81-i*6,.5)]),white,3)
@@ -326,8 +346,8 @@ for s in (-1,1):
     line('Arm',wet,mirror(s,[(29,-7,125,.2),(32,-5,114,.62),(33,-12,104,.87),
                            (36,-15,94,.48),(35,-19,84,.2)]),wine)
     if s>0:
-        mass('Arm',cloth,[(130,29,1,8,10),(142,26,0,8,10),
-                           (151,24,0,10,11),(158,20,1,7,8)],10,dye,10)
+        mass('Arm',cloth,[(130,29,1,8.5,10.5),(142,26,0,8,10),
+                           (151,24,0,10,11),(159,20,1,6,7)],10,dye,10)
     else:
         for b in [(-27,-5,145,4),(-30,-6,140,2),(-33,-9,106,3.4),(-37,-11,101,2)]:
             blister('Arm',*b)

@@ -60,47 +60,59 @@ def pose(rig, clip, t):
     sink = ramp(.09,.74) if dying else 0
     buckle = pulse(.02,.31,.59) if dying else 0
     bounce = pulse(.77,.83,.94) if dying else 0
-    breath = wave if clip=='Idle' else 0
-    sway = (12*wave if stun else 2*breath)
+    # Double catch in the breath. The infected side twitches before the head.
+    catch = (pulse(.36,.39,.45)+.59*pulse(.46,.48,.54)) if clip=='Idle' else 0
+    if stun:
+        catch = pulse(.1,.14,.22)+pulse(.53,.58,.67)+.7*pulse(.73,.76,.81)
+    breath = wave+.18*sin(phase*2)**3 if clip=='Idle' else 0
+    sway = (12*wave if stun else 3*breath)
+    sway += 4*catch
     lean = 10-3*breath+(17+6*sin(2*phase) if stun else 0)
-    lean += -16*wind+14*strike+10*follow-26*recoil+13*sag+20*buckle-103*fall+4*bounce
+    lean += -16*wind+14*strike+10*follow-26*recoil+13*sag+29*buckle-107*fall+4*bounce
     twist = -4+3*breath+39*wind-23*strike-7*follow+21*recoil-9*sag+10*buckle+4*fall
     depth = -.066+.019*breath-.056*strike-.045*wind-.09*sag-(.12+.03*wave if stun else 0)
-    back = .08*wind-.11*strike+.07*recoil
+    back = .08*wind-.092*strike+.07*recoil
     if gait:
+        back = 0 if run else -.039
         beat = cos(2*phase-.97)
         lean = (25 if run else 12)+3*beat
         twist = (14 if run else 9)*cos(phase-.11)
-        sway = (6 if run else 4)*wave
-        depth = (-.113 if run else -.089) - (.048 if run else .025)*beat
+        sway = (6 if run else 7)*wave-3*cos(phase*2)
+        depth = (-.113 if run else -.134) - (.048 if run else .031)*beat
     if dying:
-        depth = -.066-.765*sink-.135*buckle+.025*bounce
+        depth = -.066-.75025*sink-.135*buckle+.025*bounce+.004*pulse(.62,.705,.755)
         back = .81*sink
     place('Hips',rot(-81*fall),Vector((0,back,depth)))
-    place('Spine',rot(.64*lean-32.4*fall,.5*sway,.42*twist))
+    place('Spine',rot(.64*lean-38.6*fall,.5*sway,.42*twist))
     place("Sac",delta["Spine"].to_3x3().to_4x4())
     torso = rot(lean,sway,twist)
     place('Chest',torso)
-    nod = -lean*.85-6*run+2*breath+20*stun+10*sag-10*recoil
+    nod = 7*catch-lean*.85-6*run+2*breath+20*stun+10*sag-10*recoil
     if dying:
         nod = -8.5*(1-fall)+15*buckle+16*pulse(.4,.68,.84)-62*fall
     place('Neck',torso @ rot(nod*.5,0,-.22*twist))
-    head = torso @ rot(nod,stun*13*cos(phase)+3*(1-fall),-twist*.79+3*breath-14*fall)
+    head = torso @ rot(nod,stun*13*cos(phase)+8*(1-fall)-10*catch+7*recoil,-twist*.79+3*breath-14*fall)
     place('Head',head)
-    jaw = 3+3*breath+11*strike+5*recoil+5*stun+3*run+4*fall
+    jaw = 3+3*breath+11*strike+5*recoil+5*stun+3*run+4*fall+4*catch+8*buckle
     place('Jaw',head @ rot(jaw))
     for s,side in [(1,'.L'),(-1,'.R')]:
-        swing = -4+s*5-3*breath
-        bend = -6+4*breath
+        swing = -4+s*5-3*breath+9*s*catch
+        bend = -6+4*breath-14*catch
         spread = -2
         if gait:
             drive = s*cos(phase+.12)
             swing = (-22 if run else -8)+(35 if run else 21)*drive
             bend = (-25 if run else -9)+(13 if run else 6)*drive
             spread = -5-4*drive
+            if s<0:
+                bend -= 13+6*sin(phase*2)
+                swing *= .76
         if stun:
             swing = -13+11*s*sin(phase-.45)
             bend = -5-7*wave
+        if s<0:
+            bend -= 31*recoil-11*sag
+            swing -= 33*buckle
         if s>0:
             swing += -51*wind-103*strike+15*follow
             spread += -43*wind+8*strike
@@ -108,9 +120,9 @@ def pose(rig, clip, t):
         else:
             swing += -34*wind+39*strike
             spread -= 12*strike
-        swing += 23*recoil+12*sag-33*buckle+(18.25-6.35*s)*fall-2*bounce
+        swing += 23*recoil+12*sag-33*buckle+(19.95-4.9*s)*fall-2*bounce
         spread += -21*recoil-12*fall
-        bend += 26*fall-17*recoil
+        bend += 22*fall-17*recoil
         clav = torso @ rot(0,0,-s*min(11,max(0,-swing*.12)))
         place('Clavicle'+side,clav)
         upper = clav @ rot(swing,s*spread)
