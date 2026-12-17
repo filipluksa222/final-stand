@@ -1,4 +1,10 @@
-# FINAL STAND 0.9.2 · Verification
+# FINAL STAND 0.9.3 · Verification
+
+Run the standard checks in AGENTS.md. After npm ci, run `node tests/atmosphere-probe.ts` with Playwright Chromium or CHROMIUM_PATH. It starts an isolated Vite page, uses the game mixer and renderer, and writes a WebM mix plus five High views under test-results/atmosphere. Run separately from Playwright, which clears test-results.
+
+Inspect the day, night, beam and override captures. Compare restored pixels and check disposed resource counts. The probe uses identical fixed poses for 120 enemies at 800 × 450 CSS pixels and DPR 1 under both presets. It samples 12 render callbacks after four warmups per state. It excludes server, network and UI work. Software callback costs do not predict native GPU FPS. See [measurements](PROJECT_STATUS.md) and [deferred listening, LAN and GPU checks](HANDOVER.md).
+
+## Previous release 0.9.2
 
 Use the [007D.1 acceptance checklist](HANDOVER.md) and [local evidence](PROJECT_STATUS.md). Run `node tests/walk-probe.ts --gait` for joint, boot, correction and speed diagnostics. Run `node tests/spectator-probe.ts` separately. After building, `node tests/visual-benchmark.ts --outline` contrasts the same occluded target with pending spawns and without. Use `node tests/late-probe.ts --focused` for the four-seed economy sample.
 

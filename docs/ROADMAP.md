@@ -19,7 +19,7 @@
 | Task 007C.3 — World, Audio & Combat v0.9.1-alpha.3      | Merged into main                | Larger forest and cabin, 80/120 limits, audio, hit feedback, menu and release history |
 | Task 007C.4 — Integrated QA v0.9.1                      | Technical Release Candidate     | Manual save fixes, private storage checks, horde optimization and release evidence    |
 | v0.9.2 — Core Gameplay & Movement Fix                   | Implemented, owner test pending | [Task 007D.1](PROJECT_STATUS.md)                                                      |
-| v0.9.3 — Audio & Horror Atmosphere                      | Planned                         | —                                                                                     |
+| v0.9.3 — Audio & Horror Atmosphere                      | Implemented, owner test pending | [Task 007D.2](PROJECT_STATUS.md) · Local samples, voice, forest and lighting          |
 | v0.9.4 — Loot, Power-ups & Kill Chains                  | Planned                         | —                                                                                     |
 | v0.9.5 — Enemy Evolution                                | Planned                         | —                                                                                     |
 | v0.9.6 — Boss Evolution                                 | Planned                         | —                                                                                     |

@@ -20,10 +20,21 @@ export const futureSpeech = [
   "extinction",
 ];
 
+// Shared mechanical cuts give each weapon a different removal, seat and lock pattern.
+const actions = {
+  pistol: { reload: "reload", insert: "insert", chamber: "chamber" },
+  smg: { reload: "insert", insert: "reload", chamber: "chamber" },
+  ar: { reload: "reload", insert: "chamber", chamber: "insert" },
+  shotgun: { reload: "insert", insert: "shell", chamber: "chamber" },
+  lmg: { reload: "chamber", insert: "reload", chamber: "insert" },
+  sniper: { reload: "reload", insert: "shell", chamber: "chamber" },
+} as const;
+
 export function sampleName(cue: Cue, weapon?: Weapon, variation = 0) {
   if (cue in weapons) return cue + (variation % 2);
-  if (cue === "insert" && weapon === "shotgun") return "shell";
-  if (cue === "reload" || cue === "insert" || cue === "chamber" || cue in speech) return cue;
+  if (cue === "reload" || cue === "insert" || cue === "chamber")
+    return weapon ? actions[weapon][cue] : cue;
+  if (cue in speech) return cue;
 }
 
 export class Samples {

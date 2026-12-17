@@ -15,6 +15,10 @@ it("ships mono Vorbis clips and keeps future speech out of the loading list", ()
       new Set([`${gun}0`, `${gun}1`]),
     );
   }
+  const patterns = (Object.keys(weapons) as Weapon[]).map((gun) =>
+    (["reload", "insert", "chamber"] as const).map((stage) => sampleName(stage, gun)).join("/"),
+  );
+  expect(new Set(patterns).size).toBe(6);
   expect(sampleName("insert", "shotgun")).toBe("shell");
 });
 it("shares loads and leaves missing and corrupt files to procedural fallback", async () => {

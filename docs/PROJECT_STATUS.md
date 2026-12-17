@@ -1,8 +1,35 @@
-# FINAL STAND 0.9.2 · Task 007D.1
+# FINAL STAND 0.9.3 · Task 007D.2
+
+Base main was 0.9.2 at `2664dc3`. Branch `feat/audio-horror-atmosphere` started with checkpoints `cec35d0` and `50dcd8f`. Protocol 12, profile 1, solo 3 and team 2 remain unchanged. No deployment. Both [owner checklists](HANDOVER.md) remain pending.
+
+## Local measurements
+
+- [27 mono Vorbis clips](../THIRD_PARTY_NOTICES.md) occupy 304,084 bytes plus a 4,542-byte notice. Six firearms use two takes each and six patterns built from four mechanical cuts. Four radio calls are active and seven reserved. Combat, music, forest and infected use Web Audio patches.
+- Chromium 158, 44.1 kHz. Four repeated bursts with 120 enemies, two automatic shooters, grenades, hits, boss warnings, speech and five beds reached 16 one-shots. One context, 20 decoded clips (2,214,584 bytes) and 12 generated buffers (6,061,908 bytes) in each burst. The probe tracked 63 transient source, gain and pan nodes and zero after each stop. All seven reserved speech files also decoded separately. No new timers. A 5.28 s WebM capture peaked at −6.6 dBFS. Listening quality remains unverified.
+- [Isolated software WebGL](QA.md) with 120 visible enemies. Low held 17 geometries, 19 materials and no textures. High held 18, 20 and 3. The first run exposed a retained High sprite quad. Disposing that shared lamp geometry left both scenes with zero geometries, textures and children.
+
+| Stage             | Low calls / callback ms | High calls / callback ms | High mean RGB (0–255) |
+| ----------------- | ----------------------: | -----------------------: | --------------------: |
+| Day               |                14 / 1.3 |                 24 / 1.0 |                 86.34 |
+| Night             |                14 / 0.9 |                 24 / 1.5 |                 15.61 |
+| Night with F      |                14 / 0.7 |                 24 / 1.1 |                 20.72 |
+| Isolated Blackout |                13 / 0.7 |                 13 / 1.1 |                  0.12 |
+| Override with F   |                13 / 0.7 |                 13 / 1.0 |                  6.34 |
+| Restored night    |                14 / 0.6 |                 24 / 1.2 |                 15.61 |
+
+F added zero draws. Callback differences are within the variation of this short run. Day, night, beam and override images were inspected. No Blackout gameplay event.
+
+## Verification on Linux
+
+Node 24.24.0. Typecheck, lint, all 362 Vitest cases (3.66 s) and the production build passed. Vite retained its 556 kB chunk warning. The browser wrapper lacked a binary and the Playwright download was unavailable. Chromium 158 from an isolated npm package ran the tests without project dependency changes.
+
+Chromium passed 21 of 23 scenarios in 3m33s. The solo equipment test missed shop entry and a bulk order used the default count after the catalogue refreshed. Release W on the first frame with the shop hint and wait for the confirmed weapon switch before selecting quantities. Both affected tests then passed in 28.3 s with the same build and timeouts. Native Windows coverage remains in CI. CI was not monitored.
+
+## Previous release 0.9.2 · Task 007D.1
 
 Core Gameplay & Movement Fix is implemented and locally checked. Base 0.9.1 was `47211a7cd52689b0268d9094f62c6b607f4cf133` on main. The assigned remote branch was absent at kickoff. Checkpoints on `feat/core-gameplay-movement-fix` were `554020c` and `310dd9d`. Protocol 12, profile 1, solo 3 and team 2 remain unchanged.
 
-Next step is [owner acceptance](HANDOVER.md), especially high-refresh movement and two-device LAN. No production approval or deployment. Future stages remain planned.
+[Owner acceptance](HANDOVER.md) remains deferred, especially high-refresh movement and two-device LAN.
 
 ## Movement evidence
 

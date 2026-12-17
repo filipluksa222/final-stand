@@ -10,6 +10,7 @@ import { soundtrack } from "../audio/events.ts";
 import type { Mixer } from "../audio/mixer.ts";
 import { landscape } from "../rendering/arena.ts";
 import { combatView } from "../rendering/combat.ts";
+import { flashlight } from "../rendering/flashlight.ts";
 import { participants } from "../rendering/participants.ts";
 import { quality, resolution } from "../rendering/quality.ts";
 import { element } from "../ui/element.ts";
@@ -208,8 +209,7 @@ export function startGame(
         pitch: type === "release" ? 0 : Math.max(pitchLimits.min - recoil.pitch, keys.pitch),
       });
   }
-  const light = new T.SpotLight(0xffedce, 0, 26, 0.39, 0.83, 1.38);
-  scene.add(light, light.target);
+  const light = flashlight(scene);
   const keys = controls();
   const { input } = keys;
   let awaitingLock = false;
@@ -228,7 +228,8 @@ export function startGame(
     get: () => ({
       ...(diagnostic ? perf.report(latest, settings.graphics, canvas) : {}),
       effects: combat.metrics(),
-      audio: ui.mixer.counts(),
+      audio: { ...ui.mixer.counts(), ...ui.mixer.resources() },
+      flashlight: light.enabled(),
       calls: renderer.info.render.calls,
       triangles: renderer.info.render.triangles,
       ...renderer.info.memory,
@@ -319,11 +320,7 @@ export function startGame(
     }
     ui.mixer.listen(camera.position, -camera.rotation.y);
     root.visible = life !== "dead" && distance > 0.63;
-    light.position.copy(root.position);
-    light.position.y = 1.52;
-    light.position.x += 0.34 * Math.cos(input.yaw);
-    light.position.z += 0.34 * Math.sin(input.yaw);
-    camera.getWorldDirection(light.target.position).multiplyScalar(8).add(camera.position);
+    light.aim(camera, root.position, state.crouched ? movement.crouchDrop : 0);
     const value = Math.ceil(state.stamina);
     const max = staminaLimit(latest?.players[local]?.combat.levels);
     if (value !== stamina || max !== maxStamina) {
@@ -404,7 +401,7 @@ export function startGame(
     pendingClick = false;
     if (reviveHeld) rescue(false);
     keys.reset();
-    if (!alive) light.intensity = 0;
+    if (!alive) light.set(false);
   }
   function rebase() {
     if (!ui.watching) {
@@ -525,6 +522,7 @@ export function startGame(
     events.abort();
     release();
     shop.dispose();
+    light.dispose();
     world.dispose();
     combat.dispose();
     actors.dispose();
@@ -606,7 +604,7 @@ export function startGame(
       if (event.code === "KeyG") press("throw");
       if (event.code === "KeyH") press("cycle");
       if (event.code === "KeyR") press("reload");
-      if (event.code === "KeyF") light.intensity = light.intensity ? 0 : 115;
+      if (event.code === "KeyF") light.set(!light.enabled());
       keys.key(event.code, true);
     },
     options,

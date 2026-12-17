@@ -2,7 +2,7 @@
 
 Browser-based 3D third-person horde survival shooter with singleplayer and online co-op.
 
-**[v0.9.2 · Core Gameplay & Movement Fix](docs/PROJECT_STATUS.md)** ties steps to movement, adjusts enemy health and damage, and speeds up the pistol. Owner hardware testing and production approval are pending. The forest measures 73.5 × 73.5 m. Fight through a two-door cabin with a central hall and two side rooms. Late waves can sustain 80 enemies solo or 120 in CO-OP, bosses included. One server hosts one run at a time.
+**[v0.9.3 · Audio & Horror Atmosphere](docs/PROJECT_STATUS.md)** adds sampled gunfire, radio announcements, distinct infected calls and darker nights. Owner hardware testing and production approval are pending. The forest measures 73.5 × 73.5 m. Fight through a two-door cabin with a central hall and two side rooms. Late waves can sustain 80 enemies solo or 120 in CO-OP, bosses included. One server hosts one run at a time.
 
 Choose English or Croatian for the main menu, lobby and **Changelog**. Gameplay uses English, including pause, shop, spectating and Admin Area. Returning to the menu restores your choice. Adjust Camera shake in Settings or set it to zero. Listen for changes near the end of a magazine, when armor breaks and at low health. The last enemy gets a silhouette outline visible through cover once spawning finishes.
 
@@ -12,7 +12,7 @@ Choose English or Croatian for the main menu, lobby and **Changelog**. Gameplay 
 
 [Menu](docs/visuals/menu.jpg) · [Day](docs/visuals/day.jpg) · [Night](docs/visuals/night.jpg) · [Cabin store](docs/visuals/cabin.jpg) · [Boss warning](docs/visuals/boss.jpg)
 
-These Chromium captures use the production client and an isolated scenario server with staged times and encounters.
+These earlier Chromium captures predate the 0.9.3 lighting changes. They use the production client and an isolated scenario server with staged times and encounters.
 
 | Control     | Prototype action                                                   |
 | ----------- | ------------------------------------------------------------------ |
@@ -37,11 +37,13 @@ These Chromium captures use the production client and an isolated scenario serve
 
 Click or press a key to enable audio. Settings has six volume sliders, Mute all and Reset audio. Zero silences a channel. Audio preferences follow the same browser profile as language and graphics. The camera determines left/right placement, including when spectating. Pause or disconnect stops the mix. If the browser suspends audio, interact with the page again. Play can continue without sound.
 
+Six firearms use two local takes each and mechanical reload stages. The Interface slider controls English Double Kill, Triple Kill, Multi Kill and Boss Wave calls. The game uses procedural effects while samples load or if a file fails. Keep [audio credits](public/audio/NOTICE.txt) with redistributed builds.
+
 Enable **Performance display** in Settings for FPS, ping and mean frame time while playing. For the Windows setup, optional `?perf=1` measurements and V1 checks, see the [owner test guide](docs/QA.md).
 
 ## Lighting and graphics
 
-The forest cycles through five minutes of daylight, two of sunset, six of night and two of dawn. The shop break counts toward the cycle. Pausing and reconnecting freeze time. Continue restores the light at your last saved wave boundary. Spectators share the player's world time.
+The forest cycles through five minutes of daylight, two of sunset, six of night and two of dawn. The shop break counts toward the cycle. Pausing and reconnecting freeze time. Continue restores the light at your last saved wave boundary. Spectators share the player's world time. Press F for a local forward beam at night. Look for the amber cabin lights to find the shop.
 
 Choose **Low** for reduced resolution, fewer plants and contact shadows, **Medium** for directional shadows or **High** for native resolution up to 2× and denser vegetation. Medium is the default. Presets retain enemy counts, solid cover, paths and warning circles. All game art is generated locally. If the optional menu illustration fails to load, play remains available with WebGL 2.
 

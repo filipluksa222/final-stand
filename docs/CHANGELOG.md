@@ -2,6 +2,12 @@
 
 For every release update the bilingual player history in `src/client/ui/releases.ts` alongside this technical log. Keep the latest version first, match package and shared versions, check both menu languages, include player-visible changes only and verify narrow-screen navigation.
 
+## 0.9.3 — Audio & Horror Atmosphere
+
+- Serve 27 [licensed clips](../THIRD_PARTY_NOTICES.md) locally. Predict the first eligible shot, match its acknowledgement and play remote reports with spatial attenuation. Tie mechanical cuts to reload progress and confirmed transfers.
+- Prioritize four spoken cues, show BOSS WAVE and mix a heavy warning into the boss opening. Rework hit feedback, infected calls, forest seams and music transitions.
+- Reduce night fill and moonlight, aim the F beam against world solids and test a dormant darkness override. No Blackout event or chain changes. Protocol 12 and schemas 1 / 3 / 2 remain unchanged.
+
 ## 0.9.2 — Core Gameplay & Movement Fix
 
 - Base footwork on displayed travel and blend transitions. Physical high-refresh acceptance remains open.

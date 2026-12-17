@@ -449,3 +449,29 @@ it("folds continuous ambient tails over the seam without a silent gap", () => {
       expect(Math.max(...side.map(Math.abs))).toBeGreaterThan(0.005);
   }
 });
+
+it("selects the nearest pursuing enemy around a surviving teammate and reseeds on reconnect", () => {
+  const { frame, sound, mixer } = frames();
+  const player = frame.players.a;
+  if (!player) throw Error();
+  frame.players.b = structuredClone(player);
+  player.alive = false;
+  player.life = "dead";
+  frame.players.b.state.x = 9;
+  frame.players.b.state.z = 0;
+  frame.enemies = [
+    [2, "walker", 0, 0, 0, 40, "chase"],
+    [3, "runner", 910, 0, 0, 40, "chase"],
+  ];
+  sound.reset(frame);
+  const next = {
+    ...frame,
+    tick: frame.tick + 1,
+    run: { ...frame.run, ticks: frame.run.ticks + 60 },
+  };
+  sound.apply(next, "a");
+  expect(mixer.play.mock.calls.map((c) => c[0])).toEqual(["runner"]);
+  sound.reset(next);
+  sound.apply({ ...next, tick: next.tick + 1 }, "a");
+  expect(mixer.play).toHaveBeenCalledOnce();
+});
