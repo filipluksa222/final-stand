@@ -17,6 +17,7 @@ Use the [approved Brute mouth](brute/README.md#mouth) and its [Idle and Attack f
 ## Elite prototypes awaiting owner visual approval
 
 - [Elite Runner](elite-runner/README.md)
+- [Elite Brute](elite-brute/README.md)
 
 ## Outstanding checks
 

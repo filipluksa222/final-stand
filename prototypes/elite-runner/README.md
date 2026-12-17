@@ -61,6 +61,7 @@ node capture.mjs stills
 node capture.mjs bite
 node capture.mjs measure
 node capture.mjs reel
+node ../elite-tools/verify.mjs
 ../../node_modules/.bin/biome format --write measurements.json validation.json
 ```
 

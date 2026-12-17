@@ -66,7 +66,7 @@ def pose(rig, clip, t):
     lean += -24*wind+8*strike+14*follow-17*recoil+13*sag+20*buckle-109*fall+4*bounce
     twist = -4+3*breath+46*wind-9.7*strike-7*follow+13*recoil-9*sag+10*buckle+4*fall
     depth = -.094+.028*breath-.056*strike-.045*wind-.09*sag-(.12+.03*wave if stun else 0)
-    back = .08*wind+.031*strike+.085*follow+.07*recoil
+    back = .08*wind+.0333*strike+.085*follow+.07*recoil
     if gait:
         beat = cos(2*phase-.97)
         lean = (29 if run else 18)+3*beat
