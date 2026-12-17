@@ -294,7 +294,7 @@ dialog #resume:hover {
   min-width: 12em;
   margin-bottom: 4px;
 }
-#powers b {
+.powerClock {
   float: right;
   margin-left: 12px;
   color: #fff;

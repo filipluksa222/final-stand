@@ -2,6 +2,13 @@
 
 For every release update the bilingual player history in `src/client/ui/releases.ts` alongside this technical log. Keep the latest version first, match package and shared versions, check both menu languages, include player-visible changes only and verify narrow-screen navigation.
 
+## 0.9.4 — Loot, power-ups and kill chains
+
+- Replace ordinary drops with [14 weighted outcomes](GAME_DESIGN.md#equipment-and-loot), server pickup receipts, labels and seven personal effects with combat clocks. Keep guaranteed boss loot separate.
+- Extend personal chains to four seconds or six after a sniper kill. Pay incremental bonuses immediately. Enable six more recorded calls through FINAL STAND with one priority slot.
+- Allow a full minute to shop. Hold at zero while shopping, restart after three seconds and support Q/E wrapping. Opening the shop withdraws a vote. Ready closes that seat's shop.
+- Require protocol 13. Validate optional remaining effects in solo v3 and team v2. Retain profile v1 and legacy timers. See [measurements and limitations](PROBES_007D3.md).
+
 ## 0.9.3.1 — WARLORD announcer
 
 - Replace all eleven Flite clips with eight active and twelve reserved [VoiceBosch recordings](../THIRD_PARTY_NOTICES.md). Keep reserved audio outside the runtime bank. Rename the Multi Kill HUD call to Elimination.

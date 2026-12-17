@@ -425,3 +425,42 @@ test.each(["singleplayer", "cooperative"] as const)(
     expect(manager.spectate("late")).toBeUndefined();
   },
 );
+
+test("only a live seat can hold the shop, and disconnect closes it without consuming effects", () => {
+  const { manager, a, start, step, change } = fixture(true, { ...encounter, spawnDelay: 3000 });
+  const frame = start();
+  const current = "current",
+    bodies = "bodies";
+  const sim = manager[current]?.simulation;
+  const seat = sim?.[bodies].get(a.playerId);
+  if (!sim || !seat) throw Error();
+  seat.state.z = 0;
+  sim.field.drop(seat.state, 0.137);
+  step(100);
+  const action = {
+    type: "shop",
+    sessionId: a.sessionId,
+    wave: 1,
+    round: frame.round,
+    open: true,
+  } as const;
+  expect(manager.spectate("watcher")).toBeTruthy();
+  expect(manager.action("watcher", action)).toBe("readOnly");
+  manager.action("a", { ...action, sessionId: "stale" });
+  manager.action("a", Object.assign({}, action, { effects: { instantKill: 240 } }));
+  expect(sim.waves.run.shopping).toBeUndefined();
+  manager.action("a", action);
+  expect(sim.waves.run.shopping).toEqual([a.playerId]);
+  manager.disconnect("a");
+  const snapshot = change().snapshot;
+  expect(snapshot.run.shopping).toBeUndefined();
+  expect(snapshot.players[a.playerId]?.combat.effects).toEqual({ adrenaline: 297 });
+  step(1000);
+  expect(manager.restore("back", a)).toEqual(a);
+  manager.action("back", { type: "loaded" });
+  manager.action("back", { type: "resume" });
+  const resumed = change().snapshot;
+  expect(resumed.players[a.playerId]?.combat.effects).toEqual({ adrenaline: 297 });
+  manager.action("back", action);
+  expect(sim.waves.run.shopping).toBeUndefined();
+});

@@ -1,4 +1,14 @@
-# FINAL STAND 0.9.3 · Verification
+# FINAL STAND 0.9.4 · Verification
+
+## 007D.3 targeted checks
+
+Use Node 24 and the committed dependency graph. Run `npm run typecheck`, `npm run lint`, `npm run test`, `npm run build` and `npm run test:e2e` with Chromium. Keep the existing native Windows persistence and ownership job. See [measurements](PROBES_007D3.md) and [deferred physical checks](HANDOVER.md#094-checklist).
+
+- `equipment`, `powers`, `progression`, `polish`, `survival` and `audio` exercise all 1,000 roll slots, capacities, concurrent eligibility, boss overflow, timed modifiers, exact deadlines, recorded calls, damage attribution, reconnect and payouts.
+- `shopping` and `horde` exercise 1,800 ticks, zero holds, invalid identities, stale interactions, active seat changes, reopen, manual votes and one restart. `persistence` and `ownership` cover actual disk restarts, saved durations, invalid effects, legacy inventory and same-tick orders.
+- Chromium uses production assets with an isolated server fixture. In the loot scenario the fixture places a drop, stages an owned frag and advances the break to two remaining ticks. The real client walks to collect, displays the confirmed timer, chain bonus and wallet, opens the store and changes tabs while the wave waits. Verify mouse purchases, Q/E wrapping, B and Escape in the other store scenarios. No production test endpoint is exposed.
+
+## Previous 0.9.3 checks
 
 Run the standard checks in AGENTS.md. After npm ci, run `node tests/atmosphere-probe.ts` with Playwright Chromium or CHROMIUM_PATH. It starts an isolated Vite page, uses the game mixer and renderer, and writes a WebM mix plus five High views under test-results/atmosphere. Run separately from Playwright, which clears test-results.
 

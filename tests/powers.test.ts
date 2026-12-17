@@ -2,8 +2,9 @@ import { expect, test } from "vitest";
 import { Combat } from "../src/server/combat.ts";
 import { reward } from "../src/server/economy.ts";
 import { Field } from "../src/server/field.ts";
-import { Simulation } from "../src/server/simulation.ts";
+import { KillChain, Simulation } from "../src/server/simulation.ts";
 import { createWalker } from "../src/server/walkers.ts";
+import { chainBonus, chainCall, chainCalls } from "../src/shared/chains.ts";
 import {
   advanceWeapon,
   effective,
@@ -177,9 +178,6 @@ test("co-op first collector owns the effect, frozen on suspend and across interm
   expect(sim.waves.run.phase).toBe("intermission");
 });
 
-import { KillChain } from "../src/server/simulation.ts";
-import { chainBonus, chainCall, chainCalls } from "../src/shared/chains.ts";
-
 test("only sniper eliminations extend the next inclusive window, with personal payouts", () => {
   const chain = new KillChain(),
     c = new Combat();
@@ -263,4 +261,21 @@ test("an attributed burst pays double base plus exact chain increments once acro
   expect(a.life).toBe("dead");
   expect(a.combat.state.effects).toBeUndefined();
   expect(sim.snapshot("s").players.a?.chain).toBeUndefined();
+});
+
+test("the lethal shot supplies the sniper deadline, including a later melee with the same gun", () => {
+  const combat = new Combat(),
+    chain = new KillChain();
+  Object.assign(combat.state, loaded("sniper"));
+  chain.record(0);
+  function hit(tick: number, source: "body" | "melee") {
+    combat.damage("a", createWalker(tick, spawn()), 1000, source, (_, __, sniper) =>
+      chain.record(tick, sniper, combat.wallet),
+    );
+  }
+  hit(120, "body");
+  expect(chain.view(120)).toMatchObject({ count: 2, window: 180 });
+  hit(300, "melee");
+  expect(chain.view(300)).toMatchObject({ count: 3, window: 120 });
+  expect(chain.view(421)).toBeUndefined();
 });

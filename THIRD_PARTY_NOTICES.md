@@ -39,11 +39,11 @@ Retain [the shipped notice](public/audio/NOTICE.txt) with the game. All audio fi
 | WARLORD file            | Bytes | Use      |
 | ----------------------- | ----: | -------- |
 | start.ogg               | 13733 | Active   |
-| rampage.ogg             | 18685 | Reserved |
+| rampage.ogg             | 18685 | Active   |
 | double.ogg              | 17290 | Active   |
 | triple.ogg              | 21141 | Active   |
-| dominating.ogg          | 18126 | Reserved |
-| unstoppable.ogg         | 20400 | Reserved |
+| dominating.ogg          | 18126 | Active   |
+| unstoppable.ogg         | 20400 | Active   |
 | targetLocked.ogg        | 18646 | Reserved |
 | firstBlood.ogg          | 19047 | Active   |
 | headshot.ogg            | 17270 | Active   |
@@ -53,8 +53,8 @@ Retain [the shipped notice](public/audio/NOTICE.txt) with the game. All audio fi
 | complete.ogg            | 19236 | Active   |
 | missionFailed.ogg       | 20072 | Reserved |
 | missionAccomplished.ogg | 21008 | Reserved |
-| finalStand.ogg          | 19455 | Reserved |
-| annihilation.ogg        | 22494 | Reserved |
-| eradication.ogg         | 20359 | Reserved |
+| finalStand.ogg          | 19455 | Active   |
+| annihilation.ogg        | 22494 | Active   |
+| eradication.ogg         | 20359 | Active   |
 | targetSecured.ogg       | 20198 | Reserved |
 | over.ogg                | 21353 | Active   |

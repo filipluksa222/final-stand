@@ -1,4 +1,4 @@
-import { type PerspectiveCamera, Vector3 } from "three";
+import { Matrix4, type PerspectiveCamera, Vector3 } from "three";
 import { trace } from "../../shared/aim.ts";
 import { chainCall, chainCalls } from "../../shared/chains.ts";
 import { config } from "../../shared/config.ts";
@@ -8,7 +8,7 @@ import { element } from "../ui/element.ts";
 import { money } from "../ui/language.ts";
 
 export const identity = {
-  ammo: ["AMMO", "Ⅲ", 0x79ceff],
+  ammo: ["AMMO", "III", 0x79ceff],
   health: ["HEALTH", "✚", 0xff6474],
   money: ["MONEY", "€", 0x66edaa],
   armor: ["ARMOR PACK", "⬟", 0x9eaaff],
@@ -54,11 +54,17 @@ export function lootHud() {
     const [name, icon, tint] = identity[key];
     const el = row(list);
     el.style.color = color(tint);
-    const time = document.createElement("b");
+    const time = document.createElement("span");
+    time.className = "powerClock";
     el.append(`${icon}  ${name}`, time);
     return { el, key, time };
   });
   const point = new Vector3();
+  const view = new Matrix4(),
+    projection = new Matrix4();
+  let width = 0,
+    height = 0,
+    dirty = true;
   // Reuse screen-space slots. Give nearby loot priority where labels overlap.
   const sorted = labels.map((el, index) => ({ el, index, distance: 0, x: 0, y: 0, half: 0 }));
   const placed: typeof sorted = [];
@@ -81,6 +87,11 @@ export function lootHud() {
   }
   function apply(next: Frame, local: string, reset: boolean) {
     if (reset) clear();
+    // Ground drops are stationary for their lifetime. Camera motion, a resize
+    // or a changed set of IDs invalidates the projected positions.
+    dirty ||=
+      frame?.loot.length !== next.loot.length ||
+      next.loot.some((item, i) => item.id !== frame?.loot[i]?.id);
     frame = next;
     id = local;
     elapsed = 0;
@@ -159,6 +170,19 @@ export function lootHud() {
     }
     if (!frame.loot.length) return;
     camera.updateMatrixWorld();
+    if (
+      !dirty &&
+      width === innerWidth &&
+      height === innerHeight &&
+      view.equals(camera.matrixWorld) &&
+      projection.equals(camera.projectionMatrix)
+    )
+      return;
+    view.copy(camera.matrixWorld);
+    projection.copy(camera.projectionMatrix);
+    width = innerWidth;
+    height = innerHeight;
+    dirty = false;
     const origin = camera.position;
     for (const slot of sorted) {
       const item = frame.loot[slot.index];
@@ -188,12 +212,12 @@ export function lootHud() {
       slot.y = Math.round(((1 - point.y) * innerHeight) / 2);
       let visible = false;
       for (let attempt = 0; attempt < 3; attempt++, slot.y -= line) {
-        if (slot.y < line || slot.x < slot.half || slot.x > innerWidth - slot.half) break;
         if (
           Math.abs(slot.x - innerWidth / 2) < slot.half + 20 &&
           Math.abs(slot.y - line / 2 - innerHeight / 2) < line + 10
         )
-          continue;
+          slot.y = Math.floor(innerHeight / 2 - line);
+        if (slot.y < line || slot.x < slot.half || slot.x > innerWidth - slot.half) break;
         if (
           !placed.some(
             (p) => Math.abs(p.x - slot.x) < p.half + slot.half && Math.abs(p.y - slot.y) < line,

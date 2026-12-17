@@ -20,7 +20,8 @@
 | Task 007C.4 — Integrated QA v0.9.1                      | Technical Release Candidate     | Manual save fixes, private storage checks, horde optimization and release evidence    |
 | v0.9.2 — Core Gameplay & Movement Fix                   | Implemented, owner test pending | [Task 007D.1](PROJECT_STATUS.md)                                                      |
 | v0.9.3 — Audio & Horror Atmosphere                      | Implemented, owner test pending | [Task 007D.2](PROJECT_STATUS.md) · Local samples, voice, forest and lighting          |
-| v0.9.4 — Loot, Power-ups & Kill Chains                  | Planned                         | —                                                                                     |
+| v0.9.3.1 — WARLORD announcer                            | Implemented, owner test pending | [Task 007D.2.1](PROJECT_STATUS.md)                                                    |
+| v0.9.4 — Loot, Power-ups & Kill Chains                  | Implemented, owner test pending | [Task 007D.3](PROJECT_STATUS.md) · [Economy and performance](PROBES_007D3.md)         |
 | v0.9.5 — Enemy Evolution                                | Planned                         | —                                                                                     |
 | v0.9.6 — Boss Evolution                                 | Planned                         | —                                                                                     |
 | v0.9.7 — Dynamic Wave Experience                        | Planned                         | —                                                                                     |
