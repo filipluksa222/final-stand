@@ -129,7 +129,7 @@ test("crouch never sprints and LMG handling applies to prediction and both movem
   }
 });
 const tuning = [
-  ["pistol", 14, 1.75, 220, 1.5, 6, [1, 1, 0.9, 0.65, 0.4, 0.25]],
+  ["pistol", 14, 1.75, 275, 1, 6, [1, 1, 0.9, 0.65, 0.4, 0.25]],
   ["smg", 13, 1.5, 900, 2.1, 9, [1, 1, 0.85, 0.5, 0.3, 0.2]],
   ["shotgun", 16, 2, 90, 3, 14, [1, 1, 0.75, 0.35, 0.15, 0.05]],
   ["ar", 34, 2, 600, 2.4, 11, [1, 1, 1, 0.95, 0.85, 0.75]],
@@ -185,13 +185,13 @@ test.each(difficulties)(
     s.levels.reloadSpeed = 5;
     s.magazine = 1;
     reload(s);
-    expect(s.reload).toBe(30);
+    expect(s.reload).toBe(20);
     for (let i = 0; i < 5; i++) {
       advanceWeapon(s, "walk", difficulty);
       advanceWeapon(s, "sprint", difficulty);
       reload(s);
     }
-    const remaining = 30 - 5 / walk - 5 / sprint;
+    const remaining = 20 - 5 / walk - 5 / sprint;
     expect(s.reload).toBeCloseTo(remaining);
     for (let i = 1; i < Math.ceil(remaining); i++) advanceWeapon(s);
     expect(s.magazine).toBe(1);
@@ -365,6 +365,6 @@ test("a solid blocks the sniper before the server can roll damage or an instant 
     })?.hit,
   ).toBeUndefined();
   expect(calls).toBe(3);
-  expect(e.health).toBe(100);
+  expect(e.health).toBe(80);
   expect(e.stun).toBe(0);
 });

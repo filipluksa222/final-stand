@@ -198,7 +198,11 @@ export function character(scene: T.Scene, accent = 0) {
     swapTicks = switchTicks(current, bonus(state.levels, "quickDraw"));
     swap = Math.min(1, state.switching / swapTicks);
     reloadLeft = state.reload
-      ? state.reload / (config.targetHz * effective(current, state.levels).reloadSeconds)
+      ? Math.min(
+          1,
+          state.reload /
+            Math.ceil(config.targetHz * effective(current, state.levels).reloadSeconds - 1e-9),
+        )
       : 0;
     if (shot?.melee) {
       swingLeft = 0.4;

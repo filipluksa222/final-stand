@@ -13,15 +13,6 @@ export function adminMenu(
   const dialog = document.createElement("dialog");
   dialog.id = "adminPanel";
   const title = document.createElement("h2");
-  const password = document.createElement("input");
-  password.type = "password";
-  password.autocomplete = "off";
-  password.maxLength = 256;
-  const submit = document.createElement("button");
-  submit.onclick = () => {
-    if (socket.connected && password.value) socket.emit("authenticate", password.value);
-    password.value = "";
-  };
   const target = document.createElement("select");
   const controls = document.createElement("div");
   const info = document.createElement("p");
@@ -29,17 +20,16 @@ export function adminMenu(
   const back = document.createElement("button");
   back.onclick = () => dialog.close();
   dialog.onclose = () => {
-    password.value = "";
     info.textContent = "";
   };
-  dialog.append(title, password, submit, controls, info, back);
+  dialog.append(title, controls, info, back);
   button.onclick = () => dialog.showModal();
   let view: SessionView | undefined;
   const hr = () => settings.language === "hr";
   function reset() {
     view = undefined;
     dialog.close();
-    password.value = "";
+
     button.remove();
     dialog.remove();
     controls.replaceChildren();
@@ -53,11 +43,8 @@ export function adminMenu(
     if (!view || !paused.open) return;
     const croatian = hr();
     const label = (en: string, hr: string) => (croatian ? hr : en);
-    button.textContent = title.textContent = label("Admin Menu", "Administracija");
+    button.textContent = title.textContent = label("Admin Area", "Administracija");
     back.textContent = label("Back", "Natrag");
-    password.placeholder = label("Development password", "Razvojna lozinka");
-    password.setAttribute("aria-label", password.placeholder);
-    submit.textContent = label("Unlock", "Otključaj");
     if (!button.isConnected) {
       paused.append(button);
       document.body.append(dialog);
@@ -69,9 +56,7 @@ export function adminMenu(
           : label("Request denied", "Zahtjev odbijen");
       return;
     }
-    password.hidden = submit.hidden = state === "authorized";
-    controls.hidden = !submit.hidden;
-    if (controls.hidden) return;
+    if (state !== "authorized") return;
     const selected = target.value;
     target.setAttribute("aria-label", label("Player", "Igrač"));
     target.replaceChildren(

@@ -217,7 +217,7 @@ test.describe("Live combat", () => {
       ),
       page.locator("#game canvas").click(),
       expect.poll(async () => (await snapshot(page)).aimPitch).toBeGreaterThan(rested.aimPitch),
-      expect.poll(async () => (await snapshot(page)).confirmed.enemies[0]?.[5]).toBe(86),
+      expect.poll(async () => (await snapshot(page)).confirmed.enemies[0]?.[5]).toBe(66),
       // Locator backoff can span the whole 360 ms marker. Observe actual
       // visibility on the same animation clock as the transient crosshair.
       page.waitForFunction(
@@ -293,7 +293,7 @@ test("Croatian and camera preferences persist across reload", async ({ page }) =
   const surface = page.locator("#game canvas");
   await expect(surface).toHaveJSProperty("width", 648);
   expect(solo.confirmed.run).toMatchObject({ difficulty: "easy", total: 6 });
-  expect(solo.confirmed.enemies[0]?.[5]).toBe(75);
+  expect(solo.confirmed.enemies[0]?.[5]).toBe(72);
   await page.keyboard.press("Escape");
   await expect(page.locator("#resume")).toHaveText("Resume");
   await expect(page.locator("#performanceReadout")).toBeEmpty();
@@ -410,12 +410,10 @@ test.describe("Cooperative combat", () => {
       await Promise.all([
         expect(page.locator("#hitmarker")).toBeVisible(),
         expect(guest.locator(".damage:visible")).toHaveText("14"),
-        ...both.map((client) =>
-          expect(client.locator(".enemy").first()).toHaveText(/Walker · 116/),
-        ),
+        ...both.map((client) => expect(client.locator(".enemy").first()).toHaveText(/Walker · 74/)),
       ]);
       for (const client of both)
-        expect((await snapshot(client)).confirmed.enemies[0]?.[5]).toBe(116);
+        expect((await snapshot(client)).confirmed.enemies[0]?.[5]).toBe(74);
       await expect(page.locator("#magazine")).toHaveText("11");
       await expect(guest.locator("#magazine")).toHaveText("12");
       await page.keyboard.press("r");
@@ -506,7 +504,7 @@ test.describe("Survival", () => {
     await page.evaluate(() =>
       window.dispatchEvent(new MouseEvent("mousemove", { buttons: 1, movementX: -100 })),
     );
-    for (let hp = 100; hp > 0; hp -= 14) {
+    for (let hp = 80; hp > 0; hp -= 14) {
       await expect
         .poll(async () => {
           const { combat, enemies } = (await snapshot(page)).confirmed;
@@ -520,7 +518,7 @@ test.describe("Survival", () => {
     const cleared = (await snapshot(page)).confirmed;
     expect(cleared.enemies).toEqual([]);
     expect(cleared.run).toMatchObject({ completed: 1, killed: 1, pending: 0 });
-    expect(cleared.combat).toMatchObject({ magazine: 4, reserve: 96 });
+    expect(cleared.combat).toMatchObject({ magazine: 6, reserve: 96 });
     expect(cleared.combat.health).toBeLessThan(100);
     expect(cleared.combat.armor).toBeLessThan(50);
     await expect(page.locator("#kills")).toHaveText("Kills 1");
@@ -535,7 +533,7 @@ test.describe("Survival", () => {
     await expect.poll(async () => (await snapshot(page)).confirmed.run.wave).toBe(2);
     await expect(page.locator("#remaining")).toHaveText("Remaining 5");
     await expect(page.locator("#wave")).toHaveText("Boss wave 2");
-    await expect(page.locator("#bossHealth")).toHaveJSProperty("value", 7000);
+    await expect(page.locator("#bossHealth")).toHaveJSProperty("value", 5000);
     await expect(page.locator("#bossTitle")).toContainText("Ground slam");
     expect((await snapshot(page)).confirmed.enemies[0]?.[1]).toBe("boss");
     await expect(page.locator("#results")).toBeVisible();
@@ -780,7 +778,7 @@ test.describe("Solo equipment", () => {
       .poll(async () => (await snapshot(page)).confirmed.projectiles[0]?.type)
       .toBe("shock");
     await expect(page.locator("#belt [aria-current]")).toHaveText("Shock 0");
-    await expect(page.locator("#bossHealth")).toHaveJSProperty("value", 11840);
+    await expect(page.locator("#bossHealth")).toHaveJSProperty("value", 6000 - 60);
     await expect(page.locator("#lifeMessage")).toContainText("Self-revive");
     await expect(page.locator("#danger")).toHaveText("Protected");
     const { confirmed, playerId } = await snapshot(page);
@@ -826,7 +824,7 @@ test.describe("Profiles", () => {
     await running(page);
     milestone("running");
     const before = await snapshot(page);
-    for (const health of [75, 61, 47, 33, 19, 5]) {
+    for (const health of [72, 58, 44, 30, 16, 2]) {
       await expect
         .poll(async () => {
           const { combat, enemies } = (await snapshot(page)).confirmed;
@@ -1043,7 +1041,9 @@ test.describe("Team continuity", () => {
         });
         expect(state.confirmed.players[state.playerId]?.balance).toBe(669);
         await page.keyboard.press("Escape");
-        await expect(page.locator("#adminEntry")).toHaveCount(0);
+        await expect(page.locator("#adminEntry")).toBeVisible();
+        await page.locator("#adminEntry").click();
+        await page.locator("#adminPanel").getByText("Back").click();
         if (!continuing) {
           await page.locator("#saveGame").click();
           await expect(page.locator("#pauseStatus")).toHaveText("Saved");
@@ -1123,8 +1123,8 @@ test.describe("Run inventory", () => {
   });
 });
 test.describe("English gameplay context", () => {
-  test.use({ adminEnabled: true, rules: { ...encounter, spawnDelay: 1500 } });
-  test("Croatian menu opens an English shop, last-target marker and locked Admin Menu", async ({
+  test.use({ rules: { ...encounter, spawnDelay: 1500 } });
+  test("Croatian menu opens an English shop, last-target marker and automatic Admin Area", async ({
     page,
   }) => {
     await page.goto("/");
@@ -1141,9 +1141,9 @@ test.describe("English gameplay context", () => {
     await expect(page.locator("#shopTabs")).toContainText("Weapons");
     await page.keyboard.press("b");
     await page.keyboard.press("Escape");
-    await expect(page.locator("#adminEntry")).toHaveText("Admin Menu");
+    await expect(page.locator("#adminEntry")).toHaveText("Admin Area");
     await page.locator("#adminEntry").click();
-    await expect(page.locator("#adminPanel")).toContainText("Unlock");
-    await expect(page.getByPlaceholder("Development password")).toHaveAttribute("type", "password");
+    await expect(page.locator("#adminPanel")).toContainText("Toggle God Mode");
+    await expect(page.locator("#adminPanel input[type=password]")).toHaveCount(0);
   });
 });

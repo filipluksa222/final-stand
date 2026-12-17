@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { io, type Socket } from "socket.io-client";
 import { expect, type TestContext, test, vi } from "vitest";
+import { localOwner } from "../src/server/admin.ts";
 import { createApp } from "../src/server/server.ts";
 import { JsonStorage } from "../src/server/storage.ts";
 import { config } from "../src/shared/config.ts";
@@ -55,9 +56,9 @@ async function setup({ onTestFinished }: TestContext, secure = false) {
     temp.dispose();
   });
   await listen();
-  function client(value?: string) {
+  function client(value?: string, headers: Record<string, string> = {}) {
     const s = io(url, {
-      extraHeaders: value ? { Cookie: value } : {},
+      extraHeaders: { ...headers, ...(value ? { Cookie: value } : {}) },
       auth: { protocol: config.protocol, profileId: "a".repeat(64) },
       transports: ["websocket"],
       reconnection: false,
@@ -66,8 +67,8 @@ async function setup({ onTestFinished }: TestContext, secure = false) {
     sockets.push(s);
     return s;
   }
-  async function connect(value: string) {
-    const s = client(value);
+  async function connect(value: string, headers: Record<string, string> = {}) {
+    const s = client(value, headers);
     const ready = receive(s, "welcome");
     const profile = receive(s, "profile");
     s.connect();
@@ -225,7 +226,7 @@ test("authoritative solo save, spectator restrictions, discarded progress and ow
     combat: { magazine: 12 },
   });
   expect(first.run.difficulty).toBe("easy");
-  expect(first.enemies[0]?.[5]).toBe(75);
+  expect(first.enemies[0]?.[5]).toBe(72);
   const saved = receive(a, "profile");
   let frame = first;
   for (let seq = 1; seq <= 6; seq++) {
@@ -507,95 +508,112 @@ test("control flooding revokes recovery and reports fixed diagnostics only", asy
   retry.connect();
   expect((await error).message).toBe("blocked");
 });
-test.for([false, true])(
-  "development controls require a configured host, enabled=%s",
-  async (enabled, ctx) => {
-    const secret = randomUUID();
-    vi.stubEnv("FINAL_STAND_DEV_ADMIN", enabled ? "1" : undefined);
-    vi.stubEnv("FINAL_STAND_DEV_ADMIN_PASSWORD", secret);
-    ctx.onTestFinished(() => {
-      vi.unstubAllEnvs();
-    });
-    const { url, connect, advance, storage } = await setup(ctx);
-    const profile = await cookie(url);
-    const a = (await connect(profile)).s,
-      b = (await connect(await cookie(url))).s;
-    const host = await joinCoop(a),
-      peer = await joinCoop(b);
-    await begin(a, b, advance);
-    const access: string[] = [],
-      guest: string[] = [];
-    a.on("adminAccess", (v) => access.push(v));
-    b.on("adminAccess", (v) => guest.push(v));
-    const paused = phase(a, "paused");
-    b.emit("action", { type: "pause" });
-    await paused;
-    const money = { target: peer.playerId, type: "money", value: 500 };
-    b.emit("authenticate", secret);
-    b.emit("admin", money);
-    a.emit("admin", money);
-    await Promise.all([barrier(a), barrier(b)]);
-    expect(guest).toEqual([]);
-    expect(access).toEqual(enabled ? ["locked"] : []);
-    a.emit("authenticate", randomUUID());
-    a.emit("authenticate", secret);
-    await barrier(a);
-    if (!enabled) {
-      expect(access).toEqual([]);
-      return;
+test("automatic local CO-OP controls require paused host ownership", async (ctx) => {
+  const { url, connect, advance, storage } = await setup(ctx);
+  const profile = await cookie(url);
+  const a = (await connect(profile, { Origin: url })).s,
+    b = (await connect(await cookie(url), { Origin: url })).s;
+  const host = await joinCoop(a),
+    peer = await joinCoop(b);
+  await begin(a, b, advance);
+  const access: string[] = [],
+    guest: string[] = [];
+  a.on("adminAccess", (v) => access.push(v));
+  b.on("adminAccess", (v) => guest.push(v));
+  const paused = phase(a, "paused");
+  b.emit("action", { type: "pause" });
+  await paused;
+  const money = { target: peer.playerId, type: "money", value: 500 };
+  b.emit("admin", money);
+  await Promise.all([barrier(a), barrier(b)]);
+  expect(guest).toEqual([]);
+  expect(access).toEqual(["authorized"]);
+  for (const command of [
+    { ...money, value: -1 },
+    { ...money, value: 1.5 },
+    { ...money, target: "invalid" },
+    { ...money, type: "wave", value: 101 },
+  ]) {
+    const invalid = receive(a, "adminAccess");
+    a.emit("admin", command);
+    expect(await invalid).toBe("invalid");
+  }
+  const writes = vi.spyOn(storage, "team");
+  for (const [type, value] of [
+    ["money", 500],
+    ["health", 0],
+    ["armor", 0],
+    ["ammo", 0],
+    ["god", 0],
+    ["skip", 0],
+    ["wave", 10],
+  ] as const) {
+    const changed = receive(b, "session");
+    a.emit("admin", { ...money, type, value });
+    const view = await changed;
+    expect(view.cheated).toBe(true);
+    expect(view.snapshot.players[peer.playerId]?.balance).toBe(1000);
+    expect(view.snapshot.players[host.playerId]?.score.earnings).toBe(0);
+    if (type === "wave") {
+      expect(view.snapshot.run).toMatchObject({ wave: 10, bossWave: true });
+      expect(view.snapshot.players[peer.playerId]?.god).toBe(true);
+      expect(view.snapshot.enemies.length).toBeLessThanOrEqual(60);
     }
-    expect(access.slice(-2)).toEqual(["denied", "authorized"]);
-    for (const command of [
-      { ...money, value: -1 },
-      { ...money, value: 1.5 },
-      { ...money, target: "invalid" },
-      { ...money, type: "wave", value: 101 },
-    ]) {
-      const invalid = receive(a, "adminAccess");
-      a.emit("admin", command);
-      expect(await invalid).toBe("invalid");
-    }
-    const writes = vi.spyOn(storage, "team");
-    for (const [type, value] of [
-      ["money", 500],
-      ["health", 0],
-      ["armor", 0],
-      ["ammo", 0],
-      ["god", 0],
-      ["skip", 0],
-      ["wave", 10],
-    ] as const) {
-      const changed = receive(b, "session");
-      a.emit("admin", { ...money, type, value });
-      const view = await changed;
-      expect(view.cheated).toBe(true);
-      expect(view.snapshot.players[peer.playerId]?.balance).toBe(1000);
-      expect(view.snapshot.players[host.playerId]?.score.earnings).toBe(0);
-      if (type === "wave") {
-        expect(view.snapshot.run).toMatchObject({ wave: 10, bossWave: true });
-        expect(view.snapshot.players[peer.playerId]?.god).toBe(true);
-        expect(view.snapshot.enemies.length).toBeLessThanOrEqual(60);
-      }
-    }
-    const status = receive(a, "persistence");
-    a.emit("save");
-    expect(await status).toBe("development");
-    expect(writes).not.toHaveBeenCalled();
-    const lost = phase(b, "reconnecting");
-    a.close();
-    await lost;
-    const reconnect = (await connect(profile)).s;
-    const locked = receive(reconnect, "adminAccess");
-    reconnect.emit("restore", host);
-    expect(await locked).toBe("locked");
-    for (let i = 0; i < 3; i++) reconnect.emit("authenticate", randomUUID());
-    await barrier(reconnect);
-    const denied = receive(reconnect, "adminAccess");
-    reconnect.emit("authenticate", secret);
-    expect(await denied).toBe("denied");
-  },
-);
-
+  }
+  const status = receive(a, "persistence");
+  a.emit("save");
+  expect(await status).toBe("development");
+  expect(writes).not.toHaveBeenCalled();
+  const lost = phase(b, "reconnecting");
+  a.close();
+  await lost;
+  const reconnect = (await connect(profile)).s;
+  const restored = phase(reconnect, "paused");
+  reconnect.emit("restore", host);
+  await restored;
+  const accessAfter = vi.fn();
+  reconnect.on("adminAccess", accessAfter);
+  reconnect.emit("admin", money);
+  await barrier(reconnect);
+  expect(accessAfter).not.toHaveBeenCalled();
+});
+test.for([
+  "forwarded",
+  "x-forwarded-host",
+  "x-forwarded-for",
+  "x-real-ip",
+  "via",
+  "x-forwarded-proto",
+  "missing origin",
+  "direct",
+])("solo owner access %s", async (header, ctx) => {
+  const { url, connect } = await setup(ctx);
+  const { s } = await connect(
+    await cookie(url),
+    header === "missing origin"
+      ? {}
+      : { Origin: url, ...(header === "direct" ? {} : { [header]: "localhost" }) },
+  );
+  const access: string[] = [];
+  s.on("adminAccess", (v) => access.push(v));
+  const admission = receive(s, "admitted");
+  s.emit("join", "singleplayer", "Ana");
+  const seat = await admission;
+  const running = phase(s, "running");
+  s.emit("action", { type: "loaded" });
+  await running;
+  const paused = phase(s, "paused");
+  s.emit("action", { type: "pause" });
+  expect((await paused).cheated).toBeUndefined();
+  s.emit("admin", { type: "money", target: seat.playerId, value: 500 });
+  await barrier(s);
+  expect(access).toEqual(header === "direct" ? ["authorized", "authorized", "applied"] : []);
+  const resumed = phase(s, "running");
+  s.emit("action", { type: "resume" });
+  expect((await resumed).snapshot.players[seat.playerId]?.balance).toBe(
+    header === "direct" ? 1000 : 500,
+  );
+});
 test("the production gate stays closed with both development settings present", async (ctx) => {
   const secret = randomUUID();
   vi.stubEnv("NODE_ENV", "production");
@@ -605,7 +623,7 @@ test("the production gate stays closed with both development settings present", 
     vi.unstubAllEnvs();
   });
   const { url, connect } = await setup(ctx);
-  const { s } = await connect(await cookie(url));
+  const { s } = await connect(await cookie(url), { Origin: url });
   const access = vi.fn();
   s.on("adminAccess", access);
   const admission = receive(s, "admitted");
@@ -626,4 +644,24 @@ test("the production gate stays closed with both development settings present", 
   const view = await resumed;
   expect(view.cheated).toBeUndefined();
   expect(view.snapshot.players[seat.playerId]?.balance).toBe(500);
+});
+test("local owner requires loopback peer, direct origin and the actual server port", () => {
+  const request = (remoteAddress: string, host: string, origin: string) =>
+    localOwner({
+      socket: { remoteAddress, localPort: 3000 },
+      headers: { host, origin, upgrade: "websocket" },
+      headersDistinct: { host: [host], origin: [origin] },
+    } as unknown as import("node:http").IncomingMessage);
+  for (const ip of ["192.168.1.1", "10.0.0.1", "172.16.0.1", "::ffff:192.168.1.1", "203.0.113.1"])
+    expect(request(ip, "localhost:3000", "http://localhost:3000")).toBe(false);
+  for (const host of [
+    "localhost:3001",
+    "public.example:3000",
+    "localhost.example:3000",
+    "127.0.0.1:3000@public.example",
+  ])
+    expect(request("127.0.0.1", host, `http://${host}`)).toBe(false);
+  expect(request("::1", "localhost:3000", "http://other.example")).toBe(false);
+  expect(request("::1", "[::1]:3000", "http://[::1]:3000")).toBe(true);
+  expect(request("::ffff:127.0.0.1", "localhost:3000", "http://localhost:3000")).toBe(true);
 });

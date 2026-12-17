@@ -195,11 +195,11 @@ test("stacking keeps damage positive and only accelerates stationary reload tick
   expect(resolveDamage(s, 100)).toEqual({ health: 35, armor: 36 });
   s.magazine = 1;
   reload(s);
-  expect(s.reload).toBe(30);
+  expect(s.reload).toBe(20);
   advanceWeapon(s);
-  expect(s.reload).toBeCloseTo(28.6);
+  expect(s.reload).toBeCloseTo(18.6);
   advanceWeapon(s, "walk");
-  expect(s.reload).toBeCloseTo(28.6 - 1 / 1.3);
+  expect(s.reload).toBeCloseTo(18.6 - 1 / 1.3);
   s.cooldown = 30;
   select(s, loaded("smg"));
   expect([s.switching, s.cooldown]).toEqual([6, 30]);
@@ -244,7 +244,7 @@ test.each(difficulties)(
       n = difficulties.indexOf(difficulty) + 1;
     for (const wave of [1, 2, 10]) {
       const f = scaling(wave, difficulty);
-      expect(f.health).toBeCloseTo(base.health * (1 + (wave - 1) * 0.02 * n));
+      expect(f.health).toBeCloseTo(base.health * (1 + (wave - 1) * 0.005 * (n + 1)));
       expect(f.damage).toBeCloseTo(base.damage * (1 + (wave - 1) * 0.01 * n));
     }
     expect(waveReward(1)).toBe(169);
@@ -260,7 +260,7 @@ test.each(difficulties)(
 );
 test("boss cohorts, hit points, priority and saturated loot stacks remain bounded", () => {
   for (let k = 1; k <= 7; k++) {
-    expect(enemyHealth("boss", k * 10, "normal")).toBe(7000 + 1750 * (k - 1));
+    expect(enemyHealth("boss", k * 10, "normal")).toBe(5000 + 1250 * (k - 1));
     expect(scheduled(k * 10, Math.ceil(k / 2) - 1)).toBe("boss");
     expect(scheduled(k * 10, Math.ceil(k / 2))).not.toBe("boss");
   }

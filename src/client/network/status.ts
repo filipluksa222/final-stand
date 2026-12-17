@@ -41,6 +41,9 @@ export function remember(ticket?: Ticket) {
 export function connect(update: (status: Status) => void, ping: (ms?: number) => void) {
   const socket: Socket<ServerEvents, ClientEvents> = io({
     auth: { protocol: config.protocol },
+    ...(["localhost", "127.0.0.1", "[::1]"].includes(location.hostname)
+      ? { transports: ["websocket", "polling"], tryAllTransports: true }
+      : {}),
     timeout: 5000,
     autoConnect: false,
     reconnection: false,

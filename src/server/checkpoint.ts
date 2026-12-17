@@ -155,7 +155,10 @@ function validInventory(c: CombatState, version: 1 | 2 | 3, difficulty: SavedGam
   if (!inventory.every(validSlot)) return false;
   const caps = maximum(c.levels);
   const oldSeconds = { pistol: 1.5, smg: 1.8, shotgun: 2.6, ar: 2.1, lmg: 3.8, sniper: 2.9 };
-  const seconds = legacy ? oldSeconds[c.weapon] : weapons[c.weapon].reloadSeconds;
+  // Upgrades can be bought while reloading. The remaining work can
+  // still be the full pre-upgrade, pre-0.9.2 pistol duration.
+  const seconds =
+    legacy || c.weapon === "pistol" ? oldSeconds[c.weapon] : weapons[c.weapon].reloadSeconds;
   const maxReload = Math.ceil(seconds * config.targetHz);
   const rpm =
     legacy && (c.weapon === "pistol" || c.weapon === "sniper")
