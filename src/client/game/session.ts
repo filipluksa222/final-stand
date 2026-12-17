@@ -1,6 +1,6 @@
 import * as T from "three";
 import { pitchLimits } from "../../shared/aim.ts";
-import { weapons } from "../../shared/combat.ts";
+import { effective, weapons } from "../../shared/combat.ts";
 import { config } from "../../shared/config.ts";
 import type { Receipt, Transaction } from "../../shared/economy.ts";
 import { displaced, kick, preview, spread, steady } from "../../shared/handling.ts";
@@ -370,6 +370,12 @@ export function startGame(
       prediction.state.mode !== "dodge"
     ) {
       pendingFire = combatSeq;
+      sound.predict(
+        combatSeq,
+        state.weapon,
+        local,
+        state.magazine - 1 <= effective(state.weapon, state.levels).capacity * 0.15,
+      );
       pendingPitch = keys.pitch;
       pendingTick = serverTick;
       kick(recoil, state.weapon, prediction.state, pendingPitch, 0, state.levels);

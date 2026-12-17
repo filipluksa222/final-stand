@@ -1,4 +1,4 @@
-import { effective } from "../../shared/combat.ts";
+import { effective, type Weapon } from "../../shared/combat.ts";
 import { config } from "../../shared/config.ts";
 import { type EnemySample, unpack } from "../../shared/enemies.ts";
 import { drops } from "../../shared/equipment.ts";
@@ -8,12 +8,21 @@ import { daylight } from "../rendering/sky.ts";
 import type { Mixer } from "./mixer.ts";
 
 // One accepted frame is the entire history. Full views seed it silently on admission and recovery.
-export function soundtrack(mixer: Pick<Mixer, "play" | "mix" | "stop">) {
+export function soundtrack(
+  mixer: Pick<Mixer, "play" | "mix" | "stop"> & Partial<Pick<Mixer, "cancelReload">>,
+) {
+  let predicted: { seq: number; weapon: Weapon } | undefined;
+  function predict(seq: number, weapon: Weapon, owner: string, low: boolean) {
+    predicted = { seq, weapon };
+    mixer.play(weapon, "weapons", undefined, 4, low ? 1.09 : 1, owner);
+  }
   let previous: Frame | undefined;
   const enemies = new Map<number, EnemySample>();
   let heartbeat = 0;
   let detail = 0;
   function reset(frame?: Frame) {
+    predicted = undefined;
+    if (previous) for (const id of Object.keys(previous.players)) mixer.cancelReload?.(id);
     previous = frame;
     heartbeat = 0;
     enemies.clear();
@@ -64,15 +73,24 @@ export function soundtrack(mixer: Pick<Mixer, "play" | "mix" | "stop">) {
       if (run.phase === "active" && run.bossWave) mixer.play("warning", "enemies", undefined, 5);
     }
     const crossed = (period: number, offset = 0) => (frame.tick + offset) % period < delta;
+    // Only the acknowledged press was predicted. Held fire and peers use confirmed reports.
+    let confirmed: Weapon | undefined;
+    if (predicted && (frame.players[local]?.combatAck ?? 0) >= predicted.seq) {
+      confirmed = predicted.weapon;
+      predicted = undefined;
+    }
     for (const shot of frame.shots ?? []) {
       const gun = shot.weapon ?? frame.players[shot.shooter]?.combat.weapon;
-      if (gun)
+      if (confirmed && shot.shooter === local && !shot.melee && gun === confirmed)
+        confirmed = undefined;
+      else if (gun)
         mixer.play(
           shot.melee ? "melee" : gun,
           "weapons",
           shot.origin,
           shot.shooter === local ? 4 : 3,
-          shot.low ? 1.23 : 1,
+          shot.low ? 1.09 : 1,
+          shot.shooter,
         );
       if (shot.hit) {
         if (shot.melee) mixer.play("impact", "weapons", shot.point, 3);
@@ -96,6 +114,13 @@ export function soundtrack(mixer: Pick<Mixer, "play" | "mix" | "stop">) {
         mixer.play(life === "downed" ? "down" : "revive", "interface", state, 5);
       if (id === local && broken(old.combat, combat))
         mixer.play("broken", "interface", undefined, 5);
+      if (
+        !p.alive ||
+        combat.switching ||
+        combat.weapon !== old.combat.weapon ||
+        (old.combat.reload && !combat.reload)
+      )
+        mixer.cancelReload?.(id);
       if (!p.alive) continue;
       const danger = criticalHealth(combat);
       if (id === local && danger && frame.tick >= heartbeat) {
@@ -112,18 +137,18 @@ export function soundtrack(mixer: Pick<Mixer, "play" | "mix" | "stop">) {
         !combat.switching &&
         (!old.combat.reload || old.combat.switching || !same)
       )
-        mixer.play("reload", "weapons", state, 3, speed);
+        mixer.play("reload", "weapons", state, 3, speed, id, combat.weapon);
       if (same && old.combat.reload && !combat.switching) {
         const insert =
           effective(combat.weapon, combat.levels).reloadSeconds * config.targetHz * 0.38;
         if (combat.reload > 0 && combat.reload <= insert && old.combat.reload > insert)
-          mixer.play("insert", "weapons", state, 3, speed);
+          mixer.play("insert", "weapons", state, 3, speed, id, combat.weapon);
         if (
           !combat.reload &&
           combat.magazine > old.combat.magazine &&
           combat.reserve < old.combat.reserve
         )
-          mixer.play("chamber", "weapons", state, 3, speed);
+          mixer.play("chamber", "weapons", state, 3, speed, id, combat.weapon);
       }
       if (!combat.magazine && old.combat.magazine) mixer.play("empty", "weapons", state);
       const mode = state.mode;
@@ -175,5 +200,5 @@ export function soundtrack(mixer: Pick<Mixer, "play" | "mix" | "stop">) {
         mixer.play("pickup", "interface", item, 3);
     }
   }
-  return { reset, music, apply };
+  return { reset, music, apply, predict };
 }

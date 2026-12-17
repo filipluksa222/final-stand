@@ -373,3 +373,35 @@ it("pistol inserts below 38% of 30 ticks and chambers exactly once on transfer",
   }
   expect(mixer.play.mock.calls.map((c) => c[0])).toEqual(["reload", "insert", "chamber"]);
 });
+
+it("suppresses only the acknowledged local report and retains peer and held shots", () => {
+  const { frame, sound, shot, mixer } = frames();
+  sound.predict(7, "smg", "a", false);
+  const next = structuredClone(frame);
+  const player = next.players.a;
+  if (!player) throw Error();
+  player.combatAck = 7;
+  next.tick++;
+  next.shots = [
+    { ...shot, weapon: "smg", shooter: "b" },
+    { ...shot, weapon: "smg" },
+    { ...shot, weapon: "smg" },
+  ];
+  sound.apply(next, "a");
+  sound.apply(next, "a");
+  expect(mixer.play.mock.calls.map((c) => c[5])).toEqual(["a", "b", "a"]);
+});
+
+it("reserves room for two automatic shooters and cancels individual reloads", () => {
+  const { mixer, live } = graph();
+  for (let i = 0; i < 80; i++) {
+    mixer.play("smg", "weapons", undefined, 4, 1, "a");
+    mixer.play("lmg", "weapons", { x: 1, z: 0 }, 3, 1, "b");
+  }
+  expect(live()).toBe(6);
+  mixer.play("insert", "weapons", undefined, 3, 1, "b", "shotgun");
+  mixer.cancelReload("a");
+  expect(live()).toBe(7);
+  mixer.cancelReload("b");
+  expect(live()).toBe(6);
+});
