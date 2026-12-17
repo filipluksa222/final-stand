@@ -44,7 +44,7 @@ try {
     if (m.type() === "error") errors.push(m.text());
   });
   await page.goto(
-    `${server.resolvedUrls.local[0]}prototypes/brute/${mode === "measure" || mode === "reel" ? `?${mode}` : ""}`,
+    `${server.resolvedUrls.local[0]}prototypes/brute/${["measure", "reel", "bite"].includes(mode) ? `?${mode}` : ""}`,
   );
   if (mode === "measure") {
     await page.waitForFunction(() => window.measure !== undefined);
@@ -83,6 +83,9 @@ try {
     if (mode === "reel") {
       const { reel } = await import("./reel.mjs");
       await reel(shot);
+    } else if (mode === "bite") {
+      const { bite } = await import("./reel.mjs");
+      await bite(shot);
     } else if (mode === "proof") {
       for (const clip of ["Walk", "Run", "Attack", "Death"]) {
         for (const f of clip === "Run" || clip === "Walk"
@@ -103,10 +106,11 @@ try {
           ["Attack", 18],
         ])
           writeFileSync(`${view}-${clip}.png`, await shot(view, clip, f));
-      for (const view of ["comparison", "full", "face", "front", "side", "rear"]) {
-        writeFileSync(`${view}.png`, await shot(view));
-        console.log(view);
-      }
+      if (mode !== "mouth")
+        for (const view of ["comparison", "full", "face", "front", "side", "rear"]) {
+          writeFileSync(`${view}.png`, await shot(view));
+          console.log(view);
+        }
     }
   }
   if (errors.length) throw Error(errors.join("\n"));

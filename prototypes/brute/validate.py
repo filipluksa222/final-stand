@@ -40,6 +40,10 @@ assert len(asset['materials'])==len(asset['meshes'][0]['primitives'])==6
 for part in asset['meshes'][0]['primitives']:
     assert {'POSITION','NORMAL','TEXCOORD_0','WEIGHTS_0','JOINTS_0','COLOR_0'} <= part['attributes'].keys()
 for animation in asset['animations']:
+    for sampler in animation['samplers']:
+        times = asset['accessors'][sampler['input']]
+        assert times['min']==[0]
+        assert abs(times['max'][0]-LENGTH[animation['name']]/24)<1e-6
     for channel in animation['channels']:
         target = channel['target']
         if target['path']=='translation' and asset['nodes'][target['node']]['name']!='Hips':
@@ -146,7 +150,7 @@ for action in bpy.data.actions:
         impact = int(.75*scene.render.fps*2)
         result.update(impact_s=.75,fist_forward_m=extension[impact],
                       max_extension_s=float(np.argmax(extension))/(scene.render.fps*2))
-        assert extension[impact]>=1.55
+        assert result['max_extension_s']==result['impact_s'] and extension[impact]>=1.55
         assert jaw[impact]>13.9 and abs(max(jaw)-jaw[impact])<.01
         assert 0<result['seconds']-.75<1.6
     if name=='Idle':

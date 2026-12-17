@@ -64,3 +64,43 @@ export async function reel(shot) {
     rmSync(tmp, { recursive: true });
   }
 }
+
+// Review the bite throughout breathing and the strike without rerendering the full reel.
+export async function bite(shot) {
+  const tmp = mkdtempSync(join(tmpdir(), "brute-bite-"));
+  try {
+    let index = 0;
+    for (const [clip, frames] of [
+      ["Idle", 84],
+      ["Attack", 44],
+    ]) {
+      for (let frame = 0; frame < frames; frame += 2) {
+        for (const view of ["mouth", "mouthTurn"]) {
+          writeFileSync(join(tmp, `${view}-${index}.jpg`), await shot(view, clip, frame));
+        }
+        index++;
+      }
+    }
+    const input = (view) => ["-framerate", "12", "-i", join(tmp, `${view}-%d.jpg`)];
+    execFileSync("ffmpeg", [
+      "-loglevel",
+      "error",
+      "-y",
+      ...input("mouth"),
+      ...input("mouthTurn"),
+      "-filter_complex",
+      "hstack",
+      "-pix_fmt",
+      "yuv420p",
+      "-c:v",
+      "libx264",
+      "-crf",
+      "17",
+      "-movflags",
+      "+faststart",
+      "bite.mp4",
+    ]);
+  } finally {
+    rmSync(tmp, { recursive: true });
+  }
+}

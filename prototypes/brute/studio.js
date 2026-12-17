@@ -3,7 +3,8 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import "@fontsource/barlow-condensed/600.css";
 import "@fontsource/barlow-condensed/800.css";
 
-const renderer = new T.WebGLRenderer({ antialias: location.search !== "?reel" });
+const detail = location.search === "?bite";
+const renderer = new T.WebGLRenderer({ antialias: !detail && location.search !== "?reel" });
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = T.PCFShadowMap;
 const canvas = document.createElement("canvas");
@@ -85,13 +86,15 @@ window.shot = (view, clip = "Idle", frame = 0) => {
     compare = view === "comparison",
     mouth = view.startsWith("mouth"),
     face = view === "face" || mouth;
-  const [w, h, span] = video
-    ? [960, 560, 2.68]
-    : compare
-      ? [2360, 1190, 2.74]
-      : face
-        ? [1040, 1040, mouth ? 0.37 : 0.625]
-        : [1080, 1350, 2.58];
+  const [w, h, span] = detail
+    ? [448, 448, 0.41]
+    : video
+      ? [960, 560, 2.68]
+      : compare
+        ? [2360, 1190, 2.74]
+        : face
+          ? [1040, 1040, mouth ? 0.37 : 0.625]
+          : [1080, 1350, 2.58];
   if (canvas.width !== w || canvas.height !== h) {
     canvas.width = w;
     canvas.height = h;
@@ -181,8 +184,8 @@ window.shot = (view, clip = "Idle", frame = 0) => {
             ({
               full: "THREE-QUARTER",
               face: "PORTRAIT",
-              mouth: clip.toUpperCase() + "    /    FRONT",
-              mouthTurn: clip.toUpperCase() + "    /    THREE-QUARTER",
+              mouth: `${clip.toUpperCase()}    /    FRONT`,
+              mouthTurn: `${clip.toUpperCase()}    /    THREE-QUARTER`,
             }[view] ?? view.toUpperCase()),
       width - 27,
       45,
@@ -203,5 +206,5 @@ window.shot = (view, clip = "Idle", frame = 0) => {
     }
     ctx.restore();
   }
-  return canvas.toDataURL(video ? "image/jpeg" : "image/png", 0.94).split(",")[1];
+  return canvas.toDataURL(video || detail ? "image/jpeg" : "image/png", 0.94).split(",")[1];
 };

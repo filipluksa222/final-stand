@@ -418,7 +418,6 @@ scene.frame_end = motion.LENGTH['Idle']
 scene.render.filepath = '//brute-render.png'
 # Show pigment in Blender. Restore the original node links on export,
 # since glTF already multiplies the base color by COLOR_0.
-restore = []
 for mat in body.data.materials:
     tree = mat.node_tree
     node = tree.nodes.new('ShaderNodeVertexColor')
@@ -430,7 +429,6 @@ for mat in body.data.materials:
     mix.location = (-430,200)
     base = shader(mat)['Base Color']
     source = base.links[0].from_socket if base.links else None
-    restore.append((tree,base,source))
     if source:
         tree.links.new(source,mix.inputs[1])
     else:
@@ -438,11 +436,7 @@ for mat in body.data.materials:
     tree.links.new(node.outputs[0],mix.inputs[2])
     tree.links.new(mix.outputs[0],base)
 bpy.ops.wm.save_as_mainfile(filepath=str(HERE/'brute.blend'),compress=True)
-for tree,base,source in restore:
-    tree.links.remove(base.links[0])
-    if source:
-        tree.links.new(source,base)
-bpy.ops.export_scene.gltf(filepath=str(HERE/'brute.glb'), use_selection=True,
-    export_vertex_color='ACTIVE', export_all_vertex_colors=True, export_animation_mode='ACTIONS',
-    export_frame_range=False, export_force_sampling=True, export_animations=True,
-    export_optimize_animation_size=True,export_skins=True)
+
+# Export the saved source through the same path used after manual edits.
+import export_brute
+export_brute.write(HERE)
