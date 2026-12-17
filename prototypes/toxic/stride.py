@@ -69,9 +69,9 @@ def pose(rig, clip, t):
     sway += 4*catch
     lean = 10-3*breath+(17+6*sin(2*phase) if stun else 0)
     lean += -16*wind+14*strike+10*follow-26*recoil+13*sag+29*buckle-107*fall+4*bounce
-    twist = -4+3*breath+39*wind-23*strike-7*follow+21*recoil-9*sag+10*buckle+4*fall
+    twist = -4+3*breath+39*wind-7.6*strike-7*follow+21*recoil-9*sag+10*buckle+4*fall
     depth = -.066+.019*breath-.056*strike-.045*wind-.09*sag-(.12+.03*wave if stun else 0)
-    back = .08*wind-.092*strike+.07*recoil
+    back = .08*wind-.05345*strike+.07*recoil
     if gait:
         back = 0 if run else -.039
         beat = cos(2*phase-.97)

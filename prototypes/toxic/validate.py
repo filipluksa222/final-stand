@@ -190,6 +190,7 @@ for action in bpy.data.actions:
                       reach_delta_m=extension[impact]-1.2,
                       max_extension_s=float(np.argmax(extension))/(scene.render.fps*2))
         assert result['max_extension_s']==result['impact_s'] and abs(extension[impact]-1.2)<.002
+        assert abs(tip[0])<.01 and 1<tip[2]<1.4
         assert jaw[impact]>13.9 and abs(max(jaw)-jaw[impact])<.01
         assert 0<result['seconds']-.5<1.2
     if name=='Idle':

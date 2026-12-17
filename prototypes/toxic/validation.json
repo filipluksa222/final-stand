@@ -7,7 +7,7 @@
   "fps": 72,
   "files": {
     "toxic.glb": 2820092,
-    "toxic.blend": 3189619
+    "toxic.blend": 3191339
   },
   "images": {
     "cloth": [512, 512],
@@ -23,7 +23,7 @@
     "Attack": {
       "start_s": 0,
       "frames": 108,
-      "min_z": -5.877529474673793e-5,
+      "min_z": -3.760259278351441e-5,
       "max_z": 1.8243114948272705,
       "end_z": 1.8211027383804321,
       "seconds": 1.5,
@@ -31,13 +31,13 @@
       "root_error": 0.0,
       "jaw_degrees": [2.9999652922065208, 14.000009496504386],
       "impact_s": 0.5,
-      "hand_forward_m": 1.2004716396331787,
-      "hand_lateral_m": -0.29934796690940857,
-      "hand_height_m": 1.1962705850601196,
-      "reach_delta_m": 0.00047163963317875535,
+      "hand_forward_m": 1.2000644207000732,
+      "hand_lateral_m": 6.413459777832031e-5,
+      "hand_height_m": 1.1962703466415405,
+      "reach_delta_m": 6.44207000732866e-5,
       "max_extension_s": 0.5,
-      "stance_error": 5.877529474673793e-5,
-      "stance_drift": 1.3738902944249589e-5
+      "stance_error": 3.760259278351441e-5,
+      "stance_drift": 9.626150131225586e-6
     },
     "Death": {
       "start_s": 0,
