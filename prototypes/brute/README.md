@@ -1,6 +1,6 @@
 # FINAL STAND · Ordinary Brute
 
-**0.9.5 Enemy Evolution · awaiting owner visual approval.** Standalone prototype on the 0.9.4.1 game tree. No gameplay or balance changes.
+**0.9.5 Enemy Evolution · visually approved by the owner.** The approval covers the model, mouth design and all seven animations at `f5052ae`. Standalone prototype on the 0.9.4.1 game tree. No gameplay or balance changes.
 
 [Full body](full.png) · [Front](front.png) · [Side](side.png) · [Rear](rear.png) · [Portrait](face.png) · [Instanced Run](instance.png)
 
@@ -39,7 +39,9 @@ The [reel](motion.mp4) shows two synchronized angles at 24 fps with a moving flo
 
 [Enemy definitions](../../src/shared/enemies.ts) give the 350-health Brute one base speed of 1.5 m/s. Both gaits use that value. Walk travels 1.75 m per cycle and Run 1.25 m on the reference grid. [Wave scaling](../../src/server/waves.ts) adds 2.5% per wave after the first, capped at 1.35×. A future client should scale playback to actual travel and derive actor translation from server positions. Run is a motion study. No new gameplay speed or state was introduced.
 
-The configured melee reach is 1.55 m. The outermost left fist vertex reaches 1.701 m forward at maximum extension, 0.750 s into Attack. This visual overreach does not change hit detection. [Server logic](../../src/server/walkers.ts) rounds the windup up to 23 ticks at 30 Hz (about 0.767 s) and starts a separate 48-tick cooldown (1.6 s) on damage. The clip spends 1.083 s recovering after impact. The server owns the full cooldown. The reel repeats Attack for review.
+**Production integration review.** At 0.750 s into Attack, the left fist extends 1.701 m forward, 15.1 cm beyond the configured melee reach of 1.55 m. During integration, check whether players near the edge of melee range see contact when the server registers a miss. The approved animation and server hit detection remain unchanged.
+
+[Server logic](../../src/server/walkers.ts) rounds the windup up to 23 ticks at 30 Hz (about 0.767 s) and starts a separate 48-tick cooldown (1.6 s) on damage. The clip spends 1.083 s recovering after impact. The server owns the full cooldown. The reel repeats Attack for review.
 
 In Blender, select **BruteRig** and choose an action in the Action Editor. Idle opens by default. For loops play frames 1 through the interval count above. The next frame duplicates the start. Include the last frame for one-shots. The exported GLB shifts the first key to zero. The retained motion videos were captured before this timestamp correction, so both views sample the same poses up to 1/72 s later on the video timeline than the corrected GLB. The pose values, geometry and materials are identical. Use the GLB and measured times for frame-level checks. The four mouth stills use the corrected timeline.
 
