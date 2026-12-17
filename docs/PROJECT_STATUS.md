@@ -1,4 +1,14 @@
-# FINAL STAND 0.9.4 · Task 007D.3
+# FINAL STAND 0.9.4.1 · Task 007D.3.1
+
+Based on main `5ecfae6` via `fix/hud-loot-performance`. The [HUD measurements](HUD_007D31.md) show that full-world cover traces dominated moving label work. Checking placement first and narrowing the candidate solids reduced Low moving HUD time from 1.371 to 0.204 ms. Overall callback work averaged 6.14 ms. SwiftShader results varied and the earlier 8.63 ms stationary sample did not reproduce consistently.
+
+The 18 m range, 24 items, near-first placement, authoritative effects and rewards remain intact. Protocol 13 and schemas 1 / 3 / 2 are unchanged. No new dependencies. [Cumulative owner checks](HANDOVER.md), including physical GPU and LAN, remain pending. No deployment.
+
+## Local verification for 0.9.4.1
+
+Linux, Node 24.22.3 and Chromium 156. Typecheck passed in 1.78 s. Vitest passed 387 cases across 22 files in 14.58 s. The production build passed in 1.35 s with the existing 555.96 kB rendering chunk warning. All 25 Chromium scenarios passed in 3m52s, including the original 24 and a new test covering timers, label priority, crosshair clearance, resize and cover at 720 × 480 and 960 × 540. The native Windows storage job remains in CI. CI was not monitored.
+
+## Previous release 0.9.4 · Task 007D.3
 
 Base `070bb7e` on main includes WARLORD PR #24 at `a064fed` and the handover formatting fix. Branch `feat/loot-powerups-kill-chains` started with no competing branch. Remote checkpoints are `7e70574` (server loot and power-ups), `155ff61` (chains, rewards and presentation) and `8390e33` (shop, saves and integration).
 

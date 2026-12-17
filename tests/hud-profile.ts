@@ -81,7 +81,7 @@ const counters = {
   mutations: 0,
 };
 
-export async function profileHud(page: Page, high: boolean) {
+export async function profileHud(page: Page, high: boolean, load: number) {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Performance.enable");
   const browserCosts = async () => {
@@ -91,6 +91,19 @@ export async function profileHud(page: Page, high: boolean) {
   const warmup = 12,
     length = 16;
   for (const scene of high ? ["move"] : ["still", "move", "turn", "collect", "empty"]) {
+    const confirmed: Frame = await page
+      .locator("#game canvas")
+      .evaluate((el) => Reflect.get(el, "snapshot").confirmed);
+    if (
+      confirmed.enemies.length !== load ||
+      confirmed.loot.length !== 24 ||
+      !confirmed.hazards.length ||
+      !confirmed.fires.length ||
+      !Object.values(confirmed.players).every(
+        (p) => p.chain?.count === 15 && Object.keys(p.combat.effects ?? {}).length === 7,
+      )
+    )
+      throw Error("Unexpected horde workload");
     const before = await browserCosts();
     const { rows, placement } = await page.evaluate(
       async ({ scene, counters, length, warmup }) => {

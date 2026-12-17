@@ -1,4 +1,4 @@
-# Tasks 007D.1, 007D.2, 007D.2.1 and 007D.3 · Cumulative owner acceptance
+# Tasks 007D.1, 007D.2, 007D.2.1, 007D.3 and 007D.3.1 · Cumulative owner acceptance
 
 Use [project status](PROJECT_STATUS.md) for verified scope and [supply comparison](ECONOMY_007D1.md) for the model. The owner deferred physical checks. All hardware checklists remain pending. No deployment approval.
 
@@ -15,6 +15,11 @@ npm start
 ```
 
 Open http://localhost:3000/ in the original browser profile. Use the same hostname as the original save. For loopback IP saves use http://127.0.0.1:3000/. For LAN testing use the earlier [LAN instructions](QA.md#two-device-windows-lan) with a private network and the host playing through loopback. Skip the historical password setup. Never proxy a local build. Hosted service requires [production mode](DEPLOYMENT.md).
+
+## 0.9.4.1 checklist
+
+- [ ] Compare native Low and High on a busy wave, solo and over LAN. Record GPU, resolution, refresh rate, frame time and ping while strafing, turning quickly and collecting drops. Check doorway occlusion, darkness, nearby label priority and crosshair clearance.
+- [ ] Check simultaneous effects, chain totals and countdowns through refresh, pause, recovery and teammate follow. Compare with the [software measurements](HUD_007D31.md).
 
 ## 0.9.2 checklist
 

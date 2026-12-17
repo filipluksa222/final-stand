@@ -1,4 +1,4 @@
-# Architecture · 0.9.4
+# Architecture · 0.9.4.1
 
 ## Process and transport
 
@@ -164,6 +164,8 @@ Profile 1, solo checkpoint 3 and team checkpoint 2 need no schema migration. Val
 ## Rendering and preferences
 
 Language depends on session context. Pre-game and history use the persisted menu preference. The gameplay context forces English without writing over it. Locally bundled Barlow Condensed Latin Extended covers Croatian glyphs. Update both languages in `src/client/ui/releases.ts` at each release.
+
+Loot labels reuse placements while the camera matrices, viewport and ordered item IDs, positions and types stay fixed. Only labels with a free slot need a cover check. The client narrows solids to the segment’s XZ bounds before the shared exact 3D trace. Only visible labels occupy slots. Each timer remembers its displayed tenth and progress independently.
 
 The renderer checks actor bounds before submitting instances, simplifies static ground and canopy geometry and batches blood spots. Confirmed shot traces last 145 ms. A ground-stain queue recycles by age and preset. See [combat cues](GAME_DESIGN.md#combat-cues-and-provisional-tuning) for limits. Camera roll is presentation only. The last-enemy DOM ring projects a single eligible target through cover without an extra scene pass.
 

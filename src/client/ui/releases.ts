@@ -9,6 +9,13 @@ export const releases: readonly [
   hr: string,
 ][] = [
   [
+    "0.9.4.1",
+    "Loot label performance",
+    "Loot labels take less work to position as you move or turn. Power-up timers and kill-chain rewards update more efficiently.",
+    "Prikaz oznaka plijena",
+    "Prikaz oznaka plijena pri kretanju i okretanju manje opterećuje procesor. Preostalo vrijeme pojačanja i nagrade za nizove ubojstava ažuriraju se učinkovitije.",
+  ],
+  [
     "0.9.4",
     "Loot, power-ups and kill chains",
     "Collect 14 kinds of loot, including seven personal power-ups. Chain kills within four seconds, or six after a sniper kill, to earn extra cash and hear WARLORD. Breaks last a minute and wait for shoppers. Use Q and E to change tabs.",

@@ -2,6 +2,11 @@
 
 For every release update the bilingual player history in `src/client/ui/releases.ts` alongside this technical log. Keep the latest version first, match package and shared versions, check both menu languages, include player-visible changes only and verify narrow-screen navigation.
 
+## 0.9.4.1 — HUD and loot performance
+
+- Check label fit before tracing cover. Limit the exact trace to solids touching the sightline’s horizontal bounds. Preserve the 18 m range, near-first placement and three offsets.
+- Skip unchanged timer text, progress and chain formatting. Keep server timing, protocol 13 and schemas 1 / 3 / 2. See [measurements and limitations](HUD_007D31.md).
+
 ## 0.9.4 — Loot, power-ups and kill chains
 
 - Replace ordinary drops with [14 weighted outcomes](GAME_DESIGN.md#equipment-and-loot), server pickup receipts, labels and seven personal effects with combat clocks. Keep guaranteed boss loot separate.

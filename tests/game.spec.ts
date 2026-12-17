@@ -1308,3 +1308,73 @@ test.describe("Loot and team shopping", () => {
     }
   });
 });
+
+test.describe("Loot label placement", () => {
+  test.use({ rules: { ...encounter, spawnDelay: 1500 } });
+  test("near drops take the three clear slots and follow resize and cover", async ({
+    page,
+    server,
+  }) => {
+    await page.goto("/");
+    await page.locator("#menu button").first().click();
+    await page.locator("#newGame").click();
+    await running(page);
+    const sim = server.simulation();
+    const original = sim.snapshot.bind(sim);
+    const kinds = ["money", "ammo", "health", "armor"] as const;
+    let items: Snapshot["loot"] = kinds.map((type, i) => ({
+      id: i,
+      type,
+      remaining: 90,
+      x: 0.75,
+      z: 8.2 + i * 0.1,
+    }));
+    let remaining = 120;
+    sim.snapshot = (id) => {
+      const frame = original(id);
+      frame.loot = items;
+      for (const player of Object.values(frame.players)) {
+        if (remaining) {
+          player.combat.effects = { damageBoost: remaining };
+          player.chain = { count: 15, total: 70, paid: 2, remaining, window: 120 };
+        }
+      }
+      return frame;
+    };
+    const timer = page.locator("#powers > div:visible .powerClock");
+    const chain = page.locator("#chainBonus");
+    await expect(timer).toHaveText(/^(3\.9|4\.0)s$/);
+    await expect(chain).toContainText("€70 TOTAL   ·   +€2 LAST");
+    remaining = 1;
+    await expect(timer).toHaveText(/^0\.[01]s$/);
+    await expect(chain).toContainText(/0\.[01]s/);
+    remaining = 120;
+    await expect(timer).toHaveText(/^(3\.9|4\.0)s$/);
+    remaining = 0;
+    await expect(timer).toHaveCount(0);
+    await expect(chain).toBeHidden();
+    const visible = page.locator("#lootLabels > div:visible");
+    await expect(visible).toHaveCount(3);
+    await expect(visible).toHaveText([/AMMO/, /HEALTH/, /ARMOR PACK/]);
+    const boxes = await visible.evaluateAll((nodes) =>
+      nodes.map((n) => n.getBoundingClientRect().toJSON()),
+    );
+    const crosshair = await page.locator("#crosshair").boundingBox();
+    expect(boxes[0].bottom).toBeLessThanOrEqual(boxes[1].top);
+    expect(boxes[1].bottom).toBeLessThanOrEqual(boxes[2].top);
+    expect(boxes[2].bottom).toBeLessThan((crosshair?.y ?? 0) - 10);
+    await page.setViewportSize({ width: 960, height: 540 });
+    await expect
+      .poll(async () => (await visible.last().boundingBox())?.x ?? 0)
+      .toBeGreaterThan(boxes[2].x + 90);
+    // Keep the ID and type while crossing the cabin wall and returning to the doorway.
+    items = [{ id: 3, type: "armor", remaining: 60, x: 3, z: 4 }];
+    await expect(visible).toHaveCount(0);
+    items = [{ id: 3, type: "armor", remaining: 45, x: 0, z: 4 }];
+    await expect(visible).toHaveText([/ARMOR PACK/]);
+    items = [];
+    await expect(visible).toHaveCount(0);
+    await exit(page);
+    await expect(page.locator("#lootLabels > div,#powers > div")).toHaveCount(0);
+  });
+});

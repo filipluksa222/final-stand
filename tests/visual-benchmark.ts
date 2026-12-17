@@ -26,8 +26,9 @@ const directory =
 mkdirSync(directory, { recursive: true });
 const temp = temporary();
 let now = 0;
-const rules = { ...balance };
 const profile = process.argv.includes("--profile");
+// Fix shot spread and lateral recoil for frame-by-frame label comparisons.
+const rules = { ...balance, combatRandom: profile ? () => 0.5 : undefined };
 if (profile && !(mixedOnly && lootLoad)) throw Error("Use --mixed --loot with --profile");
 const client = profile ? `${temp.directory}/client` : "dist/client";
 if (profile) await profileBuild(client);
@@ -273,7 +274,7 @@ try {
         await shot("behind");
       }
       console.log(name, await metrics());
-      if (profile) await profileHud(page, graphics === "high");
+      if (profile) await profileHud(page, graphics === "high", load);
       else if (mixed) {
         const { durations, callbacks, hidden, depth, shadowPasses } = await page.evaluate(
           async () => {
