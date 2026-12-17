@@ -13,6 +13,7 @@ import { balance, scheduled } from "../src/server/waves.ts";
 import { config } from "../src/shared/config.ts";
 import { drops, type Loot } from "../src/shared/equipment.ts";
 import { arena } from "../src/shared/world.ts";
+import { profileBuild, profileHud } from "./hud-profile.ts";
 import { cookie, temporary } from "./profiles.ts";
 
 const load = Number(process.env.ENEMIES ?? 60);
@@ -25,8 +26,28 @@ const directory =
 mkdirSync(directory, { recursive: true });
 const temp = temporary();
 let now = 0;
-const rules = { ...balance };
-const app = createApp(sirv("dist/client"), new JsonStorage(temp.directory), () => now, rules);
+const profile = process.argv.includes("--profile");
+// Fix shot spread and lateral recoil for frame-by-frame label comparisons.
+const rules = { ...balance, combatRandom: profile ? () => 0.5 : undefined };
+if (profile && !(mixedOnly && lootLoad)) throw Error("Use --mixed --loot with --profile");
+const client = profile ? `${temp.directory}/client` : "dist/client";
+if (profile) await profileBuild(client);
+const app = createApp(
+  sirv(
+    client,
+    profile
+      ? {
+          setHeaders(res) {
+            res.setHeader("Cross-Origin-Opener-Policy", "same-origin");
+            res.setHeader("Cross-Origin-Embedder-Policy", "require-corp");
+          },
+        }
+      : {},
+  ),
+  new JsonStorage(temp.directory),
+  () => now,
+  rules,
+);
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH,
   args: ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"],
@@ -125,7 +146,13 @@ try {
   // Sample callback work separately from intervals. Count redundant HUD writes and depth draws.
   await page.addInitScript(() => {
     const raf = window.requestAnimationFrame.bind(window);
-    const probe = { callbacks: [] as number[], hidden: 0, depth: 0, shadowPasses: [] as number[] };
+    const probe = {
+      raf,
+      callbacks: [] as number[],
+      hidden: 0,
+      depth: 0,
+      shadowPasses: [] as number[],
+    };
     Object.assign(window, { probe });
     window.requestAnimationFrame = (fn) =>
       raf((time) => {
@@ -247,7 +274,8 @@ try {
         await shot("behind");
       }
       console.log(name, await metrics());
-      if (mixed) {
+      if (profile) await profileHud(page, graphics === "high", load);
+      else if (mixed) {
         const { durations, callbacks, hidden, depth, shadowPasses } = await page.evaluate(
           async () => {
             const probe = Reflect.get(window, "probe");

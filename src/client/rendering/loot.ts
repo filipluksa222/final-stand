@@ -1,9 +1,10 @@
 import { Matrix4, type PerspectiveCamera, Vector3 } from "three";
 import { trace } from "../../shared/aim.ts";
-import { chainCall, chainCalls } from "../../shared/chains.ts";
+import { type ChainView, chainCall, chainCalls } from "../../shared/chains.ts";
 import { config } from "../../shared/config.ts";
 import { drops, durations, isPower, type Loot, powers } from "../../shared/equipment.ts";
 import type { Frame } from "../../shared/protocol.ts";
+import { type Solid, world } from "../../shared/world.ts";
 import { element } from "../ui/element.ts";
 import { money } from "../ui/language.ts";
 
@@ -39,11 +40,26 @@ function row(parent: HTMLElement) {
 function color(n: number) {
   return `#${n.toString(16).padStart(6, "0")}`;
 }
-function timer(row: HTMLElement, ticks: number, full: number) {
-  const seconds = Math.ceil((Math.max(0, ticks) * 10) / config.targetHz) / 10;
-  row.style.setProperty("--time", String(Math.max(0, ticks / full)));
-  return `${seconds.toFixed(1)}s`;
+// Keep progress at render precision, but format text only at visible boundaries.
+function timer(row: HTMLElement, label = row) {
+  let progress = -1,
+    tenths = -1,
+    prefix = "";
+  return (ticks: number, full: number, title = "") => {
+    const fraction = Math.max(0, ticks / full);
+    if (progress !== fraction) {
+      progress = fraction;
+      row.style.setProperty("--time", String(progress));
+    }
+    const value = Math.ceil((Math.max(0, ticks) * 10) / config.targetHz);
+    if (value !== tenths || prefix !== title) {
+      tenths = value;
+      prefix = title;
+      label.textContent = `${prefix}${(tenths / 10).toFixed(1)}s`;
+    }
+  };
 }
+
 export function lootHud() {
   const root = element("lootLabels"),
     list = element("powers"),
@@ -57,9 +73,43 @@ export function lootHud() {
     const time = document.createElement("span");
     time.className = "powerClock";
     el.append(`${icon}  ${name}`, time);
-    return { el, key, time };
+    return { el, key, update: timer(el, time) };
   });
+  const updateChain = timer(chain);
+  let reward: ChainView | undefined,
+    title = "";
   const point = new Vector3();
+  const candidates: Solid[] = [];
+  function covered(origin: Vector3, item: Loot) {
+    // Only solids touching the segment's XZ bounds can block it. Keep the
+    // exact 3D test for walls, rocks, trunks and raised cover.
+    const minX = Math.min(origin.x, item.x),
+      maxX = Math.max(origin.x, item.x);
+    const minZ = Math.min(origin.z, item.z),
+      maxZ = Math.max(origin.z, item.z);
+    candidates.length = 0;
+    for (const s of world) {
+      if (
+        s.x + s.width / 2 < minX ||
+        s.x - s.width / 2 > maxX ||
+        s.z + s.depth / 2 < minZ ||
+        s.z - s.depth / 2 > maxZ
+      )
+        continue;
+      candidates.push(s);
+    }
+    return (
+      candidates.length > 0 &&
+      trace(
+        origin,
+        { x: item.x - origin.x, y: 0.6 - origin.y, z: item.z - origin.z },
+        1,
+        [],
+        candidates,
+      ).distance < 1
+    );
+  }
+
   const view = new Matrix4(),
     projection = new Matrix4();
   let width = 0,
@@ -68,7 +118,6 @@ export function lootHud() {
   // Reuse screen-space slots. Give nearby loot priority where labels overlap.
   const sorted = labels.map((el, index) => ({ el, index, distance: 0, x: 0, y: 0, half: 0 }));
   const placed: typeof sorted = [];
-  const size = () => Math.min(16, Math.max(12, innerHeight * 0.0165));
   const grants = new Map<string, number>();
   const acquired = new Set<string>();
   let frame: Frame | undefined,
@@ -87,11 +136,15 @@ export function lootHud() {
   }
   function apply(next: Frame, local: string, reset: boolean) {
     if (reset) clear();
-    // Ground drops are stationary for their lifetime. Camera motion, a resize
-    // or a changed set of IDs invalidates the projected positions.
+    // Recheck positions and label widths even if a restored view reuses IDs.
     dirty ||=
       frame?.loot.length !== next.loot.length ||
-      next.loot.some((item, i) => item.id !== frame?.loot[i]?.id);
+      next.loot.some((item, i) => {
+        const old = frame?.loot[i];
+        return (
+          item.id !== old?.id || item.x !== old.x || item.z !== old.z || item.type !== old.type
+        );
+      });
     frame = next;
     id = local;
     elapsed = 0;
@@ -153,20 +206,22 @@ export function lootHud() {
     const ticks = elapsed * config.targetHz;
     const own = frame.players[id];
     const observed = own?.life === "dead" ? Object.values(frame.players).find((p) => p.alive) : own;
-    for (const { key, el, time } of bars) {
+    for (const { key, el, update } of bars) {
       const left = observed?.combat.effects?.[key];
       show(el, !!left);
-      if (left) text(time, timer(el, left - ticks, durations[key]));
+      if (left) update(left - ticks, durations[key]);
     }
     const c = observed?.chain;
     show(chain, !!c);
     if (c) {
-      const call = chainCall(c.count);
-      if (call)
-        text(
-          chain,
-          `${chainCalls[call]} x${c.count}\n${money("en", c.total)} TOTAL   ·   +${money("en", c.paid)} LAST   ·   ${timer(chain, c.remaining - ticks, c.window)}`,
-        );
+      if (reward?.count !== c.count || reward.total !== c.total || reward.paid !== c.paid) {
+        const call = chainCall(c.count);
+        title = call
+          ? `${chainCalls[call]} x${c.count}\n${money("en", c.total)} TOTAL   ·   +${money("en", c.paid)} LAST   ·   `
+          : "";
+        reward = c;
+      }
+      updateChain(c.remaining - ticks, c.window, title);
     }
     if (!frame.loot.length) return;
     camera.updateMatrixWorld();
@@ -190,7 +245,8 @@ export function lootHud() {
     }
     sorted.sort((a, b) => a.distance - b.distance || a.index - b.index);
     placed.length = 0;
-    const line = Math.ceil(size() * 1.3) + 9;
+    const size = Math.min(16, Math.max(12, height * 0.0165));
+    const line = Math.ceil(size * 1.3) + 9;
     for (const slot of sorted) {
       const { index, el, distance } = slot;
       const item = frame.loot[index];
@@ -200,30 +256,29 @@ export function lootHud() {
         distance > 18 ||
         Math.abs(point.z) > 1 ||
         Math.abs(point.x) > 1 ||
-        Math.abs(point.y) > 1 ||
-        trace(origin, { x: item.x - origin.x, y: 0.6 - origin.y, z: item.z - origin.z }, 1, [])
-          .distance < 1
+        Math.abs(point.y) > 1
       ) {
         show(el, false);
         continue;
       }
-      slot.half = 20 + identity[item.type][0].length * size() * 0.34;
-      slot.x = Math.round(((1 + point.x) * innerWidth) / 2);
-      slot.y = Math.round(((1 - point.y) * innerHeight) / 2);
+      slot.half = 20 + identity[item.type][0].length * size * 0.34;
+      slot.x = Math.round(((1 + point.x) * width) / 2);
+      slot.y = Math.round(((1 - point.y) * height) / 2);
       let visible = false;
       for (let attempt = 0; attempt < 3; attempt++, slot.y -= line) {
         if (
-          Math.abs(slot.x - innerWidth / 2) < slot.half + 20 &&
-          Math.abs(slot.y - line / 2 - innerHeight / 2) < line + 10
+          Math.abs(slot.x - width / 2) < slot.half + 20 &&
+          Math.abs(slot.y - line / 2 - height / 2) < line + 10
         )
-          slot.y = Math.floor(innerHeight / 2 - line);
-        if (slot.y < line || slot.x < slot.half || slot.x > innerWidth - slot.half) break;
+          slot.y = Math.floor(height / 2 - line);
+        if (slot.y < line || slot.x < slot.half || slot.x > width - slot.half) break;
         if (
           !placed.some(
             (p) => Math.abs(p.x - slot.x) < p.half + slot.half && Math.abs(p.y - slot.y) < line,
           )
         ) {
-          visible = true;
+          // A covered item never reserves a slot. Trace only after finding a fit.
+          visible = !covered(origin, item);
           break;
         }
       }

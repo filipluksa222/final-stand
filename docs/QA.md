@@ -1,4 +1,8 @@
-# FINAL STAND 0.9.4 · Verification
+# FINAL STAND 0.9.4.1 · Verification
+
+## 007D.3.1 targeted checks
+
+Run `npm run test -- tests/loot-hud.test.ts` and, after building, `npm run test:e2e -- --grep "near drops|confirmed loot"`. Check the 720 × 480 reticle gap, nearby item priority, resize and doorway transitions. The [HUD probe](HUD_007D31.md) compares placement across full frame sequences.
 
 ## 007D.3 targeted checks
 
