@@ -2,6 +2,12 @@
 
 For every release update the bilingual player history in `src/client/ui/releases.ts` alongside this technical log. Keep the latest version first, match package and shared versions, check both menu languages, include player-visible changes only and verify narrow-screen navigation.
 
+## 0.9.3.1 — WARLORD announcer
+
+- Replace all eleven Flite clips with eight active and twelve reserved [VoiceBosch recordings](../THIRD_PARTY_NOTICES.md). Keep reserved audio outside the runtime bank. Rename the Multi Kill HUD call to Elimination.
+- Gate Start on fresh admission, First Blood on a personal elimination and cumulative score, and Headshot on confirmed head kills eight active seconds apart. Round Winner and Game Over follow confirmed phase transitions.
+- Share one priority slot with a 2.26-second procedural boss impact and rising warning. Keep the visual warning, music timing, voice limits, chain rules, protocol and saves unchanged.
+
 ## 0.9.3 — Audio & Horror Atmosphere
 
 - Serve 27 [licensed clips](../THIRD_PARTY_NOTICES.md) locally. Predict the first eligible shot, match its acknowledgement and play remote reports with spatial attenuation. Tie mechanical cuts to reload progress and confirmed transfers.

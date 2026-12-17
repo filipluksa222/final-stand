@@ -512,14 +512,20 @@ it("uses cumulative local kills across recovery and eight active seconds between
   kill(false);
   const saved = kill(true);
   sound.reset(saved);
-  kill(true);
-  const rest = { ...saved, run: { ...saved.run, phase: "intermission" as const } };
+  const last = kill(true);
+  const rest = {
+    ...last,
+    eliminations: undefined,
+    run: { ...saved.run, phase: "intermission" as const },
+  };
   for (let i = 0; i < 300; i++) sound.apply({ ...rest, tick: ++tick }, "a");
   kill(true);
   const resumed = kill(true);
   for (let i = 0; i < 236; i++)
     sound.apply({ ...resumed, tick: ++tick, eliminations: undefined }, "a");
+  expect(mixer.play.mock.calls.filter((c) => c[0] === "headshot")).toHaveLength(1);
   kill(true);
+  expect(mixer.play.mock.calls.filter((c) => c[0] === "headshot")).toHaveLength(2);
   kill(true);
   kill(true, 2);
   kill(true, 3);
@@ -534,4 +540,27 @@ it("uses cumulative local kills across recovery and eight active seconds between
   restored.reset(saved);
   restored.apply({ ...saved, tick: saved.tick + 1 }, "a");
   expect(mixer.play.mock.calls.filter((c) => c[0] === "firstBlood")).toHaveLength(1);
+});
+
+it("keeps defeat exclusive to the first confirmed game over after rescue", () => {
+  const { frame, mixer, sound } = frames();
+  const down = structuredClone(frame);
+  const player = down.players.a;
+  if (!player) throw Error();
+  player.life = "downed";
+  player.alive = false;
+  down.tick = 1;
+  sound.apply(down, "a");
+  const revived = structuredClone(frame);
+  if (!revived.players.a) throw Error();
+  revived.players.a.score.selfRevives++;
+  revived.tick = 2;
+  sound.apply(revived, "a");
+  expect(mixer.play.mock.calls.map((c) => c[0])).toEqual(["down", "self"]);
+  const over = { ...revived, tick: 3, run: { ...frame.run, phase: "over" as const } };
+  sound.apply(over, "a");
+  sound.apply({ ...over, tick: 4 }, "a");
+  sound.reset(over);
+  sound.apply({ ...over, tick: 5 }, "a");
+  expect(mixer.play.mock.calls.map((c) => c[0])).toEqual(["down", "self", "over"]);
 });

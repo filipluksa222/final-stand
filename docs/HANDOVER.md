@@ -1,6 +1,6 @@
-# Tasks 007D.1 and 007D.2 · Cumulative owner acceptance
+# Tasks 007D.1, 007D.2 and 007D.2.1 · Cumulative owner acceptance
 
-Use [project status](PROJECT_STATUS.md) for verified scope and [supply comparison](ECONOMY_007D1.md) for the model. The owner deferred physical checks. Both sets remain pending. No deployment approval.
+Use [project status](PROJECT_STATUS.md) for verified scope and [supply comparison](ECONOMY_007D1.md) for the model. The owner deferred physical checks. All hardware checklists remain pending. No deployment approval.
 
 ## Windows update
 
@@ -30,5 +30,28 @@ Open http://localhost:3000/ in the original browser profile. Use the same hostna
 ## 0.9.3 checklist
 
 - [ ] Compare all six weapons, rapid fire from two players, reload speed while moving, interruptions and low magazines. Check armor, head hits and incoming damage at a safe listening level.
-- [ ] Listen across several forest loops and a sky transition. Check nearby infected, radio intelligibility, English kill calls and one boss opening through pause, spectating and recovery. Try channel sliders and mute.
+- [ ] Listen across several forest loops and a sky transition. Check nearby infected, announcer intelligibility, English kill calls and one boss opening through pause, spectating and recovery. Try channel sliders and mute.
 - [ ] Compare night silhouettes, F on/off at cover and the cabin shop on native Low and High. Repeat a busy wave over LAN and note GPU, frame time, latency and any audio interruption.
+
+## 0.9.3.1 checklist
+
+- [ ] Judge VoiceBosch delivery and clarity against rapid fire and music on speakers and headphones. Compare Interface volume and mute. Check the non-verbal boss transition against the visual warning.
+- [ ] Test solo and CO-OP starts, personal First Blood, headshot spacing, rapid chain interruptions and Round Winner. Check Continue, pause, reconnect and spectating for repeats. Confirm Game Over only on final defeat after rescue or self-revive opportunities.
+
+## Approved 0.9.4 reference only
+
+No changes to chain gameplay in 0.9.3.1. Planned intervals are 4 seconds normally and 6 after a sniper elimination.
+
+| Kills | Call | Future cumulative bonus (EUR) |
+| ---: | --- | ---: |
+| 2 | DOUBLE KILL | 5 |
+| 3 | TRIPLE KILL | 10 |
+| 4 | ELIMINATION | 15 |
+| 5 | DOMINATING | 20 |
+| 6 | RAMPAGE | 25 |
+| 7 | UNSTOPPABLE | 30 |
+| 8 | ANNIHILATION | 40 |
+| 9 | ERADICATION | 50 |
+| 10 | FINAL STAND | 60 |
+
+Each additional kill after ten would add 2 EUR. The last six calls stay reserved. Target Locked, Last Man Standing, Objective Completed, Mission Failed, Mission Accomplished and Target Secured are also reserved for future wave events, challenges, bounty, supply and CO-OP mechanics. No triggers are assigned.

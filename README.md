@@ -2,7 +2,7 @@
 
 Browser-based 3D third-person horde survival shooter with singleplayer and online co-op.
 
-**[v0.9.3 · Audio & Horror Atmosphere](docs/PROJECT_STATUS.md)** adds sampled gunfire, radio announcements, distinct infected calls and darker nights. Owner hardware testing and production approval are pending. The forest measures 73.5 × 73.5 m. Fight through a two-door cabin with a central hall and two side rooms. Late waves can sustain 80 enemies solo or 120 in CO-OP, bosses included. One server hosts one run at a time.
+**[v0.9.3.1 · WARLORD announcer](docs/PROJECT_STATUS.md)** features English calls recorded by VoiceBosch and a non-verbal boss warning. Owner hardware testing and production approval are pending. The forest measures 73.5 × 73.5 m. Fight through a two-door cabin with a central hall and two side rooms. Late waves can sustain 80 enemies solo or 120 in CO-OP, bosses included. One server hosts one run at a time.
 
 Choose English or Croatian for the main menu, lobby and **Changelog**. Gameplay uses English, including pause, shop, spectating and Admin Area. Returning to the menu restores your choice. Adjust Camera shake in Settings or set it to zero. Listen for changes near the end of a magazine, when armor breaks and at low health. The last enemy gets a silhouette outline visible through cover once spawning finishes.
 
@@ -37,7 +37,7 @@ These earlier Chromium captures predate the 0.9.3 lighting changes. They use the
 
 Click or press a key to enable audio. Settings has six volume sliders, Mute all and Reset audio. Zero silences a channel. Audio preferences follow the same browser profile as language and graphics. The camera determines left/right placement, including when spectating. Pause or disconnect stops the mix. If the browser suspends audio, interact with the page again. Play can continue without sound.
 
-Six firearms use two local takes each and mechanical reload stages. The Interface slider controls English Double Kill, Triple Kill, Multi Kill and Boss Wave calls. The game uses procedural effects while samples load or if a file fails. Keep [audio credits](public/audio/NOTICE.txt) with redistributed builds.
+Six firearms use two local takes each and mechanical reload stages. The Interface slider controls Start, First Blood, Headshot, Double Kill, Triple Kill, Elimination, Round Winner and Game Over. A rising impact warns of boss waves. First Blood counts your first personal kill across waves and saves. Headshot requires a confirmed kill and has an eight-second cooldown during active play. Higher-priority calls interrupt lower ones. The game uses procedural effects while samples load or if a file fails. Keep [audio credits](public/audio/NOTICE.txt) with redistributed builds.
 
 Enable **Performance display** in Settings for FPS, ping and mean frame time while playing. For the Windows setup, optional `?perf=1` measurements and V1 checks, see the [owner test guide](docs/QA.md).
 
