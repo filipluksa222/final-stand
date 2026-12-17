@@ -107,7 +107,7 @@ def pose(rig, clip, t):
         else:
             swing += -34*wind+39*strike
             spread -= 12*strike
-        swing += 23*recoil+12*sag-33*buckle+(18.5-6.1*s)*fall-2*bounce
+        swing += 23*recoil+12*sag-33*buckle+(18.25-6.35*s)*fall-2*bounce
         spread += -21*recoil-12*fall
         bend += 26*fall-17*recoil
         clav = torso @ rot(0,0,-s*min(11,max(0,-swing*.12)))
