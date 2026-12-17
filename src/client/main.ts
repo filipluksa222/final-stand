@@ -454,6 +454,7 @@ function leave() {
 }
 function scene(mode: Mode, watching = false) {
   if (!graphics) return;
+  mixer.fadeTitle();
   disposeMenu?.();
   disposeMenu = undefined;
   document.body.classList.add("playing");

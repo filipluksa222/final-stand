@@ -13,47 +13,59 @@ export const patches = {
     [370, 240, 0.067, 0.4, 0.14, 0.012],
   ],
   head: [
-    [3200, 1170, 0.055, 0.38, 0.48],
-    [1530, 1800, 0.13, 0.06, 0.24, 0.018],
+    [3200, 240, 0.049, 0.97, 0.53],
+    [166, 63, 0.133, 0.29, 0.48],
+    [1150, 210, 0.06, 0.93, 0.33, 0.019],
   ],
   headKill: [
-    [2900, 1080, 0.06, 0.41, 0.53],
-    [1470, 1470, 0.18, 0.04, 0.32],
-    [2200, 2200, 0.19, 0.04, 0.21, 0.045],
-    [220, 66, 0.2, 0.29, 0.45],
+    [3600, 310, 0.065, 0.96, 0.54],
+    [148, 44, 0.23, 0.22, 0.64],
+    [880, 125, 0.135, 0.94, 0.48, 0.04],
   ],
   critical: [
-    [780, 1380, 0.15, 0.13, 0.33],
-    [1780, 950, 0.08, 0.28, 0.23],
+    [2000, 355, 0.106, 0.89, 0.52],
+    [287, 90, 0.15, 0.45, 0.46],
+  ],
+  hurt: [
+    [172, 52, 0.23, 0.61, 0.61],
+    [780, 138, 0.2, 0.97, 0.4, 0.021],
   ],
   bossHit: [
-    [410, 130, 0.14, 0.5, 0.4],
-    [1180, 720, 0.06, 0.45, 0.32],
+    [490, 64, 0.24, 0.76, 0.57],
+    [101, 43, 0.27, 0.18, 0.45],
   ],
   bossKill: [
-    [180, 48, 0.58, 0.47, 0.65],
-    [523, 523, 0.28, 0.1, 0.33],
-    [784, 784, 0.38, 0.12, 0.4, 0.12],
+    [181, 36, 0.64, 0.51, 0.74],
+    [930, 105, 0.4, 0.96, 0.46],
+    [112, 33, 0.56, 0.3, 0.15, 0.16],
   ],
   kill: [
-    [940, 550, 0.115, 0.5, 0.42],
-    [680, 680, 0.15, 0.13, 0.29, 0.04],
+    [830, 136, 0.09, 0.95, 0.45],
+    [192, 57, 0.21, 0.45, 0.45, 0.03],
   ],
   double: [
-    [587, 587, 0.16, 0.03, 0.35],
-    [880, 880, 0.235, 0.05, 0.38, 0.085],
+    [167, 50, 0.26, 0.31, 0.56],
+    [114, 47, 0.31, 0.54, 0.45, 0.11],
   ],
   triple: [
-    [587, 587, 0.16, 0.03, 0.35],
-    [880, 880, 0.18, 0.05, 0.38, 0.075],
-    [1175, 1175, 0.26, 0.04, 0.37, 0.15],
+    [191, 48, 0.4, 0.4, 0.55],
+    [950, 240, 0.21, 0.93, 0.6, 0.09],
+    [110, 42, 0.3, 0.41, 0.52, 0.18],
   ],
   multi: [
-    [740, 740, 0.2, 0.04, 0.33],
-    [988, 988, 0.22, 0.07, 0.36, 0.065],
-    [1480, 1480, 0.29, 0.06, 0.38, 0.135],
-    [110, 51, 0.24, 0.3, 0.4],
+    [233, 49, 0.51, 0.53, 0.65],
+    [710, 103, 0.43, 0.96, 0.49, 0.11],
+    [120, 43, 0.43, 0.21, 0.56, 0.21],
   ],
+  bossWave: [
+    [161, 43, 0.9, 0.38, 0.7],
+    [95, 38, 0.91, 0.4, 0.62, 0.21],
+  ],
+  walker: [[89, 54, 1.08, 0.46, 0.34]],
+  runner: [[174, 110, 0.56, 0.64, 0.38]],
+  brute: [[70, 37, 1.24, 0.38, 0.45]],
+  toxicCall: [[137, 67, 0.88, 0.78, 0.36]],
+  boss: [[83, 32, 1.62, 0.49, 0.57]],
   broken: [
     [3700, 180, 0.19, 0.86, 0.61],
     [1230, 600, 0.28, 0.4, 0.37, 0.035],
@@ -139,7 +151,10 @@ export const patches = {
     [155, 42, 0.19, 0.53, 0.73],
     [360, 90, 0.1, 0.87, 0.5],
   ],
-  hit: [[1060, 620, 0.07, 0.23, 0.31]],
+  hit: [
+    [460, 92, 0.088, 0.87, 0.4],
+    [170, 78, 0.085, 0.31, 0.2],
+  ],
   death: [
     [195, 48, 0.46, 0.38, 0.45],
     [154, 32, 0.39, 0.66, 0.42, 0.08],
@@ -229,7 +244,14 @@ const rate = 22050;
 const tau = Math.PI * 2;
 export function synth(ctx: BaseAudioContext, name: Cue | Bed) {
   const layers: Layer[] = name in patches ? patches[name as Cue] : [];
-  const duration = layers.length ? Math.max(...layers.map((l) => l[2] + (l[5] ?? 0))) : 8;
+  const forest = name === "day" || name === "night";
+  const duration = forest
+    ? name === "day"
+      ? 19
+      : 23
+    : layers.length
+      ? Math.max(...layers.map((l) => l[2] + (l[5] ?? 0)))
+      : 8;
   const buffer = ctx.createBuffer(1, Math.ceil(rate * duration), rate);
   const data = buffer.getChannelData(0);
   let seed = 391;
@@ -238,13 +260,32 @@ export function synth(ctx: BaseAudioContext, name: Cue | Bed) {
     return seed / 2147483648;
   }
   for (const [from, to, length, mix, volume, delay = 0] of layers) {
-    let low = 0;
+    let low = 0,
+      phase = 0;
+    const call = ["walker", "runner", "brute", "toxicCall", "boss"].includes(name);
     for (let i = 0; i < length * rate; i++) {
       const t = i / rate,
         u = t / length;
       low += Math.min(1, from / 1300) * (noise() - low);
       const tone = Math.sin(tau * t * (from + ((to - from) * u) / 2));
       const index = i + Math.floor(delay * rate);
+      if (call) {
+        // Rough voiced harmonics with a slower subharmonic and irregular breath.
+        const tremor = name === "toxicCall" ? 21 : name === "runner" ? 12 : 5;
+        const flutter = Math.sin(tau * t * tremor + 3 * Math.sin(13 * t));
+        phase += (tau * (from + (to - from) * u) * (1 + 0.07 * flutter + 0.09 * low)) / rate;
+        const throat =
+          Math.sin(phase) +
+          0.56 * Math.sin(2 * phase) +
+          0.41 * Math.sin(4 * phase) +
+          0.35 * Math.sin(phase * 0.49);
+        data[index] =
+          volume *
+          Math.sin(Math.PI * u) ** 2 *
+          (0.78 + 0.22 * flutter) *
+          Math.tanh(throat + low * mix * 8);
+        continue;
+      }
       data[index] =
         (data[index] ?? 0) +
         volume *
@@ -252,24 +293,36 @@ export function synth(ctx: BaseAudioContext, name: Cue | Bed) {
           (tone * (1 - mix) + low * mix * 1.8);
     }
   }
+  if (forest) {
+    // Continue the low-pass noise past the loop, folding its tail over the opening.
+    // The sample preceding the seam and the first sample are consecutive filter outputs.
+    const overlap = 2 * rate;
+    let air = 0,
+      wind = 0;
+    for (let i = 0; i < data.length + overlap; i++) {
+      const t = i / rate;
+      air += (noise() - air) * (name === "day" ? 0.049 : 0.023);
+      wind += (noise() - wind) * 0.004;
+      const gust = 0.72 + 0.17 * Math.sin(0.73 * t) + 0.11 * Math.sin(1.47 * t);
+      const value =
+        gust * (air * 0.089 + wind * 0.33) +
+        (name === "night" ? 0.012 * Math.sin(tau * 61 * t + 1.6 * Math.sin(t)) : 0);
+      if (i < data.length) data[i] = value;
+      else {
+        const j = i - data.length,
+          angle = (Math.PI * j) / (2 * overlap);
+        data[j] = (data[j] ?? 0) * Math.sin(angle) + value * Math.cos(angle);
+      }
+    }
+    return buffer;
+  }
   if (!layers.length) {
-    let wind = 0;
     for (let i = 0; i < data.length; i++) {
       const t = i / rate;
       const sine = (hz: number) => Math.sin(tau * hz * t);
       const swell = 0.68 + 0.22 * sine(0.125) + 0.1 * sine(0.375);
-      wind += (noise() - wind) * (name === "day" ? 0.065 : 0.018);
       const fade = Math.min(1, t * 5, (duration - t) * 5);
-      if (name === "day") data[i] = fade * swell * wind * 0.44;
-      else if (name === "night")
-        data[i] =
-          fade *
-          swell *
-          (wind * 0.51 +
-            0.042 * sine(73) +
-            0.028 * sine(75) +
-            0.018 * sine(3210) * Math.max(0, sine(4)) ** 6);
-      else if (name === "menu" || name === "rest") {
+      if (name === "menu" || name === "rest") {
         const note =
           (name === "menu" ? [220, 261.63, 246.94, 164.81] : [164.81, 196, 146.83, 130.81])[
             Math.floor(t / 2)

@@ -157,10 +157,30 @@ export class Mixer {
     v.gain.disconnect();
     v.pan.disconnect();
   }
-  stop() {
+  fadeTitle() {
+    const bed = this.beds.get("menu");
+    if (bed && this.ctx) {
+      bed.target = 0;
+      bed.gain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.06);
+    }
+  }
+  stop(fade = false) {
     for (const v of this.voices) this.remove(v);
-    for (const v of this.beds.values()) this.remove(v);
-    this.beds.clear();
+    for (const [name, v] of this.beds) {
+      if (fade && this.ctx?.state === "running") {
+        const now = this.ctx.currentTime;
+        v.target = undefined;
+        v.gain.gain.setTargetAtTime(0, now, 0.11);
+        v.source.onended = () => {
+          if (this.beds.get(name) === v) this.beds.delete(name);
+          this.remove(v);
+        };
+        v.source.stop(now + 0.65);
+      } else {
+        this.remove(v);
+        this.beds.delete(name);
+      }
+    }
   }
   private start(
     ctx: AudioContext,
@@ -272,6 +292,12 @@ export class Mixer {
   mix(day: number, active: boolean, boss: boolean, menu = false) {
     const ctx = this.ctx;
     if (ctx?.state !== "running" || this.settings.muted || !this.settings.master) return;
+    // A rapid replay can arrive before scheduled Game Over fades have ended.
+    for (const [name, v] of this.beds)
+      if (v.target === undefined || (menu && name !== "menu")) {
+        this.remove(v);
+        this.beds.delete(name);
+      }
     const fade = (name: Bed, bus: Bus, target: number) => {
       let bed = this.beds.get(name);
       if (!bed) {
@@ -290,10 +316,10 @@ export class Mixer {
       if (!menu && title) {
         this.beds.delete("menu");
         this.remove(title);
-      } else if (menu) fade("menu", "music", 1);
-      fade("rest", "music", !active && !menu ? 0.8 : 0);
-      fade("pulse", "music", active ? 1 : 0);
-      fade("tension", "music", active && boss ? 1 : 0);
+      } else if (menu) fade("menu", "music", 0.88);
+      fade("rest", "music", !active && !menu ? 0.68 : 0);
+      fade("pulse", "music", active ? (boss ? 0.57 : 0.78) : 0);
+      fade("tension", "music", active && boss ? 0.72 : 0);
     } catch {
       this.stop();
     }

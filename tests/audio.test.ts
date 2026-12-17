@@ -405,3 +405,47 @@ it("reserves room for two automatic shooters and cancels individual reloads", ()
   mixer.cancelReload("b");
   expect(live()).toBe(6);
 });
+
+it("preempts lesser speech, suppresses repeats and leaves no queue on mute", () => {
+  const { mixer, live, sources } = graph();
+  for (const cue of [
+    "double",
+    "triple",
+    "double",
+    "multi",
+    "bossWave",
+    "bossWave",
+    "multi",
+  ] as const) {
+    mixer.play(cue, "interface");
+    expect(live()).toBe(1);
+  }
+  expect(sources).toHaveLength(4);
+  mixer.configure({ ...defaults, muted: true });
+  mixer.configure(defaults);
+  expect(live()).toBe(0);
+});
+
+it("warns once at the boss boundary, never on a full view or routine sync", () => {
+  const { frame, sound, mixer } = frames();
+  frame.run.phase = "intermission";
+  const next = structuredClone(frame);
+  next.tick++;
+  Object.assign(next.run, { phase: "active", bossWave: true, wave: 10 });
+  sound.apply(next, "a");
+  sound.apply(next, "a");
+  sound.reset(next);
+  sound.apply({ ...next, tick: next.tick + 1 }, "a");
+  expect(mixer.play.mock.calls.map((c) => c[0])).toEqual(["slam", "bossWave"]);
+  expect(mixer.mix).toHaveBeenLastCalledWith(1, true, true);
+});
+
+it("folds continuous ambient tails over the seam without a silent gap", () => {
+  const { factory } = graph();
+  for (const bed of ["day", "night"] as const) {
+    const data = synth(factory(), bed).getChannelData(0);
+    expect(Math.abs((data[0] ?? 0) - (data.at(-1) ?? 0))).toBeLessThan(0.01);
+    for (const side of [data.slice(0, 1100), data.slice(-1100)])
+      expect(Math.max(...side.map(Math.abs))).toBeGreaterThan(0.005);
+  }
+});

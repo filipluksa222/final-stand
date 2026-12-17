@@ -148,7 +148,10 @@ export function startGame(
     if (sample.stun) resetInput();
     combat.apply(frame, local, reset);
     if (!ui.watching) shop.update(frame, local, members);
-    if (run.phase === "over") suspend();
+    if (run.phase === "over" && !paused) {
+      paused = true;
+      release(true);
+    }
     if (reset) sound.reset(frame);
     else sound.apply(frame, local);
     const falling = solo && run.phase === "over" && sample.life === "dead" && !!player;
@@ -370,12 +373,13 @@ export function startGame(
       prediction.state.mode !== "dodge"
     ) {
       pendingFire = combatSeq;
-      sound.predict(
-        combatSeq,
-        state.weapon,
-        local,
-        state.magazine - 1 <= effective(state.weapon, state.levels).capacity * 0.15,
-      );
+      if (!latest?.players[local]?.stun)
+        sound.predict(
+          combatSeq,
+          state.weapon,
+          local,
+          state.magazine - 1 <= effective(state.weapon, state.levels).capacity * 0.15,
+        );
       pendingPitch = keys.pitch;
       pendingTick = serverTick;
       kick(recoil, state.weapon, prediction.state, pendingPitch, 0, state.levels);
@@ -410,10 +414,10 @@ export function startGame(
     pendingFire = 0;
     recoil = steady();
   }
-  function release() {
+  function release(ending = false) {
     hideMetrics();
     rebase();
-    ui.mixer.stop();
+    if (!ending) ui.mixer.stop();
     actors.hideLabels();
     renderer.setAnimationLoop(null);
     const held = reviveHeld;

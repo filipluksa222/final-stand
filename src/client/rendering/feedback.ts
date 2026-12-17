@@ -5,6 +5,7 @@ import type { Position } from "../../shared/world.ts";
 import {
   announcement,
   announcements,
+  bossStart,
   broken,
   criticalHealth,
   damageFlash,
@@ -87,7 +88,11 @@ export function feedback(scene: T.Scene, settings: Preferences) {
       armor.hidden = false;
     }
     const cue = announcement(frame, id);
-    if (cue) {
+    if (bossStart(last, frame)) {
+      notice.textContent = "BOSS WAVE";
+      notice.hidden = false;
+      chainTime = 1.85;
+    } else if (cue) {
       notice.textContent = announcements[cue];
       notice.hidden = false;
       chainTime = cue === "kill" ? 0.56 : 1.28;
