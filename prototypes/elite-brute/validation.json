@@ -1,0 +1,162 @@
+{
+  "source_reopened": true,
+  "finite_geometry": true,
+  "triangles": 5998,
+  "materials": 6,
+  "joints": 20,
+  "fps": 72,
+  "files": {
+    "elite.glb": 2897152,
+    "elite.blend": 3380881
+  },
+  "images": {
+    "cloth": [
+      512,
+      512
+    ],
+    "cloth-normal": [
+      512,
+      512
+    ],
+    "skin": [
+      512,
+      512
+    ],
+    "skin-normal": [
+      512,
+      512
+    ]
+  },
+  "max_weight_error": 2.9802322387695312e-08,
+  "max_influences": 2,
+  "samples_per_second": 144,
+  "palette_rows": 341,
+  "clips": {
+    "Attack": {
+      "start_s": 0,
+      "frames": 150,
+      "min_z": -1.1423476280469913e-05,
+      "max_z": 2.354860305786133,
+      "end_z": 2.008753776550293,
+      "seconds": 2.0833333333333335,
+      "samples": 301,
+      "root_error": 0.0,
+      "jaw_degrees": [
+        1.5998162128284577,
+        10.599950719182146
+      ],
+      "impact_s": 0.75,
+      "hand_forward_m": 1.5522270202636719,
+      "hand_lateral_m": 0.00909113883972168,
+      "hand_height_m": 1.469517707824707,
+      "max_extension_s": 0.75,
+      "stance_error": 1.1423476280469913e-05,
+      "stance_drift": 2.5665060305990035e-06
+    },
+    "Death": {
+      "start_s": 0,
+      "frames": 159,
+      "min_z": -8.526816964149475e-05,
+      "max_z": 2.008753776550293,
+      "end_z": 0.6278712749481201,
+      "seconds": 2.2083333333333335,
+      "samples": 319,
+      "root_error": 0.0,
+      "jaw_degrees": [
+        1.5998162128284577,
+        5.600043072189482
+      ],
+      "settled_error": 7.152557373046875e-07,
+      "end_back_clearance": 9.322166442871094e-05,
+      "foot_error": 8.526816964149475e-05
+    },
+    "Hit": {
+      "start_s": 0,
+      "frames": 69,
+      "min_z": -1.4113532415649388e-05,
+      "max_z": 2.1018855571746826,
+      "end_z": 2.008753776550293,
+      "seconds": 0.9583333333333334,
+      "samples": 139,
+      "root_error": 0.0,
+      "jaw_degrees": [
+        1.5998162128284577,
+        6.597899558982495
+      ],
+      "stance_error": 1.4113532415649388e-05,
+      "stance_drift": 7.003609170017921e-06
+    },
+    "Idle": {
+      "start_s": 0,
+      "frames": 288,
+      "min_z": -5.198717190069146e-07,
+      "max_z": 2.054433822631836,
+      "end_z": 2.008753776550293,
+      "seconds": 4.0,
+      "samples": 577,
+      "root_error": 0.0,
+      "jaw_degrees": [
+        0.4111684500919084,
+        2.7884667770097833
+      ],
+      "stance_error": 5.240075324763893e-07,
+      "stance_drift": 5.811452865600586e-07,
+      "loop_error": 0.0
+    },
+    "Run": {
+      "start_s": 0,
+      "frames": 60,
+      "min_z": -0.0006504245102405548,
+      "max_z": 1.9895813465118408,
+      "end_z": 1.8519214391708374,
+      "seconds": 0.8333333333333334,
+      "samples": 121,
+      "root_error": 0.0,
+      "jaw_degrees": [
+        4.599862613531372,
+        4.599862613531372
+      ],
+      "speed": 1.5,
+      "stride": 1.25,
+      "stance_error": 0.0006504245102405548,
+      "stance_drift": 0.00016068919947914107,
+      "loop_error": 0.0
+    },
+    "Stunned": {
+      "start_s": 0,
+      "frames": 192,
+      "min_z": -8.496054988427204e-07,
+      "max_z": 1.8992202281951904,
+      "end_z": 1.8331124782562256,
+      "seconds": 2.6666666666666665,
+      "samples": 385,
+      "root_error": 0.0,
+      "jaw_degrees": [
+        6.599917026108588,
+        6.599917026108588
+      ],
+      "stance_error": 8.496054988427204e-07,
+      "stance_drift": 6.58354819845394e-07,
+      "loop_error": 0.0
+    },
+    "Walk": {
+      "start_s": 0,
+      "frames": 84,
+      "min_z": -0.00028479035245254636,
+      "max_z": 2.017972230911255,
+      "end_z": 1.9403823614120483,
+      "seconds": 1.1666666666666667,
+      "samples": 169,
+      "root_error": 0.0,
+      "jaw_degrees": [
+        1.5998162128284577,
+        1.5998162128284577
+      ],
+      "speed": 1.5,
+      "stride": 1.75,
+      "stance_error": 0.00028479035245254636,
+      "stance_drift": 9.051959210491288e-05,
+      "loop_error": 0.0
+    }
+  }
+}
