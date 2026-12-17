@@ -100,6 +100,13 @@ chamber([(105,-8,-10,5,4),(109,-12,-12,9,10),(118,-14,-13,12,13),
 for b in [(-2,-22,115,5.1),(-5,-23,123,3.6),(14,-25,124,3.1),(21,-24,119,4.7),
           (23,-21,112,3.4),(-16,-23,132,3.5)]:
     blister('Bursa',*b)
+# Stretched fascia crosses the cleft and branches into each abdominal lobe.
+for j in range(3):
+    line('Bursa',wet,[(-14,-24,133+j,.18),(-9,-25,126+j,1.05),
+                      (-3,-23,120+j,1.25),(4,-28.5,114+j,.91),
+                      (9,-29,107+j,.14)],(wine,scar,red)[j])
+line('Bursa',wet,[(21,-19,101,.18),(19,-27,107,.67),(14,-31,114,.47),
+                  (11,-30,119,.18)],wine)
 # A burst shoulder seam exposes a high, backward-folded chain of lobes.
 for b in [(-12,7,160,14,1.48),(-23,6,157,11,1.23),(-30,4,150,8),
           (-16,-3,161,9),(-21,-7,156,6),(-16,-9,150,4.2),
@@ -125,7 +132,8 @@ for j,(z,y,w,d,start,end) in enumerate([
         drop = random.uniform(4,17) if not j and i%2 else 0
         grid.append(((w+f)*math.sin(a),y-(d+f)*math.cos(a),z+f-drop))
 mesh('Smock',cloth,grid,[(i,i+1,i+18,i+17) for i in range(102) if i%17!=16],True)
-paint(lambda i,p: (.28,.18,.09) if i<17 or i%17 in (0,16) else dye)
+paint(lambda i,p: (.28,.18,.09) if i<17 or i%17 in (0,16) else
+      (.41,.33,.06) if (p.z>110 and abs(p.x+5)<9+4*math.sin(i)) else dye)
 for k in (0,1,16):
     line('Smock',enamel,[(*p,.34 if k==1 else .63) for p in grid[k::17]],
          (.46,.52,.41) if k==1 else (.12,.21,.23),3)

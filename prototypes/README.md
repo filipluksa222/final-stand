@@ -18,6 +18,7 @@ Use the [approved Brute mouth](brute/README.md#mouth) and its [Idle and Attack f
 
 - [Elite Runner](elite-runner/README.md)
 - [Elite Brute](elite-brute/README.md)
+- [Elite Toxic](elite-toxic/README.md)
 
 ## Outstanding checks
 
