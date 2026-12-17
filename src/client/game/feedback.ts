@@ -30,7 +30,7 @@ export function hitKind(hit: NonNullable<Shot["hit"]>) {
 export const announcements = {
   double: "Double Kill",
   triple: "Triple Kill",
-  multi: "Multi Kill",
+  multi: "Elimination",
   bossKill: "Boss eliminated",
   headKill: "Headshot kill",
   kill: "Elimination",

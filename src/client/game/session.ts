@@ -31,6 +31,7 @@ export function startGame(
     mixer: Mixer;
     ping: () => number | undefined;
     watching: boolean;
+    joining: boolean;
     transact: (order: Transaction) => void;
     combat: (intent: Intent) => void;
     send: (command: Command) => void;
@@ -120,7 +121,7 @@ export function startGame(
     };
     renderFall(start);
   }
-  function apply(frame: Frame, reset = false) {
+  function apply(frame: Frame, reset = false, joining = false) {
     const sample = frame.players[local];
     if (!sample) return;
     if (sample.alive !== alive) rebase();
@@ -153,7 +154,7 @@ export function startGame(
       paused = true;
       release(true);
     }
-    if (reset) sound.reset(frame);
+    if (reset) sound.reset(frame, joining);
     else sound.apply(frame, local);
     const falling = solo && run.phase === "over" && sample.life === "dead" && !!player;
     showRun(frame, local, members, settings, falling);
@@ -457,8 +458,6 @@ export function startGame(
     local = id;
     sessionId = frame.sessionId;
     serverTick = frame.tick;
-    if (!round && frame.round && !frame.tick && !ui.watching && view.phase === "running")
-      ui.mixer.play("wave", "interface", undefined, 5);
     if (!round && frame.round) input.yaw = frame.players[id]?.state.yaw ?? 0;
     if (round !== frame.round) {
       rebase();
@@ -468,7 +467,7 @@ export function startGame(
     }
     round = frame.round;
     members = view.members;
-    apply(frame, true);
+    apply(frame, true, ui.joining && !ui.watching && view.phase === "running");
     if (defeat) return;
     player = actors.sync(view.members, id, frame);
     const sample = frame.players[id] ?? { state: spawn(), ack: 0 };

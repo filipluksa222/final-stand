@@ -9,6 +9,13 @@ export const releases: readonly [
   hr: string,
 ][] = [
   [
+    "0.9.3.1",
+    "New announcer voice",
+    "Hear VoiceBosch call out your first kill, headshots, kill streaks, wave victories and final defeat. A deep impact and rising sound warn you when a boss arrives.",
+    "Novi glas najavljivača",
+    "VoiceBosch najavljuje tvoje prvo ubojstvo, pogotke u glavu, nizove ubojstava, pobjede na kraju vala i konačni poraz. Dubok udarac i sve viši ton upozoravaju na dolazak bossa.",
+  ],
+  [
     "0.9.3",
     "Darker nights and new sounds",
     "Press F to light the path through the forest at night. Listen for nearby infected, distinct gunshots and reloads, and English radio calls for kill streaks and boss waves.",

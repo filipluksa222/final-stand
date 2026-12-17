@@ -1,6 +1,6 @@
 import { type Weapon, weapons } from "../../shared/combat.ts";
 import type { Position } from "../../shared/world.ts";
-import { Samples, speech } from "./samples.ts";
+import { announcementPriority, Samples } from "./samples.ts";
 import { type Bed, type Cue, synth } from "./synthesis.ts";
 
 export const channels = ["weapons", "enemies", "music", "environment", "interface"] as const;
@@ -245,7 +245,10 @@ export class Mixer {
       : 0;
     if (distance > 45) return;
     const shot = name in weapons;
-    const spoken = name in speech ? speech[name as keyof typeof speech] : undefined;
+    const spoken =
+      name in announcementPriority
+        ? announcementPriority[name as keyof typeof announcementPriority]
+        : undefined;
     const rank = spoken ? 6 + spoken : priority - distance / 45;
     // Keep at most three report tails per shooter. Leave room for the other player.
     let tails = 0,
@@ -285,6 +288,7 @@ export class Mixer {
       voice.reload = name === "reload" || name === "insert" || name === "chamber";
       this.voices.add(voice);
       voice.source.playbackRate.value *= rate;
+      return true;
     } catch {
       this.stop();
     }

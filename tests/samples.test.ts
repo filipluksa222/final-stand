@@ -9,7 +9,10 @@ it("ships mono Vorbis clips and keeps future speech out of the loading list", ()
     expect(ogg.toString("ascii", 0, 4)).toBe("OggS");
     expect(ogg[ogg.indexOf("vorbis") + 10]).toBe(1);
   }
-  expect(clips).toHaveLength(20);
+  expect(clips).toHaveLength(24);
+  expect(futureSpeech).toHaveLength(12);
+  for (const name of futureSpeech) expect(clips).not.toContain(name);
+  expect(clips).not.toContain("bossWave");
   for (const gun of Object.keys(weapons) as Weapon[]) {
     expect(new Set(Array.from({ length: 100 }, (_, i) => sampleName(gun, gun, i)))).toEqual(
       new Set([`${gun}0`, `${gun}1`]),

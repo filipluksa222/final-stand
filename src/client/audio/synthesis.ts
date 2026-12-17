@@ -57,9 +57,16 @@ export const patches = {
     [710, 103, 0.43, 0.96, 0.49, 0.11],
     [120, 43, 0.43, 0.21, 0.56, 0.21],
   ],
+  start: [[165, 330, 0.42, 0.08, 0.36]],
+  firstBlood: [[216, 60, 0.35, 0.3, 0.42]],
+  headshot: [[710, 320, 0.14, 0.2, 0.22]],
   bossWave: [
-    [161, 43, 0.9, 0.38, 0.7],
-    [95, 38, 0.91, 0.4, 0.62, 0.21],
+    [112, 31, 1.28, 0.17, 0.57],
+    [68, 34, 1.45, 0.12, 0.43, 0.04],
+    [71, 207, 1.52, 0.29, 0.29, 0.12],
+    [74, 219, 1.52, 0.33, 0.26, 0.12],
+    [480, 1530, 1.32, 0.95, 0.18, 0.32],
+    [90, 39, 0.71, 0.26, 0.54, 1.55],
   ],
   walker: [[89, 54, 1.08, 0.46, 0.34]],
   runner: [[174, 110, 0.56, 0.64, 0.38]],
@@ -284,6 +291,13 @@ export function synth(ctx: BaseAudioContext, name: Cue | Bed) {
           Math.sin(Math.PI * u) ** 2 *
           (0.78 + 0.22 * flutter) *
           Math.tanh(throat + low * mix * 8);
+        continue;
+      }
+      if (name === "bossWave" && to > from) {
+        // Swell the dissonant rising pair and noise into the final impact.
+        data[index] =
+          (data[index] ?? 0) +
+          volume * u ** 2 * Math.min(1, (1 - u) * 12) * (tone * (1 - mix) + low * mix);
         continue;
       }
       data[index] =

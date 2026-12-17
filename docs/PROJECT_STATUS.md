@@ -1,4 +1,18 @@
-# FINAL STAND 0.9.3 · Task 007D.2
+# FINAL STAND 0.9.3.1 · Task 007D.2.1
+
+Based on main `efda3a2` via `fix/warlord-announcer`. Protocol 12, profile 1, solo 3 and team 2 unchanged. [Owner acceptance and future chain reference](HANDOVER.md) remain pending. No deployment.
+
+## WARLORD audio
+
+- [VoiceBosch](../THIRD_PARTY_NOTICES.md) supplied the 20 individual WAVs via OpenGameArt. Offline closed-vocabulary speech recognition matched all 20 names. FFmpeg trimmed and faded the mono cuts, compressed them at 2:1, adjusted loudness and limited peaks. Decoded Vorbis measured −18.9 to −18.5 LUFS and at most −2.4 dBTP. Original timing and pitch retained.
+- 399,399 bytes of new audio replace 173,597 bytes of Flite audio. Total 529,886 bytes across 36 files. The bank loads 16 firearm and mechanical clips plus 8 calls. All 12 reserved files decoded separately in Chromium 156.
+- Four stress bursts at 44.1 kHz held one context, 24 decoded clips (3,238,312 bytes), 13 procedural buffers (6,261,240 bytes), at most 16 one-shots and 5 beds. All 63 transient nodes released on mute. Stress capture peaked at −6.6 dBFS. A separate mixer capture verified each active sample, suppression of competing Headshot calls and the procedural boss transition. No speech queue.
+
+## Local verification for 0.9.3.1
+
+Node 24.22.3 on Linux. Typecheck, lint, 365 Vitest cases (14.55 s) and the production build passed. The existing 556 kB rendering chunk warning remains. Verified the distributed notice and all 36 assets. All 23 Chromium scenarios passed in 3m55s. Native Windows coverage remains in CI. CI was not monitored.
+
+## Previous release 0.9.3 · Task 007D.2
 
 Base main was 0.9.2 at `2664dc3`. Branch `feat/audio-horror-atmosphere` started with checkpoints `cec35d0` and `50dcd8f`. Protocol 12, profile 1, solo 3 and team 2 remain unchanged. No deployment. Both [owner checklists](HANDOVER.md) remain pending.
 

@@ -1,7 +1,18 @@
 import { type Weapon, weapons } from "../../shared/combat.ts";
 import type { Cue } from "./synthesis.ts";
 
-export const speech = { double: 1, triple: 2, multi: 3, bossWave: 4 };
+export const speech = {
+  headshot: 1,
+  start: 2,
+  firstBlood: 3,
+  double: 4,
+  triple: 5,
+  multi: 6,
+  complete: 7,
+  over: 9,
+};
+// The procedural warning occupies the same exclusive slot as speech.
+export const announcementPriority = { ...speech, bossWave: 8 };
 export const clips = [
   ...Object.keys(weapons).flatMap((name) => [`${name}0`, `${name}1`]),
   "reload",
@@ -11,13 +22,18 @@ export const clips = [
   ...Object.keys(speech),
 ];
 export const futureSpeech = [
-  "quad",
+  "dominating",
   "rampage",
-  "bloodbath",
-  "carnage",
-  "massacre",
+  "unstoppable",
   "annihilation",
-  "extinction",
+  "eradication",
+  "finalStand",
+  "targetLocked",
+  "lastManStanding",
+  "objectiveCompleted",
+  "missionFailed",
+  "missionAccomplished",
+  "targetSecured",
 ];
 
 // Shared mechanical cuts give each weapon a different removal, seat and lock pattern.
