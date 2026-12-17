@@ -1,9 +1,11 @@
 import { config } from "./config.ts";
 import {
   bonus,
+  type Effects,
   type Grenade,
   initialLevels,
   type Levels,
+  powers,
   reserveTrack,
   tuning,
 } from "./equipment.ts";
@@ -148,6 +150,7 @@ export interface Slot {
 }
 export interface CombatState extends Slot {
   levels: Levels;
+  effects?: Effects;
   grenades: Record<Grenade, number>;
   selected: Grenade;
   throwCooldown: number;
@@ -276,9 +279,13 @@ export function advanceWeapon(
   if (!state.reload || state.switching) return;
   const penalty = reloadPenalty[difficulty];
   const duration = mode === "idle" ? 1 : mode === "walk" ? penalty.walk : penalty.sprint;
-  state.reload -= mode === "idle" ? 1 + bonus(state.levels, "tactical") / 100 : 1 / duration;
-  if (state.reload < 1e-8) state.reload = 0;
-  if (state.reload === 0) {
+  const work = mode === "idle" ? 1 + bonus(state.levels, "tactical") / 100 : 1 / duration;
+  if (state.reload - work < 1e-8 || state.effects?.instantReload) finishReload(state);
+  else state.reload -= work;
+}
+export function finishReload(state: CombatState) {
+  if (state.reload && !state.switching) {
+    state.reload = 0;
     const transfer = Math.min(
       effective(state.weapon, state.levels).capacity - state.magazine,
       state.reserve,
@@ -292,17 +299,42 @@ export function reload(state: CombatState) {
   const weapon = effective(state.weapon, state.levels);
   if (!state.reload && state.reserve && state.magazine < weapon.capacity)
     state.reload = Math.ceil(weapon.reloadSeconds * config.targetHz - 1e-9);
+  if (state.effects?.instantReload) finishReload(state);
 }
 
 export function fire(state: CombatState) {
-  if (state.switching || state.cooldown || state.reload || !state.magazine) return false;
+  const unlimited = state.effects?.unlimitedAmmo;
+  if (state.switching || state.cooldown || state.reload || (!state.magazine && !unlimited))
+    return false;
   // Carry only the rounding excess into the very next eligible tick.
-  // Hundredths of RPM keep the credit exact even with fractional rates.
-  const rpm = weapons[state.weapon].rpm * (100 + bonus(state.levels, "fireRate"));
-  const interval = 6000 * config.targetHz - state.credit;
+  // Use extra precision for fractional boosted pistol RPM. Rate changes
+  // discard rounding credit only, never the outstanding shot cooldown.
+  const scale = state.effects?.rapidFire ? 100 : 1;
+  const rpm =
+    weapons[state.weapon].rpm * (100 + bonus(state.levels, "fireRate")) * (scale === 100 ? 135 : 1);
+  const interval = 6000 * config.targetHz * scale - state.credit;
   state.cooldown = Math.ceil(interval / rpm);
   state.credit = state.cooldown * rpm - interval;
+  if (unlimited) return true;
   state.magazine--;
   if (!state.magazine) reload(state);
   return true;
+}
+
+export function tickEffects(state: CombatState) {
+  const effects = state.effects;
+  if (!effects) return;
+  let active = false;
+  for (const power of powers) {
+    const ticks = effects[power];
+    if (!ticks) continue;
+    if (ticks > 1) {
+      effects[power] = ticks - 1;
+      active = true;
+    } else {
+      delete effects[power];
+      if (power === "rapidFire") state.credit = 0;
+    }
+  }
+  if (!active) delete state.effects;
 }

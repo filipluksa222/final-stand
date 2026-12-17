@@ -413,6 +413,13 @@ it("preempts lesser speech, suppresses repeats and leaves no queue on mute", () 
     "triple",
     "double",
     "multi",
+    "dominating",
+    "rampage",
+    "unstoppable",
+    "annihilation",
+    "eradication",
+    "finalStand",
+    "rampage",
     "bossWave",
     "bossWave",
     "multi",
@@ -420,7 +427,7 @@ it("preempts lesser speech, suppresses repeats and leaves no queue on mute", () 
     mixer.play(cue, "interface");
     expect(live()).toBe(1);
   }
-  expect(sources).toHaveLength(4);
+  expect(sources).toHaveLength(10);
   mixer.configure({ ...defaults, muted: true });
   mixer.configure(defaults);
   expect(live()).toBe(0);
@@ -563,4 +570,32 @@ it("keeps defeat exclusive to the first confirmed game over after rescue", () =>
   sound.reset(over);
   sound.apply({ ...over, tick: 5 }, "a");
   expect(mixer.play.mock.calls.map((c) => c[0])).toEqual(["down", "self", "over"]);
+});
+
+it("keeps the highest burst threshold, suppresses speech beyond ten and groups local pickups", () => {
+  const { frame, mixer, sound } = frames();
+  function batch(tick: number, streaks: number[]) {
+    const next = structuredClone(frame);
+    const player = next.players.a;
+    if (!player) throw Error();
+    next.tick = tick;
+    player.score.kills = streaks.at(-1) ?? 0;
+    next.eliminations = streaks.map((streak) => ({ id: streak, owner: "a", streak }));
+    next.pickups = [
+      { owner: "a", type: "health", amount: 2 },
+      { owner: "a", type: "damageBoost", amount: 1 },
+    ];
+    sound.apply(next, "a");
+    sound.apply(next, "a");
+  }
+  batch(1, [2, 3, 4, 5]);
+  batch(2, [6, 7, 8, 9, 10, 11]);
+  batch(3, [12, 13, 14, 15]);
+  expect(mixer.play.mock.calls.map(([cue]) => cue)).toEqual([
+    "dominating",
+    "pickup",
+    "finalStand",
+    "pickup",
+    "pickup",
+  ]);
 });

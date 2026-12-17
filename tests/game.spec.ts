@@ -522,7 +522,7 @@ test.describe("Survival", () => {
     expect(cleared.combat.health).toBeLessThan(100);
     expect(cleared.combat.armor).toBeLessThan(50);
     await expect(page.locator("#kills")).toHaveText("Kills 1");
-    await expect(page.locator("#funds")).toContainText("€749");
+    await expect(page.locator("#funds")).toContainText("€781");
     await expect(page.locator("#waveSummary")).toContainText("Earnings €199");
     await expect(page.locator("#lastEnemy")).toBeHidden();
     const effects = () => canvas.evaluate((el) => Reflect.get(el, "metrics").effects);
@@ -1113,6 +1113,23 @@ test.describe("Run inventory", () => {
     const item = (id: string) => page.locator(`[data-item="${id}"]`);
     const tab = (id: string) => page.locator(`[data-tab="${id}"]`).click();
     await expect(page.locator("#shopTabs button")).toHaveCount(6);
+    const selected = page.locator('#shopTabs button[aria-pressed="true"]');
+    for (const key of [
+      "vitals",
+      "primary",
+      "ammo",
+      "tier1",
+      "tier2",
+      "equipment",
+      "vitals",
+      "primary",
+    ]) {
+      await page.keyboard.press(
+        key === "vitals" && (await selected.getAttribute("data-tab")) === "primary" ? "q" : "e",
+      );
+      await expect(selected).toHaveAttribute("data-tab", key);
+      await expect(page.locator("#shop")).toBeVisible();
+    }
     await expect(item("smg")).toContainText("€1,250");
     await item("smg").click();
     // Wait for the authoritative purchase and switch lock before the next request.
@@ -1192,8 +1209,8 @@ test("uses one decoded bank and still fires with both pistol takes unavailable",
   await running(page);
   const canvas = page.locator("#game canvas");
   const metrics = () => canvas.evaluate((el) => Reflect.get(el, "metrics").audio);
-  await expect.poll(async () => (await metrics()).decoded).toBe(22);
-  expect(new Set(requests).size).toBe(24);
+  await expect.poll(async () => (await metrics()).decoded).toBe(28);
+  expect(new Set(requests).size).toBe(30);
   await page.keyboard.press("f");
   await expect
     .poll(async () => await canvas.evaluate((el) => Reflect.get(el, "metrics").flashlight))
@@ -1204,6 +1221,90 @@ test("uses one decoded bank and still fires with both pistol takes unavailable",
   await expect
     .poll(async () => await canvas.evaluate((el) => Reflect.get(el, "metrics").flashlight))
     .toBe(false);
-  expect(requests).toHaveLength(24);
+  expect(requests).toHaveLength(30);
   await exit(page);
+});
+
+test.describe("Loot and team shopping", () => {
+  test.use({
+    rules: {
+      ...encounter,
+      counts: [3, 1],
+      spawnInterval: 1,
+      spawnDelay: 1500,
+      locations: [
+        { x: 0, z: 7 },
+        { x: 1.5, z: 7 },
+        { x: 8, z: 9 },
+      ],
+    },
+    deviceScaleFactor: 0.5,
+  });
+  test("confirmed loot, chain income and CO-OP shop hold through zero", async ({
+    page,
+    server,
+  }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "CO-OP" }).click();
+    const peer = io(server.url, {
+      extraHeaders: { Cookie: await cookie(server.url) },
+      auth: { protocol: config.protocol },
+      reconnection: false,
+    });
+    try {
+      peer.on("welcome", () => peer.emit("join", "cooperative", "Ivan"));
+      peer.on("admitted", () => {
+        peer.emit("action", { type: "loaded" });
+        peer.emit("action", { type: "ready", value: true });
+      });
+      await page.locator("#ready").click();
+      await running(page);
+      const sim = server.simulation();
+      const { playerId } = await snapshot(page);
+      sim.field.drop({ x: -0.8, z: 8.5 }, 0.153);
+      await expect(page.locator('[data-kind="damageBoost"]')).toBeVisible();
+      await page.keyboard.down("w");
+      await expect(page.locator("#pickup")).toContainText("DAMAGE BOOST");
+      await page.keyboard.up("w");
+      await expect(page.locator("#powers")).toContainText(/DAMAGE BOOST\d+\.\ds/);
+      await expect.poll(() => sim.waves.active.length).toBe(3);
+      const projectiles = "projectiles",
+        random = "random";
+      sim[random] = () => 0.99; // Do not let random extra money affect the exact wallet check.
+      sim.field[projectiles].push({
+        id: 900,
+        owner: playerId,
+        type: "frag",
+        x: 0,
+        z: 7,
+        y: 0,
+        dx: 0,
+        dz: 0,
+        remaining: 1,
+      });
+      await expect(page.locator("#chainBonus")).toContainText("DOUBLE KILL x2");
+      await expect(page.locator("#chainBonus")).toContainText("€5 TOTAL");
+      await expect(page.locator("#funds")).toContainText("€565");
+      await page.keyboard.down("w");
+      await expect(page.locator("#shopHint")).toBeVisible();
+      await page.keyboard.up("w");
+      await page.keyboard.press("b");
+      await expect.poll(() => sim.waves.run.shopping).toEqual([playerId]);
+      for (const e of sim.waves.active) e.health = 0;
+      await expect.poll(() => sim.waves.run.phase).toBe("intermission");
+      sim.waves.run.intermission = 2;
+      await expect(page.locator("#shopStatus")).toContainText(
+        "Finish shopping to start the next wave.",
+      );
+      await page.keyboard.press("e");
+      await expect(page.locator('[data-tab="ammo"]')).toHaveAttribute("aria-pressed", "true");
+      expect(sim.waves.active).toHaveLength(0);
+      expect(sim.waves.run.intermission).toBe(0);
+      await page.keyboard.press("Escape");
+      await expect(page.locator("#shopWaiting")).toContainText("Starting in");
+      await expect(page.locator("#wave")).toHaveText("Wave 2");
+    } finally {
+      peer.close();
+    }
+  });
 });

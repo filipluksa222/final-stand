@@ -4,7 +4,7 @@
 
 A lightweight, visually appealing browser-based 3D third-person horde survival shooter for two friends on desktop. Survival play draws inspiration from Killing Floor and the shoulder camera from Fortnite. Aim for quick launch, enjoyable repeat runs and easy maintenance. Use original or properly licensed content.
 
-This document defines the **approved V1 destination**. Version 0.9.3 implements endless solo and co-op waves, five enemy types, four difficulties, rescues, intermissions, results, pause and reconnect. The Weapons & Economy milestone includes the firearm roster, melee, cabin purchases, transfers, upgrades, grenades, drops and solo self-revive. Anonymous profiles now retain solo and team wave boundaries and personal records. A second participant can observe solo play.
+This document defines the **approved V1 destination**. Version 0.9.4 implements endless solo and co-op waves, five enemy types, four difficulties, rescues, intermissions, results, pause and reconnect. The Weapons & Economy milestone includes the firearm roster, melee, cabin purchases, transfers, upgrades, grenades, drops and solo self-revive. Anonymous profiles now retain solo and team wave boundaries and personal records. A second participant can observe solo play.
 
 Eventually self-host on an existing Linux VPS with CloudPanel and NGINX. Keep infrastructure small. No paid services or assets, AI APIs, external databases, generative AI, LLM integrations, machine learning or external inference. Use ordinary programmed behaviors, state machines and navigation. The scenery is procedural. Sound combines synthesis with local recordings and offline speech.
 
@@ -25,7 +25,11 @@ The 73.5 m square has a nominal area of 5,402.25 m², up 50.0625% from 3,600 m²
 
 ### Combat cues and provisional tuning
 
-Each player's confirmed enemy kills chain when the next kill lands within three seconds of the previous kill, including the boundary. Double Kill, Triple Kill and Multi Kill start at two, three and four kills. Assists, friendly downs and admin skips grant no streaks. There is no extra payout. Only one living enemy with zero pending spawns during active combat gets the animated through-cover outline and an edge cue when off screen.
+Each killer has an inclusive four-second window (120 combat ticks) after an elimination. A lethal sniper shot gives six seconds (180 ticks) instead. Weapon changes leave the deadline alone. Melee, grenades and bosses count. Assists, friendly downs and admin skips do not. Expiration, final death and wave boundaries reset the chain. Pauses and reconnect waits advance no ticks.
+
+[WARLORD thresholds](HANDOVER.md#094-checklist) pay only the increase in the cumulative award. Kills 2–7 add €5 each, kills 8–10 add €10 each and every later kill adds €2. The total above ten is 60 + 2 × (kills − 10), giving €70, €80, €140 and €240 at 15, 20, 50 and 100. The HUD distinguishes actual total and last credits and shows the remaining window. Wallet and earnings caps still apply. The highest threshold in a burst wins. The voice stops at ten while FINAL STAND xN continues.
+
+Only one living enemy with zero pending spawns during active combat gets the animated through-cover outline and an edge cue when off screen.
 
 White ordinary hits, cyan criticals and red headshot markers with gold numbers use confirmed damage. Staggered numbers, heavier lethal impacts, brief directional falls and short tracers support rapid fire. Ground stains last up to 30 seconds, shrink over the final two and recycle oldest first at 24/48/80 on Low/Medium/High. A positive-to-zero armor transition gives a break cue. Confirmed health or armor loss strengthens the red edge flash by 40% up to 0.86 opacity. The central 35% stays clear. A vignette and heartbeat build at or below 25% of current maximum HP. Camera shake is local, adjustable from 0 to 100% and defaults to 50%. The final 15% of effective magazine capacity changes shot pitch. These are provisional presentation choices for the combined hardware test.
 
@@ -76,7 +80,7 @@ Apply standard HP and damage growth linearly from wave one. Multiply difficulty-
 
 Every tenth wave substitutes ceil(wave / 20) bosses with 5,000 + 1,250 × (wave / 10 − 1) HP each before difficulty. Apply difficulty alone to boss health and attacks. Normal waves 10–70 have 1/1/2/2/3/3/4 bosses of 5,000/6,250/7,500/8,750/10,000/11,250/12,500 HP. Provisional melee and slam deal 60 and 65 with unchanged 0.8 s and 1.4 s warnings. Halve the head multiplier bonus above 1×. Bosses ignore instant kills, stagger and knockback.
 
-Intermissions can be skipped via Ready. Both players must be ready in co-op. The physical shop stays accessible during play and never pauses combat.
+Every clear starts a 60-second break. The timer runs during shopping and holds at zero until all living shoppers finish. The last close then starts a three-second countdown. Reopening during it restores the hold. Ready closes only your store. Both players must vote in CO-OP. Opening a store withdraws that seat’s vote. The physical shop stays accessible during play and never pauses combat.
 
 ### Death, revival and continuity
 
@@ -153,7 +157,7 @@ Angles are radians. Each shot adds one heat up to eight. Scale both kick axes by
 - Shotgun and sniper stagger surviving ordinary targets for seven ticks, with the existing 60-tick immunity afterward. Shotgun also pushes up to 0.38 m within 5 m using world collision. Resolve once per target after all pellets. Bosses ignore both reactions.
 ## Cabin economy
 
-B opens the live shop within 1.87 m of (−1.05, 0). E prioritizes a reachable revive, then the store, then Ready. A store button also votes Ready. The six tabs separate weapons, ammunition, two upgrade tiers, equipment, and health and armor. The new wave unlocks apply during the preceding break. The catalog always shows all weapons.
+B opens the live shop within 1.87 m of (−1.05, 0). E prioritizes a reachable revive, then the store, then Ready. Inside the store Q/E cycle backward/forward with wrap, including all six tabs. Escape or B closes it. A store button also votes Ready. The six tabs separate weapons, ammunition, two upgrade tiers, equipment, and health and armor. The new wave unlocks apply during the preceding break. The catalog always shows all weapons.
 
 | Weapon        | Easy | Normal | Hard | Nightmare |
 | ------------- | ---: | -----: | ---: | --------: |
@@ -166,7 +170,7 @@ B opens the live shop within 1.87 m of (−1.05, 0). E prioritizes a reachable r
 
 Multiply ordinary base prices by 0.85 / 1 / 1.25 / 1.50 in difficulty order and additionally by 1.25 during active waves. Round the order once to the nearest whole euro, halves up. Self-revive already includes difficulty. Display whole fictional euros using en-IE or hr-HR conventions without exchange rates. For ammo request 1–20 effective magazines, stop at missing reserve and charge the provisional base-magazine price above × granted rounds / base size, minimum €1 for a positive order. Grenade orders have the same request bound and stop at carry capacity. Offer affordable bulk quantities, reject overdrafts and empty grants. Restore all missing HP at €3 per point or up to 25 armor at €4 per point. Equipment and health prices are base amounts.
 
-Start with €500. Walker, Runner, Brute, Toxic and Boss kills pay €30, €39, €108, €60 and €600. Each other participant dealing at least 10 effective HP earns floor(30% of base), even if later downed. Award round(0.75 × (200 + 25 × completed wave)) per participant on a clear. Wipes and admin skips grant no completion bonus. During the 30-second break show that wave's credited earnings, kills, assists and damage. Living teammates may transfer positive whole amounts. Starting grants and transfers do not count as earnings. Spending and penalties leave earnings unchanged. Wallet and earnings each cap at €999,999,999.
+Start with €500. Walker, Runner, Brute, Toxic and Boss kills pay €30, €39, €108, €60 and €600. Each other participant dealing at least 10 effective HP earns floor(30% of base), even if later downed. Award round(0.75 × (200 + 25 × completed wave)) per participant on a clear. Wipes and admin skips grant no completion bonus. During the 60-second break show that wave's credited earnings, kills, assists and damage. Living teammates may transfer positive whole amounts. Starting grants and transfers do not count as earnings. Spending and penalties leave earnings unchanged. Wallet and earnings each cap at €999,999,999.
 
 After rewards, charge each downed or dead player floor(20% of balance) once. Restore 75% maximum HP, 30% maximum armor (nearest point) and full stamina. Keep equipment, upgrades and remaining ammo. Surviving players retain current vitals. There are no free wave refills.
 
@@ -225,13 +229,38 @@ Start with zero grenades and frag selected. H cycles types in table order. Carry
 
 The frag +20% and shock +25% area changes increase radius. Bosses take shock damage and continue attacking. Stuns cannot refresh, and two seconds of stun immunity follow recovery. Each enemy takes at most one fire pulse per second. Oldest eligible fire wins ties. Attribution survives incapacitation. Reject throws at six live projectiles. Replace the oldest fire at eight zones. Both clear on wave completion or defeat.
 
-One ordinary death roll yields ammo (3.2%), health (2%), money (2%) or nothing (92.8%). Up to 24 active drops survive through intermission until 45 simulation seconds have elapsed or the next wave starts. A living player within 1.2 m and clear sight collects automatically. The first eligible participant in join order receives one equipped magazine into reserve, up to 25 missing HP or €50. Full recipients leave the item available. Skip ordinary excess. Each boss guarantees €250 and a 50/50 ammo or health drop (provisional). Evict oldest ordinary loot first, then stack identical boss grants when saturated. Use the spawn approach if a boss drop has no reachable placement.
+One exclusive roll per ordinary death uses 1,000 equal slots. The total drop probability is 15.9%. No drop occupies 841 slots (84.1%). Difficulty does not affect the roll.
+
+| Drop             | Chance | Grant or effect                                                                | Combat duration  |
+| ---------------- | -----: | ------------------------------------------------------------------------------ | ---------------- |
+| Ammo             |   4.8% | One equipped magazine into reserve                                             | —                |
+| Health           |   3.0% | Up to 25 HP                                                                    | —                |
+| Money            |   3.0% | Uniform integer €75–90                                                         | —                |
+| Armor Pack       |   1.0% | Up to 25 armor                                                                 | —                |
+| Grenade Pack     |   1.5% | One random eligible frag, incendiary or shock                                  | —                |
+| Large Ammo Crate |   0.2% | Three equipped magazines into reserve                                          | —                |
+| Medical Crate    |   0.2% | Up to 50 HP                                                                    | —                |
+| Adrenaline       |   0.7% | Free sprint and dodge even when exhausted. Normal speed and dodge restrictions | 10 s / 300 ticks |
+| Double Cash      |   0.1% | Twice the ordinary kill credit only                                            | 15 s / 450 ticks |
+| Rapid Fire       |   0.2% | Upgraded RPM × 1.35, unchanged trigger type                                    | 15 s / 450 ticks |
+| Unlimited Ammo   |   0.4% | Shoot even at zero rounds without spending ammunition                          | 10 s / 300 ticks |
+| Instant Reload   |   0.2% | Complete valid reloads immediately from reserve                                | 15 s / 450 ticks |
+| Damage Boost     |   0.5% | Enemy damage × 1.50                                                            | 15 s / 450 ticks |
+| Instant Kill     |   0.1% | One damaging hit kills an ordinary enemy                                       | 8 s / 240 ticks  |
+
+Up to 24 active drops survive through intermission until 45 simulation seconds have elapsed or the next wave starts. A living player within 1.2 m and clear sight collects automatically. The first eligible participant in join order receives the grant, limited by upgraded capacities. Full recipients leave the item available. A grenade pack needs room for at least one type. Skip ordinary excess. Each boss guarantees €250 and a separate 50/50 ammo or health drop. Evict oldest ordinary loot first, then stack identical boss grants when saturated. Use the spawn approach if a boss drop has no reachable placement.
+
+Power-ups belong to the collector. Different effects coexist. Repeats reset only their own duration. The pickup tick counts when active. Intermissions, pause and disconnect suspension spend no time. A downed player cannot act or apply modifiers to lingering attacks. Combat continues to consume ticks until rescue or self-revive. Final death, including a forced wave respawn, clears effects. Live reconnect retains them. Continue restores the remaining combat ticks from the saved break.
+
+Rapid Fire leaves the outstanding cooldown in place. Changing rates clears only fractional cadence credit. Unlimited Ammo leaves a pending reload in progress. That reload still blocks shots and transfers real rounds on completion. Instant Reload completes it once, after any switch lock. Manual reloads still transfer real ammunition. Grenades are always spent. The infinity symbol covers only the temporary magazine display.
+
+Resolve Damage Boost once on each eligible hit after firearm upgrades, falloff, variation, critical or head multipliers and boss head resistance. It also applies to melee and each grenade impact or incendiary tick using the living owner's effects at resolution. Round to hundredths and cap at remaining HP. Instant Kill requires positive rounded damage, preserves collision and attack validation, and never executes a boss or teammate. Friendly fire retains its existing rules. Only ordinary base kill credit can double. Assists, chain bonuses, all boss rewards, wave payments, pickups, transfers and admin grants retain their amounts.
 
 Solo players may hold one self-revive at €1,500 / €2,500 / €7,500 / €20,000. Combat adds 25% once (€1,875 / €3,125 / €9,375 / €25,000). A lethal tick consumes it. Spend 90 active ticks down without actions or targeting. Stand with half effective maximum HP, a short cue and 90 ticks of protection. Targeting resumes. Co-op rescues restore half effective HP with two seconds of protection. Count deaths once at bleed-out, a wave return while still downed or final defeat. A successful rescue or self-revive avoids a death. Track self-revives separately. Accuracy is the rounded percentage of firearm rays that hit a living enemy, capped at 100%, or zero with no attempts. Each automatic round counts once, each shotgun pellet separately. Melee and grenades affect damage and rewards only.
 
 ## Task 006 rules
 
-Choose **Singleplayer** to start a new run or continue the displayed save. The save card shows the difficulty, last clear, next wave and local save time. New Game asks before replacing an existing save. Continue restores the saved difficulty and resumes the saved shopping break (30 seconds for an automatic save or legacy solo v2) with the completed wave already paid. Ready advances exactly once. Purchases, pickups and partial combat progress after that save disappear on a later Continue. The live reconnect window still preserves exact state. Each successful solo clear replaces the boundary. A completed defeat ends that run and removes its save.
+Choose **Singleplayer** to start a new run or continue the displayed save. The save card shows the difficulty, last clear, next wave and local save time. New Game asks before replacing an existing save. Continue restores the saved difficulty and resumes the saved shopping break (60 seconds for new automatic saves, 30 for legacy solo v2) with the completed wave already paid. Ready advances exactly once. Purchases, pickups and partial combat progress after that save disappear on a later Continue. The live reconnect window still preserves exact state. Each successful solo clear replaces the boundary. A completed defeat ends that run and removes its save.
 
 **Statistics** shows only this profile's results. Select a mode and difficulty to see completed games, highest completed and attempted wave, totals and single-run highs. Gameplay time includes playable intermission and excludes pauses. Damage uses effective hundredths. Overall accuracy uses total hits divided by total firearm rays with the same rounding and zero-attempt rule as a single game. Single-run highs are independent per statistic, including the largest death count. The recent list filters the last 20 completed games across all categories. Older runs still contribute to records. Leaving or timing out before defeat is an abandonment in either mode, with no completed result. Co-op saves one shopping break per authenticated pair. The lobby host chooses Continue or confirms replacement after both join. Save Game in the pause menu captures the current break, including purchases and remaining break time in both modes. During combat the last successfully saved break is retained. Development commands exclude the run from future saves and results.
 
@@ -253,7 +282,7 @@ The forest changes from wind and bird calls to a darker drone and distant calls 
 
 Moonlight preserves silhouettes and the cabin remains a warm landmark. F toggles a local beam without batteries. The darkness override is a rendering fixture only. Weapon reports vary across shots, reload stages follow remaining work and a confirmed transfer ends the sequence. Armor break takes priority over ordinary injury. A nearby pursuing Walker, Runner, Brute, Toxic or Boss can call out between attacks.
 
-English radio calls follow the existing Double Kill, Triple Kill and Multi Kill awards. A boss start adds BOSS WAVE, an impact and a spoken warning over the changing score. No additional streak thresholds, rewards or wave delays.
+English WARLORD calls share one priority slot. First Blood, Headshot, Round Winner, Start and Game Over remain active alongside the nine chain calls. A boss start adds BOSS WAVE and a non-verbal warning over the changing score.
 
 ## Provisional tuning
 
@@ -270,7 +299,7 @@ Keep all numerical gameplay values in configuration as their systems are introdu
 | Levels per upgrade                        | 5                                     |
 | Boss interval                             | Every 10 waves                        |
 | Active enemies solo / co-op               | 80 / 120                              |
-| Intermission                              | 30 seconds                            |
+| Intermission                              | 60 seconds                            |
 | Downed duration / revive interaction      | 60, 45, 30, 15 / 4 seconds            |
 | Respawn penalty                           | 20% of current money                  |
 | Solo self-revive price                    | €1,500 / 2,500 / 7,500 / 20,000       |

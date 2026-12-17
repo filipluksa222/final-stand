@@ -1,8 +1,9 @@
 import * as T from "three";
 import { config } from "../../shared/config.ts";
 import { activeCaps, enemies, toxicZone } from "../../shared/enemies.ts";
-import { drops, grenades, type Projectile, throwing } from "../../shared/equipment.ts";
+import { drops, grenades, isPower, type Projectile, throwing } from "../../shared/equipment.ts";
 import type { Frame } from "../../shared/protocol.ts";
+import { identity } from "./loot.ts";
 
 import { type Graphics, quality } from "./quality.ts";
 
@@ -85,18 +86,33 @@ export function groundEffects(scene: T.Scene, settings: { graphics: Graphics }) 
     for (const item of frame.loot) {
       const { x, z, type } = item;
       const y = 0.32 + 0.05 * Math.sin(time * 3 + item.id);
-      const beacon = type === "health" ? 0xfb5263 : type === "ammo" ? 0x76ceff : 0x63efae;
+      const beacon = identity[type][2];
+      if (isPower(type)) {
+        // Floating, counter-rotating core over a gilded plinth.
+        block(x, 0.07, z, 0.47, 0.09, 0.47, 0xf6be58, time);
+        block(x, y + 0.12, z, 0.28, 0.35, 0.28, beacon, -time * 2);
+        block(x, y + 0.12, z, 0.36, 0.055, 0.36, 0xfff9d1, time * 2);
+        block(x, y + 0.45, z, 0.1, 0.1, 0.1, beacon, time);
+        continue;
+      }
       block(x, y + 0.38, z, 0.12, 0.12, 0.12, beacon, time * 3);
       block(x, y + 0.25, z, 0.045, 0.11, 0.045, 0xffefb5);
-      if (type === "health") {
-        block(x, y, z, 0.42, 0.32, 0.3, 0xda3442);
+      if (type === "health" || type === "medical") {
+        block(x, y, z, type === "medical" ? 0.63 : 0.42, 0.32, 0.3, beacon);
         block(x, y, z, 0.07, 0.24, 0.32, 0xffffff);
         block(x, y, z, 0.22, 0.07, 0.32, 0xffffff);
-      } else if (type === "ammo") {
-        block(x, y, z, 0.42, 0.3, 0.28, 0x346799);
-        for (const i of [-1, 0, 1]) block(x + i * 0.1, y + 0.06, z, 0.05, 0.25, 0.3, 0xffcf76);
+      } else if (type === "ammo" || type === "largeAmmo") {
+        block(x, y, z, type === "largeAmmo" ? 0.65 : 0.42, 0.3, 0.28, 0x346799);
+        for (const i of [-1, 0, 1]) block(x + i * 0.1, y + 0.06, z, 0.05, 0.25, 0.3, beacon);
+      } else if (type === "grenade") {
+        block(x, y, z, 0.24, 0.29, 0.24, 0x44583e);
+        block(x, y + 0.15, z, 0.14, 0.09, 0.14, beacon);
+        block(x, y, z, 0.26, 0.05, 0.26, beacon);
+      } else if (type === "armor") {
+        block(x, y, z, 0.33, 0.36, 0.24, beacon);
+        block(x, y + 0.1, z, 0.46, 0.13, 0.27, 0x516589);
       } else {
-        block(x, y, z, 0.46, 0.17, 0.26, 0x61d995);
+        block(x, y, z, 0.46, 0.17, 0.26, beacon);
         block(x, y, z, 0.12, 0.18, 0.27, 0xffefb5);
       }
     }

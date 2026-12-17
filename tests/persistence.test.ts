@@ -664,6 +664,7 @@ test("solo v3 and team v2 restore independent lockers and remaining time after d
   const c = checkpoint();
   c.version = 3;
   c.remaining = 731;
+  c.combat.effects = { damageBoost: 353, adrenaline: 35, rapidFire: 40 };
   c.combat.reload = 45; // pre-0.9.2 work acquired before purchasing speed upgrades
   // A formerly legal position now occupied by the hall partition.
   c.position.x = -3.2;
@@ -691,6 +692,7 @@ test("solo v3 and team v2 restore independent lockers and remaining time after d
     score,
   };
   const second = structuredClone(first);
+  second.combat.effects = { instantKill: 120 };
   second.combat.levels.deadeye = 1;
   second.combat.reload = 32.5;
   second.combat.locker = [{ weapon: "sniper", magazine: 1, reserve: 23 }];
@@ -746,6 +748,10 @@ test("reject duplicate, foreign, excessive and prerequisite-invalid v3 inventory
   c.version = 3;
   c.remaining = 900;
   for (const invalid of [
+    { effects: { unknown: 1 } },
+    { effects: { adrenaline: 301 } },
+    { effects: { instantKill: 0 } },
+    { effects: { rapidFire: 1.5 } },
     { locker: [{ weapon: "pistol", magazine: 1, reserve: 0 }] },
     { locker: [{ weapon: "smg", magazine: 1, reserve: 0 }] },
     { locker: [{ weapon: "sniper", magazine: 1, reserve: 41 }] },
@@ -761,7 +767,7 @@ test("reject duplicate, foreign, excessive and prerequisite-invalid v3 inventory
     Object.assign(bad.combat, invalid);
     expect(() => validate(profile(bad), id)).toThrow(InvalidProfile);
   }
-  for (const remaining of [0, 1.5, 901])
+  for (const remaining of [0, 1.5, 1801])
     expect(() => validate(profile({ ...c, remaining }), id)).toThrow(InvalidProfile);
 });
 

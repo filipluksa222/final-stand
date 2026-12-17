@@ -2,7 +2,7 @@
 
 Browser-based 3D third-person horde survival shooter with singleplayer and online co-op.
 
-**[v0.9.3.1 · WARLORD announcer](docs/PROJECT_STATUS.md)** features English calls recorded by VoiceBosch and a non-verbal boss warning. Owner hardware testing and production approval are pending. The forest measures 73.5 × 73.5 m. Fight through a two-door cabin with a central hall and two side rooms. Late waves can sustain 80 enemies solo or 120 in CO-OP, bosses included. One server hosts one run at a time.
+**[v0.9.4 · Loot, power-ups and kill chains](docs/PROJECT_STATUS.md)** adds 14 labeled drops, seven personal power-ups and nine WARLORD chain calls recorded by VoiceBosch. Owner hardware testing and production approval are pending. The forest measures 73.5 × 73.5 m. Fight through a two-door cabin with a central hall and two side rooms. Late waves can sustain 80 enemies solo or 120 in CO-OP, bosses included. One server hosts one run at a time.
 
 Choose English or Croatian for the main menu, lobby and **Changelog**. Gameplay uses English, including pause, shop, spectating and Admin Area. Returning to the menu restores your choice. Adjust Camera shake in Settings or set it to zero. Listen for changes near the end of a magazine, when armor breaks and at low health. The last enemy gets a silhouette outline visible through cover once spawning finishes.
 
@@ -25,6 +25,7 @@ These earlier Chromium captures predate the 0.9.3 lighting changes. They use the
 | Shift       | Hold to sprint while moving and out of aim                         |
 | Space       | Dodge in the movement direction or forward while stationary        |
 | E           | Revive first, then store, then intermission Ready                  |
+| Q / E       | Previous / next tab while shopping                                 |
 | B           | Open or close the store inside the cabin zone                      |
 | 1 / 2       | Switch to primary / pistol                                         |
 | V           | Melee                                                              |
@@ -37,7 +38,7 @@ These earlier Chromium captures predate the 0.9.3 lighting changes. They use the
 
 Click or press a key to enable audio. Settings has six volume sliders, Mute all and Reset audio. Zero silences a channel. Audio preferences follow the same browser profile as language and graphics. The camera determines left/right placement, including when spectating. Pause or disconnect stops the mix. If the browser suspends audio, interact with the page again. Play can continue without sound.
 
-Six firearms use two local takes each and mechanical reload stages. The Interface slider controls Start, First Blood, Headshot, Double Kill, Triple Kill, Elimination, Round Winner and Game Over. A rising impact warns of boss waves. First Blood counts your first personal kill across waves and saves. Headshot requires a confirmed kill and has an eight-second cooldown during active play. Higher-priority calls interrupt lower ones. The game uses procedural effects while samples load or if a file fails. Keep [audio credits](public/audio/NOTICE.txt) with redistributed builds.
+Six firearms use two local takes each and mechanical reload stages. The Interface slider controls Start, First Blood, Headshot, all nine chain calls from Double Kill to Final Stand, Round Winner and Game Over. A rising impact warns of boss waves. First Blood counts your first personal kill across waves and saves. Headshot requires a confirmed kill and has an eight-second cooldown during active play. Higher-priority calls interrupt lower ones. The game uses procedural effects while samples load or if a file fails. Keep [audio credits](public/audio/NOTICE.txt) with redistributed builds.
 
 Enable **Performance display** in Settings for FPS, ping and mean frame time while playing. For the Windows setup, optional `?perf=1` measurements and V1 checks, see the [owner test guide](docs/QA.md).
 
@@ -57,7 +58,7 @@ The pistol starts with 12 rounds loaded and 96 in reserve (132 on Hard, 216 on N
 
 Fast orange Runners join on wave 3, armored Brutes on wave 5 and green Toxics on wave 7. Step out of the green pools Toxics leave behind. Every tenth wave includes bosses, starting with one and adding one every other boss wave. Watch its health bar for the countdown, back away from the amber melee warning and leave the red circle before the slam lands.
 
-On Normal the first wave has 8 Walkers solo or 12 in co-op. Remaining includes enemies still to spawn. Everyone earns €169 for the first clear. Check your earnings, kills, assists and damage during the 30-second break or vote Ready to start early. Supplies carry over. Dead and downed teammates return with 75% of maximum health and 30% of maximum armor, keeping weapons, ammunition, upgrades and grenades after losing 20% of their post-reward balance, rounded down.
+On Normal the first wave has 8 Walkers solo or 12 in co-op. Remaining includes enemies still to spawn. Everyone earns €169 for the first clear. Check your earnings, kills, assists and damage during the 60-second break or vote Ready to start early. In CO-OP both players must vote. Ready closes your store. If the clock reaches zero while someone shops, the next wave waits for the last shopper to finish, then counts down three seconds. Reopening cancels that countdown. Supplies carry over. Dead and downed teammates return with 75% of maximum health and 30% of maximum armor, keeping weapons, ammunition, upgrades and grenades after losing 20% of their post-reward balance, rounded down.
 
 In co-op you have 60, 45, 30 or 15 seconds on Easy, Normal, Hard or Nightmare respectively to reach a downed teammate and finish a rescue. Stay within 2.5 m with a clear path and hold **E** for four seconds. Keep holding through a pause or hold again before resuming after reconnect. A revive restores half maximum HP and grants two seconds of protection. If you bleed out, the camera follows the survivor. Solo death without self-revive or losing the last standing teammate ends the run. Then review the run results, return to the menu and choose a new run.
 
@@ -67,7 +68,7 @@ Keep your pistol and one selected primary. Choose any previously bought primary 
 
 Buy up to five levels in each [upgrade category](docs/GAME_DESIGN.md#upgrades). On Easy and Normal a max HP or armor purchase adds only the new capacity to the current amount. On Hard and Nightmare it increases only the maximum. Each Tier II track requires its own Tier I at level five. Across 16 global tracks, six weapon reserves and nine Tier II tracks there are 155 levels to buy. Carry three grenades of each type initially. Press **H** to move the HUD selector and **G** to throw during combat. Grenades have a two-second fuse. Walls stop both throws and damage. All three grenades can hurt the other player on Hard and Nightmare. Shock also stuns. The thrower, firearms and melee keep their original friendly-fire rules. Solo self-revive costs €1,500 / €2,500 / €7,500 / €20,000 by difficulty before combat surcharge. After three seconds down, stand with half maximum health and three seconds of protection.
 
-Walk near drops to collect a magazine of reserve, up to 25 health from a red medical kit or €50 from a green bundle. Each boss drops €250 plus ammo or health. Either survivor can collect. Unused drops disappear after 45 seconds or at the next wave. Hold **Tab** to see run statistics.
+Walk within 1.2 m with clear sight to collect [supplies and power-ups](docs/GAME_DESIGN.md#equipment-and-loot). Look for crates, armor, grenades and €75–90 bundles. Gold bases mark personal power-ups. Timers freeze between waves. A repeat pickup refreshes the timer. Each boss drops €250 plus ammo or health. Either survivor can collect. Unused drops disappear after 45 seconds or at the next wave. Hold **Tab** to see run statistics.
 
 With the mouse unlocked, click the arena to fire and request capture. Dragging only rotates the view. Losing pointer lock pauses play. Losing focus clears controls and also pauses solo play. Returning to the menu ends an active run for everyone. Open Controls in the pause menu for the key list. Settings remember menu language, shake, graphics quality, mouse sensitivity and vertical field of view locally when browser storage is available. Fullscreen requires browser support and a fresh user gesture.
 
@@ -85,10 +86,12 @@ Open http://127.0.0.1:3000/ and look for **Server online**. GET /health returns 
 
 No external services, accounts or environment file are required. To change the bind address or port, copy .env.example to .env and edit HOST and PORT. Shell variables take precedence. Keep the loopback binding for local use. Anyone who can reach the server can connect. Anyone with the URL can take an open seat. The URL can be shared or discovered. Names, the two-user limit and protocol checks offer no privacy or account authentication.
 
+Chain your own kills within four seconds, or six after a sniper elimination. The [nine calls](docs/HANDOVER.md#094-checklist) start at two kills. The HUD shows the cumulative bonus and the latest payment. Ten kills earn €60 in total and each further kill adds €2.
+
 ## Saves, statistics and spectating
 
-- Use matching protocol 12 clients and server. Use the same build on all devices. Version 0.9.0 checkpoints are preserved but cannot resume under these rules. Valid 0.9.1 solo and team saves retain inventory, upgrades and remaining reload work under the new balance. Confirm New Game only when ready to replace the old save.
-- **Singleplayer** offers New Game and Continue Game. Wait for **Saved** after a wave. Continue restores the saved time left in the shopping break with that wave paid, your equipment and the original difficulty. After leaving or a restart, only progress through the latest successful save returns. Confirming a new run replaces the save when the admitted scene loads. Personal records remain.
+- Use matching protocol 13 clients and server. Use the same build on all devices. Version 0.9.0 checkpoints are preserved but cannot resume under these rules. Valid 0.9.1 solo and team saves retain inventory, upgrades and remaining reload work under the new balance. Confirm New Game only when ready to replace the old save.
+- **Singleplayer** offers New Game and Continue Game. Wait for **Saved** after a wave. Continue restores the saved time left in the shopping break with that wave paid, your equipment, remaining power-up time and the original difficulty. After leaving or a restart, only progress through the latest successful save returns. Confirming a new run replaces the save when the admitted scene loads. Personal records remain.
 - **Statistics** filters completed runs by mode and difficulty. Defeat records individual results and clears the matching save. Leaving or timing out before defeat earns no completion.
 - **CO-OP** looks up one team save when both original browser profiles enter the lobby. Either player may host. Choose **Continue Game** to recover each saved seat or confirm **New Game** to start over. Both players must ready up. A fresh pair can simply ready up. Both wallets, inventories and stats save together after each clear.
 - **Escape → Save Game** updates a shopping break. In combat the last completed-wave checkpoint stays unchanged. Before a first clear there is nothing to restore. Wait for **Saved** before exiting. A network reconnect preserves the actual frozen moment.

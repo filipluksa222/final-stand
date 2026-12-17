@@ -11,6 +11,7 @@ import { JsonStorage } from "../src/server/storage.ts";
 import { createWalker } from "../src/server/walkers.ts";
 import { balance, scheduled } from "../src/server/waves.ts";
 import { config } from "../src/shared/config.ts";
+import { drops, type Loot } from "../src/shared/equipment.ts";
 import { arena } from "../src/shared/world.ts";
 import { cookie, temporary } from "./profiles.ts";
 
@@ -18,6 +19,7 @@ const load = Number(process.env.ENEMIES ?? 60);
 const graphics = process.env.PRESET ?? "high";
 const outlineOnly = process.argv.includes("--outline");
 const mixedOnly = process.argv.includes("--mixed");
+const lootLoad = process.argv.includes("--loot");
 const directory =
   process.argv.slice(2).find((arg) => !arg.startsWith("--")) ?? "test-results/visuals";
 mkdirSync(directory, { recursive: true });
@@ -54,6 +56,29 @@ Simulation.prototype.snapshot = function (id) {
     frame.enemies = [[1, "walker", 350, 300, 3142, 80, "chase"]];
   }
   if (stage === "horde") {
+    if (lootLoad) {
+      const types = Object.keys(drops.chances) as Loot["type"][];
+      frame.loot = Array.from({ length: 24 }, (_, i) => ({
+        id: 9000 + i,
+        x: ((i % 6) - 2.5) * 1.6,
+        z: 7 - Math.floor(i / 6) * 1.3,
+        remaining: 300,
+        type: types[i % types.length] ?? "ammo",
+      }));
+      if (config.protocol >= 13)
+        for (const p of Object.values(frame.players)) {
+          p.combat.effects = {
+            damageBoost: 400,
+            adrenaline: 255,
+            instantReload: 199,
+            instantKill: 112,
+            doubleCash: 250,
+            rapidFire: 399,
+            unlimitedAmmo: 245,
+          };
+          p.chain = { count: 15, remaining: 115, window: 120, total: 70, paid: 2 };
+        }
+    }
     frame.fires.push({ id: 900, x: -3, z: 7, remaining: 90 });
     frame.hazards.push({ id: 901, x: 4, z: 6, remaining: 90 });
   }
@@ -185,7 +210,14 @@ try {
           load,
         );
         await page.mouse.click(576, 324);
-        await page.waitForFunction(() => document.querySelector("#magazine")?.textContent === "11");
+        await page.waitForFunction(
+          (magazine) => document.querySelector("#magazine")?.textContent === magazine,
+          lootLoad && config.protocol >= 13 ? "∞" : "11",
+        );
+        if (lootLoad) {
+          await shot("loot");
+          console.log("HUD", await page.locator("#lootLabels > div,#powers > div").count());
+        }
       }
       if (!mixedOnly && !outlineOnly) await shot(name);
       const old = await canvas.elementHandle();
@@ -254,6 +286,8 @@ try {
       await canvas.waitFor({ state: "detached" });
       const released = await metrics();
       console.log("after exit", released);
+      if (lootLoad && (await page.locator("#lootLabels > div,#powers > div").count()))
+        throw Error("HUD retained");
       if (!released.disposed || released.textures || released.geometries)
         throw Error("Leaked scene resources");
       await old.dispose();

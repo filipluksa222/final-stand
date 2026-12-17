@@ -475,6 +475,7 @@ function scene(mode: Mode, watching = false, joining = false) {
     },
     revive: (sessionId, round, wave, held) =>
       action({ type: "revive", sessionId, round, wave, held }),
+    shop: (sessionId, round, wave, open) => action({ type: "shop", sessionId, round, wave, open }),
     ready: (sessionId, round, wave) => action({ type: "nextWave", sessionId, round, wave }),
     pause: () => {
       if (watching) {

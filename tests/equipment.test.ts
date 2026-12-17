@@ -224,7 +224,7 @@ const center = { x: 0, z: 2.6 };
 function scene() {
   const a = customer(false),
     b = customer(false),
-    field = new Field();
+    field = new Field(() => 0);
   const players = new Map([
     ["a", { state: spawn(), combat: a.c }],
     ["b", { state: spawn(), combat: b.c }],
@@ -328,12 +328,31 @@ test("shock interrupts wind-up for 90 ticks, then grants immunity and skips boss
   advanceWalkers([e], players, 91, 1);
   expect(e.behavior).toBe("chase");
 });
-test("one roll partitions all four outcomes and loot expires at exactly 45 seconds", () => {
+test("one roll partitions all fifteen outcomes and loot expires at exactly 45 seconds", () => {
   const rolls = Array.from({ length: 1000 }, (_, i) => rollDrop((i + 0.5) / 1000));
-  expect(rolls.filter((v) => v === "ammo")).toHaveLength(32);
-  expect(rolls.filter((v) => v === "health")).toHaveLength(20);
-  expect(rolls.filter((v) => v === "money")).toHaveLength(20);
-  expect(rolls.filter((v) => !v)).toHaveLength(928);
+  expect(
+    rolls.reduce<Record<string, number>>((counts, v) => {
+      const key = v ?? "none";
+      counts[key] = (counts[key] ?? 0) + 1;
+      return counts;
+    }, {}),
+  ).toEqual({
+    ammo: 48,
+    health: 30,
+    money: 30,
+    armor: 10,
+    grenade: 15,
+    largeAmmo: 2,
+    medical: 2,
+    adrenaline: 7,
+    doubleCash: 1,
+    rapidFire: 2,
+    unlimitedAmmo: 4,
+    instantReload: 2,
+    damageBoost: 5,
+    instantKill: 1,
+    none: 841,
+  });
   const { field, step } = scene();
   for (let i = 0; i < 40; i++) field.drop(center, 0);
   step(1349);
@@ -344,10 +363,10 @@ test("one roll partitions all four outcomes and loot expires at exactly 45 secon
 test("first eligible player wins once, unusable drops stay, upgraded ammo and healing respect caps", () => {
   const { a, b, field, step } = scene();
   field.drop(spawn(), 0);
-  field.drop(spawn(), 0.04);
-  field.drop(spawn(), 0.06);
+  field.drop(spawn(), 0.05);
+  field.drop(spawn(), 0.08);
   step(2);
-  expect(a.c.score.earnings).toBe(50);
+  expect(a.c.score.earnings).toBe(75);
   expect(b.c.score.earnings).toBe(0);
   expect(field.snapshot().loot).toHaveLength(2);
   b.buy("upgrade-capacity");
@@ -368,7 +387,7 @@ test("first eligible player wins once, unusable drops stay, upgraded ammo and he
 function cabin(ids = ["a"]) {
   const sim = new Simulation(
     { ...encounter, firstWave: 2, counts: [1, 1], spawnDelay: 3000 },
-    () => 0.06,
+    () => 0,
   );
   sim.start(ids, 0);
   let now = 0,
@@ -418,8 +437,8 @@ function cabin(ids = ["a"]) {
   // Fund through ordinary pickup processing.
   const pos = sim.snapshot("s").players.a?.state;
   if (!pos) throw Error("missing player");
-  for (let j = 0; j < 6; j++) {
-    for (let i = 0; i < 20; i++) sim.field.drop(pos, 0.06);
+  for (let j = 0; j < 4; j++) {
+    for (let i = 0; i < 20; i++) sim.field.drop(pos, 0.08);
     step();
   }
   return { sim, buy, step, send, pos };
@@ -539,7 +558,7 @@ test("throw validation, frozen active equipment across input rounds and clean ne
   });
 });
 test("real kills drop loot once, retained during intermission and cleared on next wave", () => {
-  const sim = new Simulation({ ...encounter, combatRandom: () => 0.5 }, () => 0.06);
+  const sim = new Simulation({ ...encounter, combatRandom: () => 0.5 }, () => 0.08);
   sim.start(["a"], 0);
   let now = 0;
   for (let i = 0; i < 8; i++) {
@@ -582,8 +601,8 @@ test("server and prediction agree on upgraded sprint with a replay after purchas
 
 test("loot stays on the reachable side of cover and cannot be collected through it", () => {
   const { field, players, step, a } = scene();
-  field.drop({ x: 3, z: 6.02 }, 0.06);
-  field.drop({ x: 3, z: 6.25 }, 0.06);
+  field.drop({ x: 3, z: 6.02 }, 0.08);
+  field.drop({ x: 3, z: 6.25 }, 0.08);
   const item = field.snapshot().loot[0];
   if (!item) throw Error("missing drop");
   expect(item.z).toBeGreaterThan(5.72);
@@ -596,7 +615,7 @@ test("loot stays on the reachable side of cover and cannot be collected through 
   expect(field.snapshot().loot[0]?.id).toBe(item.id);
   player.state.z = 6.1;
   step();
-  expect(a.c.score.earnings).toBe(100);
+  expect(a.c.score.earnings).toBe(150);
 });
 
 test("lethal clearing tick still credits solo completion and preserves protection", () => {

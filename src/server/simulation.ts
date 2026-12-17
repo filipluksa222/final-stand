@@ -1,7 +1,8 @@
 import { randomInt } from "node:crypto";
-import { effective, maximum, openingReserve, slots } from "../shared/combat.ts";
+import { chainBonus, chainWindow } from "../shared/chains.ts";
+import { effective, maximum, openingReserve, slots, tickEffects } from "../shared/combat.ts";
 import { config } from "../shared/config.ts";
-import { economy, type Receipt } from "../shared/economy.ts";
+import { economy, inShop, type Receipt } from "../shared/economy.ts";
 import { activeCaps, pack } from "../shared/enemies.ts";
 import { grenades, selfRevive } from "../shared/equipment.ts";
 import { advance, movement, simulate, spawn } from "../shared/movement.ts";
@@ -18,6 +19,7 @@ import {
 import { world } from "../shared/world.ts";
 import type { Boundary } from "./checkpoint.ts";
 import { Combat } from "./combat.ts";
+import type { Wallet } from "./economy.ts";
 import { reward, transact } from "./economy.ts";
 import { Field } from "./field.ts";
 import { distance, grid, visible } from "./navigation.ts";
@@ -56,12 +58,30 @@ function valid(value: unknown): value is Command {
 }
 
 export class KillChain {
-  private last = -Infinity;
+  private deadline = -1;
   private count = 0;
-  record(tick: number) {
-    this.count = tick - this.last <= 3 * config.targetHz ? this.count + 1 : 1;
-    this.last = tick;
+  private window = 0;
+  total = 0;
+  paid = 0;
+  record(tick: number, sniper = false, wallet?: Wallet) {
+    if (tick > this.deadline) this.count = this.total = 0;
+    const previous = this.count;
+    this.count = Math.min(previous + 1, Math.floor(Number.MAX_SAFE_INTEGER / 2) - 30);
+    this.window = chainWindow(sniper);
+    this.deadline = tick + this.window;
+    this.paid = wallet?.earn(chainBonus(this.count) - chainBonus(previous)) ?? 0;
+    this.total += this.paid;
     return this.count;
+  }
+  view(tick: number) {
+    if (this.count < 2 || tick > this.deadline) return;
+    return {
+      count: this.count,
+      remaining: this.deadline - tick,
+      window: this.window,
+      total: this.total,
+      paid: this.paid,
+    };
   }
 }
 class Body {
@@ -112,6 +132,7 @@ class Body {
       this.combat.state.levels,
       difficulty,
       this.combat.state.weapon,
+      !!this.combat.state.effects?.adrenaline,
     );
     this.ack = this.latest;
     this.edge = false;
@@ -128,7 +149,8 @@ export function gameplayRandom(seed = randomInt(1, 2147483647)) {
 export class Simulation {
   private bodies = new Map<string, Body>();
   readonly waves: Waves;
-  readonly field = new Field();
+  readonly field: Field;
+  private pickups: NonNullable<Frame["pickups"]> = [];
   private random: () => number;
   private combatRandom: () => number;
   private previousTick = 0;
@@ -136,6 +158,7 @@ export class Simulation {
   constructor(rules?: Rules, random = gameplayRandom()) {
     this.waves = new Waves(rules, random);
     this.random = random;
+    this.field = new Field(random);
     this.combatRandom = rules?.combatRandom ?? random;
   }
   get over() {
@@ -143,6 +166,28 @@ export class Simulation {
   }
   alive(id: string) {
     return !this.over && this.bodies.get(id)?.life === "alive";
+  }
+  private canShop(id: string) {
+    const body = this.bodies.get(id);
+    return (
+      !!body && this.alive(id) && !!body.combat.state.health && !body.stun && inShop(body.state)
+    );
+  }
+  private validateShoppers() {
+    for (const id of this.waves.run.shopping ?? [])
+      if (!this.canShop(id)) this.waves.shop(id, false);
+  }
+  shop(id: string, round: number, wave: number, open: unknown) {
+    if (
+      round !== this.round ||
+      wave !== this.waves.run.wave ||
+      typeof open !== "boolean" ||
+      !this.bodies.has(id) ||
+      (open && !this.canShop(id))
+    )
+      return false;
+    this.waves.shop(id, open);
+    return true;
   }
   ready(id: string, round: number, wave: number) {
     return this.round === round && this.alive(id) && this.waves.ready(id, wave);
@@ -236,7 +281,8 @@ export class Simulation {
           boundary.ticks,
           difficulty,
           ids.length === 1,
-          remaining ?? saved?.remaining,
+          // Solo v2 had no stored clock and resumed with the old full break.
+          remaining ?? saved?.remaining ?? (saved ? 900 : undefined),
         );
       else this.waves.begin(this.bodies);
     }
@@ -247,8 +293,10 @@ export class Simulation {
     this.fraction = 0;
   }
   clearInput() {
+    for (const id of this.waves.run.shopping ?? []) this.waves.shop(id, false);
     this.eliminations = [];
     this.shots.clear();
+    this.pickups = [];
     for (const body of this.bodies.values()) {
       body.clear();
       body.state.crouched = false;
@@ -402,15 +450,17 @@ export class Simulation {
     return true;
   }
 
-  private killed(enemy: Walker, id: string, head = false) {
+  private killed(enemy: Walker, id: string, head = false, sniper = false) {
     const owner = this.bodies.get(id);
     if (owner) {
-      const streak = owner.chain.record(this.tick);
+      const streak =
+        owner.life === "dead" ? 1 : owner.chain.record(this.tick, sniper, owner.combat.wallet);
       if (this.eliminations.length >= activeCaps.coop) this.eliminations.shift();
       this.eliminations.push({
         id: enemy.id,
         owner: id,
         streak,
+        ...(streak >= 2 ? { paid: owner.chain.paid, total: owner.chain.total } : {}),
         ...(head ? { head: true } : {}),
         ...(enemy.type === "boss" ? { boss: true } : {}),
       });
@@ -439,6 +489,11 @@ export class Simulation {
       }
     }
   }
+  private removeEffects(body: Body) {
+    const state = body.combat.state;
+    if (state.effects?.rapidFire) state.credit = 0;
+    delete state.effects;
+  }
   private resolveLives() {
     // All incoming damage resolves before rescue. Bleed-out wins a tie.
     for (const body of this.bodies.values()) {
@@ -453,7 +508,11 @@ export class Simulation {
       }
       if (body.combat.state.health) continue;
       if (this.over || (body.life === "downed" && !--body.bleed)) {
-        if (body.life !== "dead") body.combat.score.deaths++;
+        if (body.life !== "dead") {
+          body.combat.score.deaths++;
+          body.chain = new KillChain();
+          this.removeEffects(body);
+        }
         body.life = "dead";
         body.bleed = body.revive = 0;
       } else if (body.life === "alive") {
@@ -508,6 +567,10 @@ export class Simulation {
         this.waves.active,
         (enemy, id) => this.killed(enemy, id),
         difficulty === "hard" || difficulty === "nightmare",
+        (pickup) => {
+          if (this.pickups.length >= activeCaps.coop) this.pickups.shift();
+          this.pickups.push(pickup);
+        },
       );
       for (const [id, body] of this.bodies) {
         if (!this.alive(id) || !body.combat.state.health) continue;
@@ -529,7 +592,7 @@ export class Simulation {
           this.waves.active,
           now,
           this.combatRandom,
-          (enemy, head) => this.killed(enemy, id, head),
+          (enemy, head, sniper) => this.killed(enemy, id, head, sniper),
           (intent) => {
             if (phase === "active") this.field.launch(id, body.state, body.combat.state, intent);
           },
@@ -543,11 +606,15 @@ export class Simulation {
           this.shots.set(id, shots);
         }
       }
+      if (phase === "active")
+        for (const body of this.bodies.values()) tickEffects(body.combat.state);
+      if (phase === "intermission" && this.waves.run.shopping) this.validateShoppers();
       this.waves.step(
         this.bodies,
         () => {
           this.field.clearCombat();
           for (const [id, body] of this.bodies) {
+            body.chain = new KillChain();
             const respawn = !this.alive(id) || !body.combat.state.health;
             body.combat.wallet.complete(this.waves.run.completed, respawn);
             const score = body.combat.score,
@@ -559,6 +626,7 @@ export class Simulation {
               damage: Math.round((score.damage - start.damage) * 100) / 100,
             };
             if (respawn) {
+              this.removeEffects(body);
               body.combat.incapacitate();
               body.clear();
               if (body.life !== "dead") body.combat.score.deaths++;
@@ -594,6 +662,7 @@ export class Simulation {
         this.field.clearLoot();
       }
       this.resolveLives();
+      if (phase === "active" && this.waves.run.shopping) this.validateShoppers();
     });
     if (this.tick !== previous) {
       this.tickIntervalMs = (now - this.previousTick) / (this.tick - previous);
@@ -602,6 +671,10 @@ export class Simulation {
   }
   frame(sessionId: string): Frame {
     const frame: Frame = this.snapshot(sessionId);
+    if (this.pickups.length) {
+      frame.pickups = this.pickups;
+      this.pickups = [];
+    }
     if (this.eliminations.length) {
       frame.eliminations = this.eliminations;
       this.eliminations = [];
@@ -618,12 +691,14 @@ export class Simulation {
       players[id] = {
         state: { ...body.state },
         ack: body.ack,
+        chain: body.chain.view(this.tick),
         combatAck: body.combat.ack,
         ...(body.combat.recoil.pitch || body.combat.recoil.heat
           ? { recoil: { ...body.combat.recoil } }
           : {}),
         combat: {
           ...body.combat.state,
+          ...(body.combat.state.effects ? { effects: { ...body.combat.state.effects } } : {}),
           levels: { ...body.combat.state.levels },
           ...(body.combat.state.locker
             ? { locker: body.combat.state.locker.map((slot) => ({ ...slot })) }
@@ -662,7 +737,11 @@ export class Simulation {
       hazards: this.waves.hazards.map((zone) => ({ ...zone })),
       bossWindup: warning?.windup ?? 0,
       ...(warning ? { warningBoss: warning.id } : {}),
-      run: { ...this.waves.run, ready: [...this.waves.run.ready] },
+      run: {
+        ...this.waves.run,
+        ...(this.waves.run.shopping ? { shopping: [...this.waves.run.shopping] } : {}),
+        ready: [...this.waves.run.ready],
+      },
     };
   }
 }

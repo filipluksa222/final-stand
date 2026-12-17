@@ -1,6 +1,20 @@
-# FINAL STAND 0.9.3.1 · Task 007D.2.1
+# FINAL STAND 0.9.4 · Task 007D.3
 
-Based on main `efda3a2` via `fix/warlord-announcer`. Protocol 12, profile 1, solo 3 and team 2 unchanged. [Owner acceptance and future chain reference](HANDOVER.md) remain pending. No deployment.
+Base `070bb7e` on main includes WARLORD PR #24 at `a064fed` and the handover formatting fix. Branch `feat/loot-powerups-kill-chains` started with no competing branch. Remote checkpoints are `7e70574` (server loot and power-ups), `155ff61` (chains, rewards and presentation) and `8390e33` (shop, saves and integration).
+
+- [Gameplay rules](GAME_DESIGN.md#equipment-and-loot) cover 14 drops, seven simultaneous personal timers, kill credit, chain calls and a one-minute break with validated shopping holds. The English HUD includes receipts, cumulative and last credits, and Q/E tab hints. The player changelog is bilingual.
+- Protocol 13. Profile 1, solo 3 and team 2 retain compatible optional effect ticks. No new dependencies, assets, deployment or CI monitoring. Native Windows and the [cumulative hardware checklist](HANDOVER.md) remain pending.
+- The [seeded comparison and probes](PROBES_007D3.md) show higher late cash and snapshot traffic. Hold economy changes for 0.9.9. Check actual frame pacing, labels and sound on the target hardware.
+
+## Local verification for 0.9.4
+
+Linux, Node 24.22.3 and Chromium 156 with SwiftShader. The production build passed in 1.72 s with the existing 555.96 kB rendering chunk warning. The first complete browser pass exposed an over-aggressive label exclusion near the reticle at 720 × 480. The corrected layout moves the label up and reuses stable projections. The same targeted browser scenario passed in 15.1 s.
+
+Typecheck and lint passed. Vitest passed 385 tests in 21 files in 17.34 s, including 40 ownership and persistence tests on Linux. All 24 Chromium scenarios passed in 4.0 minutes. Native Windows coverage remains in CI. CI was not monitored.
+
+## Previous release 0.9.3.1 · Task 007D.2.1
+
+Based on main `efda3a2` via `fix/warlord-announcer`. Protocol 12, profile 1, solo 3 and team 2 unchanged. [Owner acceptance and chain reference](HANDOVER.md) remain pending. No deployment.
 
 ## WARLORD audio
 

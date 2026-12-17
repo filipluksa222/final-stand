@@ -88,6 +88,7 @@ export function simulate(
   levels?: Levels,
   difficulty: Difficulty = "normal",
   weapon: Weapon = "pistol",
+  adrenaline = false,
 ) {
   const m = movement;
   p.tick++;
@@ -96,7 +97,7 @@ export function simulate(
     cos = Math.cos(input.yaw);
   let x = (input.forward * sin + input.right * cos) / (length || 1);
   let z = (-input.forward * cos + input.right * sin) / (length || 1);
-  const staminaFactor = 1 + bonus(levels, "endurance") / 100;
+  const staminaFactor = adrenaline ? 0 : 1 + bonus(levels, "endurance") / 100;
   const cost = m.sprintCost * step * staminaFactor;
   delete p.travel;
   if (input.dodge && !p.dodgeLeft && p.stamina >= m.dodgeCost * staminaFactor) {
@@ -130,7 +131,8 @@ export function simulate(
     const lateral = (input.right * m.strafe) / (length || 1);
     x = forward * sin + lateral * cos;
     z = -forward * cos + lateral * sin;
-    const sprint = input.sprint && !p.crouched && !p.aiming && !p.exhausted && p.stamina >= cost;
+    const sprint =
+      input.sprint && !p.crouched && !p.aiming && (adrenaline || !p.exhausted) && p.stamina >= cost;
     const distance =
       (sprint ? m.sprint : m.walk) *
       (heavy ? m.lmgSpeed : 1) *

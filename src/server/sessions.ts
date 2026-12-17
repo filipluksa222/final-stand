@@ -422,6 +422,10 @@ export class SessionManager {
         if (s.phase === "running" && a.sessionId === s.id && Object.keys(a).length === 5)
           s.simulation.revive(p.id, a.round, a.wave, a.held);
         return;
+      case "shop":
+        if (s.phase === "running" && a.sessionId === s.id && Object.keys(a).length === 5)
+          s.simulation.shop(p.id, a.round, a.wave, a.open);
+        return;
       case "nextWave":
         if (s.phase === "running" && a.sessionId === s.id && Object.keys(a).length === 4)
           s.simulation.ready(p.id, a.round, a.wave);

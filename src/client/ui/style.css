@@ -258,6 +258,90 @@ dialog #resume:hover {
   background: radial-gradient(ellipse at center, transparent 58%, #07152355);
   text-shadow: 0 2px 3px #000b;
 }
+#lootLabels > div,
+#powers,
+#pickup,
+#chainBonus {
+  position: absolute;
+  pointer-events: none;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+#lootLabels > div {
+  top: 0;
+  left: 0;
+  background: #05121ce8;
+  border-bottom: 2px solid currentColor;
+  padding: 2px 6px;
+  white-space: nowrap;
+  font-size: clamp(12px, 1.65vh, 16px);
+}
+#lootLabels .rare {
+  border: 1px solid currentColor;
+  background: #1b1028ed;
+  border-radius: 8px;
+}
+#powers {
+  right: 3vw;
+  top: 22%;
+  font-size: clamp(12px, 1.78vh, 18px);
+  letter-spacing: 0.5px;
+}
+#powers > div,
+#chainBonus {
+  background: #06141eeb;
+  padding: 4px 9px;
+  min-width: 12em;
+  margin-bottom: 4px;
+}
+.powerClock {
+  float: right;
+  margin-left: 12px;
+  color: #fff;
+}
+#powers > div::after,
+#chainBonus::after {
+  content: "";
+  display: block;
+  height: 2px;
+  background: currentColor;
+  transform: scaleX(var(--time));
+  transform-origin: left;
+  margin-top: 3px;
+}
+#pickup,
+#chainBonus {
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: pre-line;
+  text-align: center;
+  color: #fbd489;
+  font-size: clamp(12px, 1.9vh, 18px);
+}
+#chainBonus {
+  top: 57%;
+}
+#chainBonus::first-line {
+  font-size: 1.55em;
+  letter-spacing: 2px;
+}
+#pickup {
+  bottom: 10%;
+  color: #afffea;
+  background: #05121de0;
+  padding: 5px 12px;
+  max-width: 39vw;
+}
+#hud:has(#shop:not([hidden])) :is(#powers, #lootLabels, #pickup, #chainBonus) {
+  display: none;
+}
+@media (max-height: 540px) {
+  #powers > div {
+    padding: 1px 5px;
+    margin-bottom: 1px;
+  }
+}
+
 #badge,
 #bars,
 #drag {

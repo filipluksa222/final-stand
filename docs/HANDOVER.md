@@ -1,4 +1,4 @@
-# Tasks 007D.1, 007D.2 and 007D.2.1 · Cumulative owner acceptance
+# Tasks 007D.1, 007D.2, 007D.2.1 and 007D.3 · Cumulative owner acceptance
 
 Use [project status](PROJECT_STATUS.md) for verified scope and [supply comparison](ECONOMY_007D1.md) for the model. The owner deferred physical checks. All hardware checklists remain pending. No deployment approval.
 
@@ -38,20 +38,23 @@ Open http://localhost:3000/ in the original browser profile. Use the same hostna
 - [ ] Judge VoiceBosch delivery and clarity against rapid fire and music on speakers and headphones. Compare Interface volume and mute. Check the non-verbal boss transition against the visual warning.
 - [ ] Test solo and CO-OP starts, personal First Blood, headshot spacing, rapid chain interruptions and Round Winner. Check Continue, pause, reconnect and spectating for repeats. Confirm Game Over only on final defeat after rescue or self-revive opportunities.
 
-## Approved 0.9.4 reference only
+## 0.9.4 checklist
 
-No changes to chain gameplay in 0.9.3.1. Planned intervals are 4 seconds normally and 6 after a sniper elimination.
+- [ ] Compare labels in daylight and darkness at every preset. Check full packs, two-player races, actual credits, seven simultaneous timers and spectator readability.
+- [ ] Try exhausted dodge, empty and reloading guns, upgraded automatic fire, grenade burns and bosses. Check pause, rescue, death, reconnect and disk Continue.
+- [ ] Listen for ascending calls through ten. Check 4 and 6 second deadlines, x15, total versus last increment and the non-verbal boss warning.
+- [ ] Let both solo and LAN breaks expire while shopping. Reopen during restart, vote separately, cycle Q/E and try mouse, Escape and B. Note late-wave funds and refill shortages for 0.9.9.
 
-| Kills | Call         | Future cumulative bonus (EUR) |
-| ----: | ------------ | ----------------------------: |
-|     2 | DOUBLE KILL  |                             5 |
-|     3 | TRIPLE KILL  |                            10 |
-|     4 | ELIMINATION  |                            15 |
-|     5 | DOMINATING   |                            20 |
-|     6 | RAMPAGE      |                            25 |
-|     7 | UNSTOPPABLE  |                            30 |
-|     8 | ANNIHILATION |                            40 |
-|     9 | ERADICATION  |                            50 |
-|    10 | FINAL STAND  |                            60 |
+| Kills | Call         | Cumulative bonus (EUR) |
+| ----: | ------------ | ---------------------: |
+|     2 | DOUBLE KILL  |                      5 |
+|     3 | TRIPLE KILL  |                     10 |
+|     4 | ELIMINATION  |                     15 |
+|     5 | DOMINATING   |                     20 |
+|     6 | RAMPAGE      |                     25 |
+|     7 | UNSTOPPABLE  |                     30 |
+|     8 | ANNIHILATION |                     40 |
+|     9 | ERADICATION  |                     50 |
+|    10 | FINAL STAND  |                     60 |
 
-Each additional kill after ten would add 2 EUR. The last six calls stay reserved. Target Locked, Last Man Standing, Objective Completed, Mission Failed, Mission Accomplished and Target Secured are also reserved for future wave events, challenges, bounty, supply and CO-OP mechanics. No triggers are assigned.
+Each additional kill after ten adds 2 EUR. Target Locked, Last Man Standing, Objective Completed, Mission Failed, Mission Accomplished and Target Secured remain reserved for future wave events, challenges, bounty, supply and CO-OP mechanics. No triggers are assigned.

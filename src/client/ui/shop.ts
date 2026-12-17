@@ -45,7 +45,16 @@ export function store(
     scores = "";
   let available = false;
   let latest: { frame: Frame; id: string; members: Member[] } | undefined;
-  let tab = "primary";
+  const tabOrder = ["primary", "ammo", "tier1", "tier2", "equipment", "vitals"] as const;
+  let tab: (typeof tabOrder)[number] = "primary";
+  function select(key: typeof tab) {
+    tab = key;
+    if (latest) update(latest.frame, latest.id, latest.members);
+  }
+  function cycle(step: number) {
+    const next = tabOrder[(tabOrder.indexOf(tab) + step + tabOrder.length) % tabOrder.length];
+    if (next) select(next);
+  }
   function hide() {
     panel.hidden = true;
     element("receipt").textContent = "";
@@ -163,14 +172,11 @@ export function store(
     if (tabs.lang !== settings.language) {
       tabs.lang = settings.language;
       tabs.replaceChildren();
-      for (const key of ["primary", "ammo", "tier1", "tier2", "equipment", "vitals"] as const) {
+      for (const key of tabOrder) {
         const button = document.createElement("button");
         button.dataset.tab = key;
         button.textContent = t[key];
-        button.onclick = () => {
-          tab = key;
-          if (latest) update(latest.frame, latest.id, latest.members);
-        };
+        button.onclick = () => select(key);
         tabs.append(button);
       }
     }
@@ -339,6 +345,7 @@ export function store(
     latest = undefined;
   }
   return {
+    cycle,
     dispose,
     get available() {
       return available;

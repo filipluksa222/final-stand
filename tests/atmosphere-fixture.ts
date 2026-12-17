@@ -149,6 +149,14 @@ export async function audio(base: Frame) {
           ...base,
           tick: base.tick + i,
           run: { ...base.run, ticks: base.run.ticks + i, bossWave: true },
+          players: Object.fromEntries(
+            Object.entries(base.players).map(([id, p]) => [
+              id,
+              { ...p, score: { ...p.score, kills: i } },
+            ]),
+          ),
+          eliminations: [{ id: i, owner: "a", streak: i }],
+          pickups: [{ owner: "a", type: "ammo", amount: 12 }],
           shots: [
             {
               shooter: "a",

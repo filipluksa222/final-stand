@@ -149,6 +149,8 @@ export class Waves {
   begin(players: ReadonlyMap<string, Survivor>) {
     const r = this.run;
     if (r.phase !== "preparing" && r.phase !== "intermission") return;
+    delete r.shopping;
+    delete r.restarting;
     r.wave = r.phase === "preparing" ? this.rules.firstWave : r.wave + 1;
     r.phase = "active";
     r.bossWave = r.wave % this.rules.bossInterval === 0;
@@ -192,9 +194,31 @@ export class Waves {
     );
     this.run.pending--;
   }
+  shop(id: string, open: boolean) {
+    const r = this.run;
+    if (open) {
+      if (r.shopping?.includes(id)) return;
+      r.shopping = [...(r.shopping ?? []), id];
+      r.ready = r.ready.filter((p) => p !== id);
+      if (r.restarting) {
+        delete r.restarting;
+        r.intermission = 0;
+      }
+    } else if (r.shopping?.includes(id)) {
+      r.shopping = r.shopping.filter((p) => p !== id);
+      if (!r.shopping.length) {
+        delete r.shopping;
+        if (r.phase === "intermission" && !r.intermission) {
+          r.restarting = true;
+          r.intermission = config.restartTicks;
+        }
+      }
+    }
+  }
   ready(id: string, wave: number) {
     const r = this.run;
     if (r.phase !== "intermission" || wave !== r.wave || r.ready.includes(id)) return false;
+    this.shop(id, false);
     r.ready.push(id);
     return true;
   }
@@ -209,7 +233,9 @@ export class Waves {
     const living = () => [...players].filter(([, p]) => p.combat.state.health);
     if (r.phase === "intermission") {
       afterDamage?.();
-      if (!--r.intermission || living().every(([id]) => r.ready.includes(id))) this.begin(players);
+      if (r.intermission > 0) r.intermission--;
+      if (!r.shopping && (!r.intermission || living().every(([id]) => r.ready.includes(id))))
+        this.begin(players);
       return;
     }
     const factor = scaling(r.wave, r.difficulty).damage;
@@ -248,6 +274,8 @@ export class Waves {
     );
     if (afterDamage?.()) return;
     if (!living().length) {
+      delete r.shopping;
+      delete r.restarting;
       r.phase = "over";
       this.active = [];
       this.hazards = [];

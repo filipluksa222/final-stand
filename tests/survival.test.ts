@@ -420,8 +420,8 @@ test("simultaneous slams, then a final blast settle a mixed wave and respawn exa
   let saves = 0;
   sim.onTeamBoundary = (players, remaining) => {
     saves++;
-    expect(remaining).toBe(900);
-    expect(players.map((p) => p.balance)).toEqual([2443, 971]);
+    expect(remaining).toBe(1800);
+    expect(players.map((p) => p.balance)).toEqual([2453, 971]);
   };
   sim.update(100);
   const clear = sim.frame("s");
@@ -441,7 +441,7 @@ test("simultaneous slams, then a final blast settle a mixed wave and respawn exa
   sim.update(134);
   const next = sim.frame("s");
   expect(next.eliminations).toBeUndefined();
-  expect(next.players.a?.balance).toBe(2443);
+  expect(next.players.a?.balance).toBe(2453);
   expect(next.players.b?.balance).toBe(971);
   expect(saves).toBe(1);
 });

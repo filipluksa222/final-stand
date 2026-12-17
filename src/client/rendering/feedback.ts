@@ -88,12 +88,19 @@ export function feedback(scene: T.Scene, settings: Preferences) {
       armor.hidden = false;
     }
     const cue = announcement(frame, id);
-    if (bossStart(last, frame)) {
+    if (player.chain) {
+      notice.hidden = true;
+      chainTime = 0;
+    } else if (bossStart(last, frame)) {
       notice.textContent = "BOSS WAVE";
       notice.hidden = false;
       chainTime = 1.85;
     } else if (cue) {
-      notice.textContent = announcements[cue];
+      const kill = frame.eliminations?.findLast((e) => e.owner === id);
+      notice.textContent =
+        kill && kill.streak >= 2
+          ? `${announcements[cue]} x${kill.streak} · €${kill.total} TOTAL`
+          : announcements[cue];
       notice.hidden = false;
       chainTime = cue === "kill" ? 0.56 : 1.28;
     }

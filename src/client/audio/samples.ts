@@ -8,11 +8,17 @@ export const speech = {
   double: 4,
   triple: 5,
   multi: 6,
-  complete: 7,
-  over: 9,
+  dominating: 7,
+  rampage: 8,
+  unstoppable: 9,
+  annihilation: 10,
+  eradication: 11,
+  finalStand: 12,
+  complete: 13,
+  over: 15,
 };
 // The procedural warning occupies the same exclusive slot as speech.
-export const announcementPriority = { ...speech, bossWave: 8 };
+export const announcementPriority = { ...speech, bossWave: 14 };
 export const clips = [
   ...Object.keys(weapons).flatMap((name) => [`${name}0`, `${name}1`]),
   "reload",
@@ -22,12 +28,6 @@ export const clips = [
   ...Object.keys(speech),
 ];
 export const futureSpeech = [
-  "dominating",
-  "rampage",
-  "unstoppable",
-  "annihilation",
-  "eradication",
-  "finalStand",
   "targetLocked",
   "lastManStanding",
   "objectiveCompleted",

@@ -37,6 +37,7 @@ export function startGame(
     send: (command: Command) => void;
     pause: () => void;
     revive: (sessionId: string, round: number, wave: number, held: boolean) => void;
+    shop: (sessionId: string, round: number, wave: number, open: boolean) => void;
     ready: (sessionId: string, round: number, wave: number) => void;
     dragHint: (show: boolean) => void;
     stamina: (value: number, max: number) => void;
@@ -127,6 +128,7 @@ export function startGame(
     if (sample.alive !== alive) rebase();
     latest = frame;
     prediction.difficulty = frame.run.difficulty;
+    prediction.activeCombat = frame.run.phase === "active";
     if (
       reset ||
       sample.alive !== alive ||
@@ -139,6 +141,7 @@ export function startGame(
     recoil = sample.recoil ? { ...sample.recoil } : steady();
     if (pendingFire)
       kick(recoil, sample.combat.weapon, prediction.state, pendingPitch, 0, sample.combat.levels);
+    if (shop.open && frame.run.wave !== run?.wave) shop.hide();
     run = frame.run;
     world.update(run.ticks);
     if (sample.alive !== alive) {
@@ -167,8 +170,10 @@ export function startGame(
       alive &&
       run?.phase === "intermission" &&
       !run.ready.includes(local)
-    )
+    ) {
+      if (shop.open) closeStore();
       ui.ready(sessionId, round, run.wave);
+    }
   }
   let local = "",
     sessionId = "",
@@ -186,12 +191,14 @@ export function startGame(
     ready,
   );
   function closeStore() {
+    if (shop.open && run) ui.shop(sessionId, round, run.wave, false);
     shop.hide();
     lock();
   }
   function openStore() {
     if (!shop.available || !latest) return;
     resetInput();
+    ui.shop(sessionId, round, latest.run.wave, true);
     shop.show();
     locked = awaitingLock = false;
     if (document.pointerLockElement === canvas) document.exitPointerLock();
@@ -359,12 +366,13 @@ export function startGame(
   function pull() {
     if (trigger !== undefined) return;
     const state = latest?.players[local]?.combat;
-    if (state && !state.magazine && !state.reserve) ui.mixer.play("empty", "weapons");
+    if (state && !state.effects?.unlimitedAmmo && !state.magazine && !state.reserve)
+      ui.mixer.play("empty", "weapons");
     press("fire");
     if (
       state &&
       !pendingFire &&
-      state.magazine &&
+      (state.magazine || state.effects?.unlimitedAmmo) &&
       !state.reload &&
       !state.switching &&
       !state.cooldown &&
@@ -376,7 +384,8 @@ export function startGame(
           combatSeq,
           state.weapon,
           local,
-          state.magazine - 1 <= effective(state.weapon, state.levels).capacity * 0.15,
+          !state.effects?.unlimitedAmmo &&
+            state.magazine - 1 <= effective(state.weapon, state.levels).capacity * 0.15,
         );
       pendingPitch = keys.pitch;
       pendingTick = serverTick;
@@ -582,6 +591,11 @@ export function startGame(
         return;
       }
       if (shop.open) {
+        if (event.code === "KeyQ" || event.code === "KeyE") {
+          event.preventDefault();
+          if (!event.repeat) shop.cycle(event.code === "KeyQ" ? -1 : 1);
+          return;
+        }
         if (!event.repeat && (event.code === "Escape" || event.code === "KeyB")) closeStore();
         return;
       }

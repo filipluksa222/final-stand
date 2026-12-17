@@ -13,8 +13,10 @@ import { economy } from "../shared/economy.ts";
 import {
   carryLimit,
   categories,
+  durations,
   legacyCategories,
   levelLimit,
+  type Power,
   prerequisite,
   throwing,
   types,
@@ -97,9 +99,17 @@ function validInventory(c: CombatState, version: 1 | 2 | 3, difficulty: SavedGam
       "reload",
       ...(legacy ? [] : ["switching"]),
       ...(c?.stowed ? ["stowed"] : []),
+      ...(version === 3 && c?.effects ? ["effects"] : []),
       ...(version === 3 && c?.locker ? ["locker"] : []),
       ...(version === 3 && c?.reserveLevels ? ["reserveLevels"] : []),
     ]) ||
+    (c.effects &&
+      (typeof c.effects !== "object" ||
+        Array.isArray(c.effects) ||
+        !Object.entries(c.effects).every(
+          ([key, ticks]) =>
+            Object.hasOwn(durations, key) && integer(ticks, durations[key as Power], 1),
+        ))) ||
     !c.levels ||
     typeof c.levels !== "object" ||
     Array.isArray(c.levels) ||
@@ -179,7 +189,7 @@ function validInventory(c: CombatState, version: 1 | 2 | 3, difficulty: SavedGam
     (!c.healingCredit || (c.levels.steal > 0 && c.health < caps.health)) &&
     integer(c.cooldown, legacy ? config.targetHz : 45) &&
     (legacy || integer(c.switching, switchTicks(c.weapon))) &&
-    integer(c.credit, Math.round(rpm * 100) - 1) &&
+    integer(c.credit, Math.round(rpm * 100 * (c.effects?.rapidFire ? 135 : 1)) - 1) &&
     (legacy
       ? integer(c.reload, maxReload)
       : Number.isFinite(c.reload) && c.reload >= 0 && c.reload <= maxReload) &&

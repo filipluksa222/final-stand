@@ -2,7 +2,7 @@
 import { Combat, variation } from "../src/server/combat.ts";
 import { transact } from "../src/server/economy.ts";
 import { rollDrop } from "../src/server/field.ts";
-import { gameplayRandom } from "../src/server/simulation.ts";
+import { gameplayRandom, KillChain } from "../src/server/simulation.ts";
 import { count, scheduled } from "../src/server/waves.ts";
 import {
   effective,
@@ -22,7 +22,7 @@ import {
   waveReward,
 } from "../src/shared/economy.ts";
 import { enemies, enemyHealth, scaling } from "../src/shared/enemies.ts";
-import { bonus, drops, tuning } from "../src/shared/equipment.ts";
+import { bonus, drops, durations, isPower, type Power, tuning } from "../src/shared/equipment.ts";
 import { retention } from "../src/shared/handling.ts";
 import { type Difficulty, difficulties } from "../src/shared/protocol.ts";
 
@@ -55,7 +55,10 @@ function run(
   seed: number,
 ) {
   const random = gameplayRandom(seed),
-    loot = gameplayRandom(seed + 73);
+    loot = gameplayRandom(seed + 73),
+    money = gameplayRandom(seed + 1234),
+    travel = gameplayRandom(seed + 711);
+  const powerUps = !process.argv.includes("--no-powers");
   const seats = Array.from({ length: solo ? 1 : 2 }, () => {
     const combat = new Combat(),
       s = combat.state,
@@ -63,6 +66,14 @@ function run(
     s.reserve = openingReserve[difficulty];
     let seq = 0;
     const stats = {
+      cash: 0,
+      chain: 0,
+      chainKills: 0,
+      targets: 0,
+      extraCash: 0,
+      freeRounds: 0,
+      instantKills: 0,
+      boostedHits: 0,
       primary: 0,
       rounds: 0,
       reloads: 0,
@@ -109,7 +120,19 @@ function run(
       }
       return false;
     }
-    return { s, wallet, stats, buy, refill };
+    const expires: Partial<Record<Power, number>> = {};
+    const seat = {
+      s,
+      wallet,
+      stats,
+      buy,
+      refill,
+      clock: 0,
+      expires,
+      chain: new KillChain(),
+      has: (power: Power) => (expires[power] ?? 0) > seat.clock,
+    };
+    return seat;
   });
   const samples = [];
   for (let wave = 1; wave <= 50; wave++) {
@@ -126,10 +149,14 @@ function run(
           enemies.walker.attack.damage * scaling(wave, difficulty).damage,
         ),
       );
+    for (const seat of seats) seat.chain = new KillChain();
     for (let i = 0; i < total; i++) {
       const seat = seats[(i + wave - 1) % seats.length];
       if (!seat) throw Error();
-      const { s, wallet, stats, refill } = seat;
+      const { s, wallet, stats, refill, has } = seat;
+      // Independent seat clocks. Include a gap to acquire the next target.
+      seat.clock += 0.6 + travel() * 5.2;
+      stats.targets++;
       const type = scheduled(wave, i),
         boss = type === "boss";
       const w = effective(s.weapon, s.levels, s.reserveLevels?.[s.weapon]);
@@ -138,22 +165,32 @@ function run(
       let fallback = false,
         demand = 0;
       while (hp > 0) {
-        if (!fallback && !s.magazine && !s.reserve && !refill(active)) {
+        const free = has("unlimitedAmmo");
+        if (!free && !fallback && !s.magazine && !s.reserve && !refill(active)) {
           stats.firstDry ||= wave;
           stats.shortTargets++;
           // Free melee fallback. Keep counting hypothetical rounds for a full boss budget.
-          if (!boss) break;
+          if (!boss) {
+            seat.clock += 6;
+            break;
+          }
           stats.bossDry++;
           fallback = true;
         }
-        if (!fallback && !s.magazine) {
+        if (!free && !fallback && !s.magazine) {
           s.magazine = Math.min(w.capacity, s.reserve);
           s.reserve -= s.magazine;
           stats.reloads++;
-          stats.seconds += w.reloadSeconds / (1 + bonus(s.levels, "tactical") / 100);
+          const work = has("instantReload")
+            ? 0
+            : w.reloadSeconds / (1 + bonus(s.levels, "tactical") / 100);
+          seat.clock += work;
+          stats.seconds += work;
         }
         demand++;
-        if (!fallback) {
+        seat.clock += 60 / (w.rpm * (has("rapidFire") ? 1.35 : 1));
+        if (free) stats.freeRounds++;
+        else if (!fallback) {
           s.magazine--;
           stats.rounds++;
         }
@@ -165,7 +202,14 @@ function run(
           : random() < bonus(s.levels, "overkill") / 100
             ? tuning.bodyCrit
             : 1;
-        hp -= Math.round(base * variation(random()) * factor * 100);
+        if (has("damageBoost")) stats.boostedHits++;
+        hp -= Math.round(
+          base * variation(random()) * factor * (has("damageBoost") ? 1.5 : 1) * 100,
+        );
+        if (!boss && has("instantKill") && hp > 0) {
+          hp = 0;
+          stats.instantKills++;
+        }
       }
       if (boss) {
         stats.bosses++;
@@ -173,11 +217,22 @@ function run(
         wallet.earn(drops.bossMoney);
       }
       wallet.earn(economy.kill[type]);
+      if (!boss && has("doubleCash")) stats.extraCash += wallet.earn(economy.kill[type]);
+      if (seat.chain.record(Math.round(seat.clock * 30), false, wallet) > 1) stats.chainKills++;
+      stats.chain += seat.chain.paid;
       const drop = boss ? (loot() < 0.5 ? "ammo" : "health") : rollDrop(loot());
-      if (drop === "money") wallet.earn(drops.money);
-      if (drop === "ammo")
-        s.reserve = Math.max(s.reserve, Math.min(w.reserve, s.reserve + w.capacity));
-      if (drop === "health") heal(s, drops.health);
+      if (drop && powerUps && isPower(drop)) seat.expires[drop] = seat.clock + durations[drop] / 30;
+      if (drop === "money")
+        stats.cash += wallet.earn(
+          drops.money + Math.floor(money() * (drops.maxMoney - drops.money + 1)),
+        );
+      if (drop === "ammo" || drop === "largeAmmo")
+        s.reserve = Math.max(
+          s.reserve,
+          Math.min(w.reserve, s.reserve + w.capacity * (drop === "ammo" ? 1 : 3)),
+        );
+      if (drop === "health" || drop === "medical") heal(s, drops[drop]);
+      if (drop === "armor") s.armor = Math.min(maximum(s.levels).armor, s.armor + drops.armor);
     }
     for (const { s, wallet, stats, buy, refill } of seats) {
       const respawn = !solo && s === seats[1]?.s && wave % 20 === 0;
@@ -185,6 +240,8 @@ function run(
       const gross = wallet.balance + waveReward(wave);
       wallet.complete(wave, respawn);
       if (respawn) {
+        if (seats[1])
+          for (const key of Object.keys(durations) as Power[]) delete seats[1].expires[key];
         stats.penalty += gross - wallet.balance;
         s.health = Math.round(caps.health * economy.respawn.health);
         s.armor = Math.round(caps.armor * economy.respawn.armor);

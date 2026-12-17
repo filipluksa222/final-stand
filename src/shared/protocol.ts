@@ -1,9 +1,10 @@
 import type { Hit, Point } from "./aim.ts";
+import type { ChainView } from "./chains.ts";
 import type { CombatState } from "./combat.ts";
 import { config } from "./config.ts";
 import type { Receipt, Transaction } from "./economy.ts";
 import type { EnemySample, Hazard } from "./enemies.ts";
-import type { Loot, Projectile, Timed } from "./equipment.ts";
+import type { Grenade, Loot, Projectile, Timed } from "./equipment.ts";
 import type { Recoil } from "./handling.ts";
 import type { PlayerInput, PlayerState } from "./movement.ts";
 
@@ -49,8 +50,17 @@ export interface Shot {
 
 // Only transient frames can carry shots. Session and recovery views never do.
 export interface Frame extends Snapshot {
+  pickups?: { owner: string; type: Loot["type"]; amount: number; grenade?: Grenade }[];
   shots?: Shot[];
-  eliminations?: { id: number; owner: string; streak: number; boss?: boolean; head?: boolean }[];
+  eliminations?: {
+    id: number;
+    owner: string;
+    streak: number;
+    paid?: number;
+    total?: number;
+    boss?: boolean;
+    head?: boolean;
+  }[];
 }
 
 export type Life = "alive" | "downed" | "dead";
@@ -87,6 +97,8 @@ export interface Run {
   pending: number;
   killed: number;
   intermission: number;
+  shopping?: string[];
+  restarting?: boolean;
   ready: string[];
   ticks: number;
 }
@@ -98,6 +110,7 @@ export interface Snapshot {
   players: Record<
     string,
     {
+      chain?: ChainView;
       ack: number;
       recoil?: Recoil;
       combatAck?: number;
@@ -151,6 +164,7 @@ export interface Ticket {
 export type Action =
   | { type: "teamChoice"; choice: SoloChoice; choiceId: string }
   | { type: "revive"; sessionId: string; round: number; wave: number; held: boolean }
+  | { type: "shop"; sessionId: string; round: number; wave: number; open: boolean }
   | { type: "nextWave"; sessionId: string; round: number; wave: number }
   | { type: "loaded" | "pause" | "resume" | "leave" }
   | { type: "ready"; value: boolean }
