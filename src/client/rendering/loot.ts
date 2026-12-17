@@ -1,4 +1,5 @@
 import { type PerspectiveCamera, Vector3 } from "three";
+import { trace } from "../../shared/aim.ts";
 import { chainCall, chainCalls } from "../../shared/chains.ts";
 import { config } from "../../shared/config.ts";
 import { drops, durations, isPower, type Loot, powers } from "../../shared/equipment.ts";
@@ -58,6 +59,10 @@ export function lootHud() {
     return { el, key, time };
   });
   const point = new Vector3();
+  // Reuse screen-space slots. Give nearby loot priority where labels overlap.
+  const sorted = labels.map((el, index) => ({ el, index, distance: 0, x: 0, y: 0, half: 0 }));
+  const placed: typeof sorted = [];
+  const size = () => Math.min(16, Math.max(12, innerHeight * 0.0165));
   const grants = new Map<string, number>();
   const acquired = new Set<string>();
   let frame: Frame | undefined,
@@ -126,7 +131,8 @@ export function lootHud() {
   }
   function draw(camera: PerspectiveCamera, dt: number) {
     if (!frame) return;
-    if (lifetime > 0 && (lifetime -= dt) <= 0) {
+    if (lifetime > 0) lifetime -= dt;
+    if (!toast.hidden && lifetime <= 0) {
       grants.clear();
       acquired.clear();
       show(toast, false);
@@ -148,35 +154,59 @@ export function lootHud() {
       if (call)
         text(
           chain,
-          chainCalls[call] +
-            " x" +
-            c.count +
-            "\n" +
-            money("en", c.total) +
-            " TOTAL   ·   +" +
-            money("en", c.paid) +
-            " LAST   ·   " +
-            timer(chain, c.remaining - ticks, c.window),
+          `${chainCalls[call]} x${c.count}\n${money("en", c.total)} TOTAL   ·   +${money("en", c.paid)} LAST   ·   ${timer(chain, c.remaining - ticks, c.window)}`,
         );
     }
     if (!frame.loot.length) return;
     camera.updateMatrixWorld();
-    for (const [i, item] of frame.loot.entries()) {
-      const el = labels[i];
-      if (!el) continue;
-      point.set(item.x, 0.98, item.z).applyMatrix4(camera.matrixWorldInverse);
-      const distance = point.length();
-      if (point.z >= 0 || distance > 18) {
+    const origin = camera.position;
+    for (const slot of sorted) {
+      const item = frame.loot[slot.index];
+      slot.distance = item ? Math.hypot(item.x - origin.x, item.z - origin.z) : Infinity;
+    }
+    sorted.sort((a, b) => a.distance - b.distance || a.index - b.index);
+    placed.length = 0;
+    const line = Math.ceil(size() * 1.3) + 9;
+    for (const slot of sorted) {
+      const { index, el, distance } = slot;
+      const item = frame.loot[index];
+      if (!item) continue;
+      point.set(item.x, 0.98, item.z).project(camera);
+      if (
+        distance > 18 ||
+        Math.abs(point.z) > 1 ||
+        Math.abs(point.x) > 1 ||
+        Math.abs(point.y) > 1 ||
+        trace(origin, { x: item.x - origin.x, y: 0.6 - origin.y, z: item.z - origin.z }, 1, [])
+          .distance < 1
+      ) {
         show(el, false);
         continue;
       }
-      point.applyMatrix4(camera.projectionMatrix);
-      const visible = Math.abs(point.x) < 0.96 && Math.abs(point.y) < 0.95;
+      slot.half = 20 + identity[item.type][0].length * size() * 0.34;
+      slot.x = Math.round(((1 + point.x) * innerWidth) / 2);
+      slot.y = Math.round(((1 - point.y) * innerHeight) / 2);
+      let visible = false;
+      for (let attempt = 0; attempt < 3; attempt++, slot.y -= line) {
+        if (slot.y < line || slot.x < slot.half || slot.x > innerWidth - slot.half) break;
+        if (
+          Math.abs(slot.x - innerWidth / 2) < slot.half + 20 &&
+          Math.abs(slot.y - line / 2 - innerHeight / 2) < line + 10
+        )
+          continue;
+        if (
+          !placed.some(
+            (p) => Math.abs(p.x - slot.x) < p.half + slot.half && Math.abs(p.y - slot.y) < line,
+          )
+        ) {
+          visible = true;
+          break;
+        }
+      }
       show(el, visible);
       if (visible) {
-        const x = Math.round(((1 + point.x) * innerWidth) / 2),
-          y = Math.round(((1 - point.y) * innerHeight) / 2);
-        el.style.transform = `translate(${x}px,${y}px) translate(-50%,-100%)`;
+        placed.push(slot);
+        el.style.transform = `translate(${slot.x}px,${slot.y}px) translate(-50%,-100%)`;
       }
     }
   }

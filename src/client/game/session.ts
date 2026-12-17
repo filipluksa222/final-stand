@@ -37,6 +37,7 @@ export function startGame(
     send: (command: Command) => void;
     pause: () => void;
     revive: (sessionId: string, round: number, wave: number, held: boolean) => void;
+    shop: (sessionId: string, round: number, wave: number, open: boolean) => void;
     ready: (sessionId: string, round: number, wave: number) => void;
     dragHint: (show: boolean) => void;
     stamina: (value: number, max: number) => void;
@@ -140,6 +141,7 @@ export function startGame(
     recoil = sample.recoil ? { ...sample.recoil } : steady();
     if (pendingFire)
       kick(recoil, sample.combat.weapon, prediction.state, pendingPitch, 0, sample.combat.levels);
+    if (shop.open && frame.run.wave !== run?.wave) shop.hide();
     run = frame.run;
     world.update(run.ticks);
     if (sample.alive !== alive) {
@@ -168,8 +170,10 @@ export function startGame(
       alive &&
       run?.phase === "intermission" &&
       !run.ready.includes(local)
-    )
+    ) {
+      if (shop.open) closeStore();
       ui.ready(sessionId, round, run.wave);
+    }
   }
   let local = "",
     sessionId = "",
@@ -187,12 +191,14 @@ export function startGame(
     ready,
   );
   function closeStore() {
+    if (shop.open && run) ui.shop(sessionId, round, run.wave, false);
     shop.hide();
     lock();
   }
   function openStore() {
     if (!shop.available || !latest) return;
     resetInput();
+    ui.shop(sessionId, round, latest.run.wave, true);
     shop.show();
     locked = awaitingLock = false;
     if (document.pointerLockElement === canvas) document.exitPointerLock();
@@ -585,6 +591,11 @@ export function startGame(
         return;
       }
       if (shop.open) {
+        if (event.code === "KeyQ" || event.code === "KeyE") {
+          event.preventDefault();
+          if (!event.repeat) shop.cycle(event.code === "KeyQ" ? -1 : 1);
+          return;
+        }
         if (!event.repeat && (event.code === "Escape" || event.code === "KeyB")) closeStore();
         return;
       }

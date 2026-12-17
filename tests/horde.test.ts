@@ -177,7 +177,7 @@ test.each([1, 2])(
       expect(w.run.killed + w.run.pending + w.active.length).toBe(w.run.total);
     }
     expect(w.run).toMatchObject({ phase: "intermission", completed: 1, pending: 0 });
-    for (let i = 0; i < 899; i++) step();
+    for (let i = 0; i < 1799; i++) step();
     expect(w.run.intermission).toBe(1);
     expect(w.active).toHaveLength(0);
     step();

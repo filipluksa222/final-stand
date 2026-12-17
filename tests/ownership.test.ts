@@ -287,7 +287,7 @@ test("authoritative solo save, spectator restrictions, discarded progress and ow
     completed: 1,
     phase: "intermission",
     difficulty: "easy",
-    intermission: 900,
+    intermission: 1800,
   });
   expect(restored.players[fresh.playerId]).toMatchObject({
     ack: 0,

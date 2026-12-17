@@ -9,6 +9,13 @@ export const releases: readonly [
   hr: string,
 ][] = [
   [
+    "0.9.4",
+    "Loot, power-ups and kill chains",
+    "Collect 14 kinds of loot, including seven personal power-ups. Chain kills within four seconds, or six after a sniper kill, to earn extra cash and hear WARLORD. Breaks last a minute and wait for shoppers. Use Q and E to change tabs.",
+    "Plijen, pojačanja i nizovi ubojstava",
+    "Skupljaj 14 vrsta plijena, uključujući sedam osobnih pojačanja. Poveži ubojstva u četiri sekunde ili šest nakon ubojstva snajperom za dodatnu zaradu i najave WARLORD-a. Stanka traje minutu i čeka završetak kupnje. Kartice mijenjaj tipkama Q i E.",
+  ],
+  [
     "0.9.3.1",
     "New announcer voice",
     "Hear VoiceBosch call out your first kill, headshots, kill streaks, wave victories and final defeat. A deep impact and rising sound warn you when a boss arrives.",

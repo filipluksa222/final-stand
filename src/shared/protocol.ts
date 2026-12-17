@@ -97,6 +97,8 @@ export interface Run {
   pending: number;
   killed: number;
   intermission: number;
+  shopping?: string[];
+  restarting?: boolean;
   ready: string[];
   ticks: number;
 }
@@ -162,6 +164,7 @@ export interface Ticket {
 export type Action =
   | { type: "teamChoice"; choice: SoloChoice; choiceId: string }
   | { type: "revive"; sessionId: string; round: number; wave: number; held: boolean }
+  | { type: "shop"; sessionId: string; round: number; wave: number; open: boolean }
   | { type: "nextWave"; sessionId: string; round: number; wave: number }
   | { type: "loaded" | "pause" | "resume" | "leave" }
   | { type: "ready"; value: boolean }

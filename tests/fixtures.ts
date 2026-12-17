@@ -8,6 +8,8 @@ import { temporary } from "./profiles.ts";
 const serverPath = "../dist/server/server.js";
 const { createApp }: typeof import("../src/server/server.ts") = await import(serverPath);
 
+const simulationPath = "../dist/server/simulation.js";
+const { Simulation }: typeof import("../src/server/simulation.ts") = await import(simulationPath);
 const storagePath = "../dist/server/storage.js";
 const { JsonStorage }: typeof import("../src/server/storage.ts") = await import(storagePath);
 const economyPath = "../dist/shared/economy.js";
@@ -20,6 +22,7 @@ export const test = base.extend<{
     url: string;
     dropPlayer: (id: string, transport?: boolean) => void;
     diagnostics: () => object[];
+    simulation: () => InstanceType<typeof Simulation>;
     restart: () => Promise<void>;
   };
   rules: Rules | undefined;
@@ -50,6 +53,12 @@ export const test = base.extend<{
         undefined,
         rules && { ...rules, combatRandom: () => 0.5 },
       );
+    let current: InstanceType<typeof Simulation> | undefined;
+    const begin = Simulation.prototype.start;
+    Simulation.prototype.start = function (...args) {
+      begin.apply(this, args);
+      current = this;
+    };
     let app = start();
     try {
       app.http.listen(0, "127.0.0.1");
@@ -58,6 +67,10 @@ export const test = base.extend<{
       if (!address || typeof address === "string") throw new Error("Missing port");
       await use({
         url: `http://127.0.0.1:${address.port}`,
+        simulation: () => {
+          if (!current) throw Error("No running simulation");
+          return current;
+        },
         diagnostics: () => app.diagnostics,
         dropPlayer: (id, transport) => {
           const socket = app.playerSocket(id);
@@ -73,6 +86,7 @@ export const test = base.extend<{
         },
       });
     } finally {
+      Simulation.prototype.start = begin;
       economy.start = original;
       drops.chances = chances;
       drops.money = min;

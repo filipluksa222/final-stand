@@ -2,7 +2,7 @@ import { randomInt } from "node:crypto";
 import { chainBonus, chainWindow } from "../shared/chains.ts";
 import { effective, maximum, openingReserve, slots, tickEffects } from "../shared/combat.ts";
 import { config } from "../shared/config.ts";
-import { economy, type Receipt } from "../shared/economy.ts";
+import { economy, inShop, type Receipt } from "../shared/economy.ts";
 import { activeCaps, pack } from "../shared/enemies.ts";
 import { grenades, selfRevive } from "../shared/equipment.ts";
 import { advance, movement, simulate, spawn } from "../shared/movement.ts";
@@ -167,6 +167,28 @@ export class Simulation {
   alive(id: string) {
     return !this.over && this.bodies.get(id)?.life === "alive";
   }
+  private canShop(id: string) {
+    const body = this.bodies.get(id);
+    return (
+      !!body && this.alive(id) && !!body.combat.state.health && !body.stun && inShop(body.state)
+    );
+  }
+  private validateShoppers() {
+    for (const id of this.waves.run.shopping ?? [])
+      if (!this.canShop(id)) this.waves.shop(id, false);
+  }
+  shop(id: string, round: number, wave: number, open: unknown) {
+    if (
+      round !== this.round ||
+      wave !== this.waves.run.wave ||
+      typeof open !== "boolean" ||
+      !this.bodies.has(id) ||
+      (open && !this.canShop(id))
+    )
+      return false;
+    this.waves.shop(id, open);
+    return true;
+  }
   ready(id: string, round: number, wave: number) {
     return this.round === round && this.alive(id) && this.waves.ready(id, wave);
   }
@@ -259,7 +281,8 @@ export class Simulation {
           boundary.ticks,
           difficulty,
           ids.length === 1,
-          remaining ?? saved?.remaining,
+          // Solo v2 had no stored clock and resumed with the old full break.
+          remaining ?? saved?.remaining ?? (saved ? 900 : undefined),
         );
       else this.waves.begin(this.bodies);
     }
@@ -270,6 +293,7 @@ export class Simulation {
     this.fraction = 0;
   }
   clearInput() {
+    for (const id of this.waves.run.shopping ?? []) this.waves.shop(id, false);
     this.eliminations = [];
     this.shots.clear();
     this.pickups = [];
@@ -484,9 +508,11 @@ export class Simulation {
       }
       if (body.combat.state.health) continue;
       if (this.over || (body.life === "downed" && !--body.bleed)) {
-        if (body.life !== "dead") body.combat.score.deaths++;
-        if (body.life !== "dead") body.chain = new KillChain();
-        this.removeEffects(body);
+        if (body.life !== "dead") {
+          body.combat.score.deaths++;
+          body.chain = new KillChain();
+          this.removeEffects(body);
+        }
         body.life = "dead";
         body.bleed = body.revive = 0;
       } else if (body.life === "alive") {
@@ -582,6 +608,7 @@ export class Simulation {
       }
       if (phase === "active")
         for (const body of this.bodies.values()) tickEffects(body.combat.state);
+      if (phase === "intermission" && this.waves.run.shopping) this.validateShoppers();
       this.waves.step(
         this.bodies,
         () => {
@@ -635,6 +662,7 @@ export class Simulation {
         this.field.clearLoot();
       }
       this.resolveLives();
+      if (phase === "active" && this.waves.run.shopping) this.validateShoppers();
     });
     if (this.tick !== previous) {
       this.tickIntervalMs = (now - this.previousTick) / (this.tick - previous);
@@ -709,7 +737,11 @@ export class Simulation {
       hazards: this.waves.hazards.map((zone) => ({ ...zone })),
       bossWindup: warning?.windup ?? 0,
       ...(warning ? { warningBoss: warning.id } : {}),
-      run: { ...this.waves.run, ready: [...this.waves.run.ready] },
+      run: {
+        ...this.waves.run,
+        ...(this.waves.run.shopping ? { shopping: [...this.waves.run.shopping] } : {}),
+        ready: [...this.waves.run.ready],
+      },
     };
   }
 }

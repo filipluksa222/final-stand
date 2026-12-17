@@ -59,6 +59,35 @@ export function showRun(
   text("remaining", `${t.remaining} ${run.total - run.killed}`);
   text("kills", `${t.kills} ${me.score.kills}`);
   element("transition").hidden = run.phase !== "intermission";
+  const shopping = run.shopping?.includes(id);
+  const partner = run.shopping?.some((p) => p !== id);
+  const breakLeft = secondsLeft(run.intermission);
+  const status =
+    run.phase !== "intermission"
+      ? ""
+      : !breakLeft && partner
+        ? "Waiting for your teammate to finish shopping..."
+        : !breakLeft && shopping
+          ? "Finish shopping to start the next wave."
+          : run.restarting
+            ? `Starting in ${breakLeft} s`
+            : [
+                shopping ? "Shopping" : "",
+                partner
+                  ? "Teammate shopping"
+                  : other && run.ready.some((p) => p !== id)
+                    ? "Teammate ready"
+                    : "",
+              ]
+                .filter(Boolean)
+                .join(" · ");
+  text("shopWaiting", status);
+  text(
+    "shopStatus",
+    ["Q / E · Change tab", run.phase === "intermission" ? `${breakLeft} s` : "", status]
+      .filter(Boolean)
+      .join("  |  "),
+  );
   if (run.phase === "intermission") {
     text("next", `${t.next} ${run.wave + 1} · ${Math.ceil(run.intermission / config.targetHz)} s`);
     const summary = me.summary;

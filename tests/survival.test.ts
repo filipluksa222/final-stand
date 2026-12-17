@@ -420,7 +420,7 @@ test("simultaneous slams, then a final blast settle a mixed wave and respawn exa
   let saves = 0;
   sim.onTeamBoundary = (players, remaining) => {
     saves++;
-    expect(remaining).toBe(900);
+    expect(remaining).toBe(1800);
     expect(players.map((p) => p.balance)).toEqual([2453, 971]);
   };
   sim.update(100);

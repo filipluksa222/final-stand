@@ -77,6 +77,7 @@ export function createApp(
     "rename",
     "difficulty",
     "nextWave",
+    "shop",
     "teamChoice",
   ]);
   const diagnostics: object[] = [];

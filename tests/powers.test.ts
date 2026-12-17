@@ -221,3 +221,46 @@ test("WARLORD thresholds, incremental and cumulative bonus beyond ten", () => {
   }
   expect([15, 20, 50, 100].map(chainBonus)).toEqual([70, 80, 140, 240]);
 });
+test("an attributed burst pays double base plus exact chain increments once across reconnect", () => {
+  const sim = new Simulation({ ...encounter, counts: [4], spawnDelay: 3000 }, () => 0.99);
+  sim.start(["a", "b"], 0);
+  const projectiles = "projectiles",
+    bodies = "bodies";
+  const a = sim[bodies].get("a");
+  if (!a) throw Error();
+  sim.field.drop(a.state, 0.144);
+  sim.waves.active.push(createWalker(2, { x: 1, z: 7 }), createWalker(3, { x: -1, z: 7 }));
+  sim.waves.run.pending -= 2;
+  sim.field[projectiles].push({
+    id: 900,
+    owner: "a",
+    type: "frag",
+    x: 0,
+    z: 7,
+    y: 0,
+    dx: 0,
+    dz: 0,
+    remaining: 1,
+  });
+  sim.update(34);
+  const first = sim.frame("s");
+  expect(first.players.a).toMatchObject({
+    score: { kills: 3, earnings: 190 },
+    chain: { count: 3, paid: 5, total: 10 },
+  });
+  expect(first.players.b?.score.earnings).toBe(0);
+  sim.clearInput();
+  sim.start(["a", "b"], 5000);
+  const resume = sim.frame("s");
+  expect(resume.eliminations).toBeUndefined();
+  expect(resume.players.a?.chain).toEqual(first.players.a?.chain);
+  expect(resume.players.a?.score.earnings).toBe(190);
+  a.combat.state.health = 0;
+  sim.update(5034);
+  expect(a.life).toBe("downed");
+  a.bleed = 1;
+  sim.update(5068);
+  expect(a.life).toBe("dead");
+  expect(a.combat.state.effects).toBeUndefined();
+  expect(sim.snapshot("s").players.a?.chain).toBeUndefined();
+});
