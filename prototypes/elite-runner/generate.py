@@ -16,7 +16,7 @@ for i in range(-3,4):
     x = i*1.52
     z = 180.5-x*x*.11
     line('Hair',leather,[(x,-25,z-4,.92),(x,-20,z,1.35),(x-1,-12,z+1,1.5),
-                         (x-2,-4+random.random()*6,z+random.uniform(-1,4),.08)])
+                         (x-2,-8+random.random()*4,z+random.uniform(-3,1.5),.08)])
 head_end = len(parts)
 
 mass('Torso',skin,[(96,0,4,13,9),(108,0,5,11,8),(117,0,5,10,8.5),
@@ -44,15 +44,15 @@ for s in [-1,1]:
                            (h+1,(12+j*3)*s,16+j,.7,1)],7,ash if j!=1 else scar)
         trace('Blade',wet,[(4,10,126,.25),(9+j*2,11,140,1.34),
                            (13+j*3,15+j,h-4,1.2),(12+j*3,16+j,h,.29)],scar if j else red)
-    trace('Body',wet,[(7,-12,141,.2),(15,-9,147,1.8),(19,0,152,2.8),
-                      (18,9,155,1.68),(16,14,157,.2)],red,6)
+    trace('Body',wet,[(7,-12,141,.2),(15,-8,147,1.54),(19,0,149,2.4),
+                      (18,9,152,1.38),(16,14,157,.2)],wine,6)
 for i in range(6):
     z = 129+i*5
     y = 14-i*.53
     mass('Spine',wet,[(z-4,0,y-3,1,2),(z,0,y,2,2.3),(z+3,0,y+1,1,1)],5,scar)
 
 # Ragged jersey gathered at the waist, racing stripe down the exposed flank.
-rust = (.86,.26,.1)
+rust = (.7,.17,.065)
 mass('Jersey',canvas,[(97,0,4,15,12),(108,0,5,14,11),(113,0,5,13,10)],12,rust,8)
 for i in range(3):
     a = 1.36+i*.13
@@ -143,6 +143,13 @@ def weights(name, side, p):
     return blend('Spine','Chest',1.17,1.36)
 
 
+
+# Stain torn cotton and break up the warm fabric along its hem.
+for obj in parts:
+    if obj.data.materials[0] == canvas:
+        for v in obj.data.vertices:
+            fade = random.uniform(.26,.88) if v.co.z<1.05 else random.uniform(.48,1)
+            obj.data.color_attributes.active_color.data[v.index].color = (*(c*fade for c in rust),1)
 
 print('TRIANGLES',count())
 rig, body = bind('EliteRunner',head_end,-19,161,1.04,weights)

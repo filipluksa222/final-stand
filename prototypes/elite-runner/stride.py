@@ -64,10 +64,10 @@ def pose(rig, clip, t):
     breath = (.72*wave+.28*sin(phase*3)) if clip=='Idle' else 0
     sway = (14*wave+4*sin(phase*3) if stun else 2*breath)
     lean = 30+4*breath + (19+5*sin(2*phase) if stun else 0)
-    lean += -16*wind+19*strike-33*recoil+15*sag+12*buckle-139*fall
-    twist = 9+4*breath+22*wind-39*strike+20*recoil-7*sag+7*buckle-9*fall
+    lean += -16*wind+12*strike-33*recoil+15*sag+12*buckle-121*fall
+    twist = 9+4*breath+22*wind-16*strike+20*recoil-7*sag+7*buckle-9*fall
     depth = -.114+.013*breath-.063*strike-.045*wind-.08*sag-(.085+.018*wave if stun else 0)
-    back = .05*wind-.145*strike+.07*recoil
+    back = .05*wind+.023*strike+.07*recoil
     if gait:
         beat = cos(2*phase-tau*(4/14 if run else .5))
         lean = (41 if run else 32)+2.5*beat
@@ -75,15 +75,15 @@ def pose(rig, clip, t):
         sway = (4 if run else 3)*wave
         depth = (-.172 if run else -.114) - (.045 if run else -.018)*beat
     if dying:
-        depth = -.114-.6569*sink-.095*buckle+.024*pulse(.81,.87,.96)
+        depth = -.114-.7414*sink-.095*buckle+.024*pulse(.81,.87,.95)
         back = .73*sink
     place('Hips',rot(),Vector((0,back,depth)))
-    place('Spine',rot(.64*lean-68*fall,.5*sway,.42*twist))
+    place('Spine',rot(.64*lean-54.52*fall,.5*sway,.42*twist))
     torso = rot(lean,sway,twist)
     place('Chest',torso)
     nod = -lean*.80-6*run+3*breath+25*stun+9*sag-15*recoil
     if dying:
-        nod = -24*(1-fall)+20*buckle+14*pulse(.4,.68,.84)-9*fall
+        nod = -24*(1-fall)+20*buckle+14*pulse(.4,.68,.84)-60*fall
     place('Neck',torso @ rot(nod*.5,0,-.22*twist))
     head = torso @ rot(nod,stun*17*cos(phase)+4*(1-fall),-twist*.73+6*breath)
     place('Head',head)
@@ -101,13 +101,13 @@ def pose(rig, clip, t):
             swing = -18+9*s*sin(phase-.45)
             bend = -3-9*wave
         if s>0:
-            swing += -54*wind-107*strike
-            spread += -36*wind+22*strike
+            swing += -54*wind-122*strike
+            spread += -36*wind+5*strike
             bend += -42*wind+42*strike
         else:
             swing += -32*wind+47*strike
             spread -= 10*strike
-        swing += 23*recoil+9*sag-42*buckle+(42-15*s)*fall
+        swing += 23*recoil+9*sag-42*buckle+(28.8-15*s)*fall
         spread += -24*recoil+6*fall
         bend += 39*fall-17*recoil
         clav = torso @ rot(0,0,-s*min(11,max(0,-swing*.12)))

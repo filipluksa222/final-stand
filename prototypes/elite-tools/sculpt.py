@@ -151,7 +151,7 @@ def portrait(y0, z0, width, scale, jaw_width, tilt, scar_side):
                 quads.append((k,l,l+10,k+10))
     quads.extend((40+i,41+i,48-i,49-i) for i in range(4))
     mesh('Throat',wet,walls,quads,True)
-    paint(lambda i,p: [wine,red,(.14,.02,.03),(.05,.01,.01),(.006,.002,.003)][i//10])
+    paint(lambda i,p: [wine,(.15,.016,.02),(.044,.005,.009),(.012,.002,.004),(.002,.001,.002)][i//10])
     for top,rim in enumerate((lower,upper)):
         name = 'Maxilla' if top else 'Mandible'
         sign = 1 if top else -1
@@ -194,8 +194,8 @@ def portrait(y0, z0, width, scale, jaw_width, tilt, scar_side):
         arc(wet,[(8.4,-1.84,4.51,.14),(8.77,-1.17,6.14,.43),(8.7,-.89,7.38,.14)],wine)
         if wounded:
             arc(wet,[(1.4,-9.43,13.4,.03),(2.83,-9.46,10.3,.23),(3.58,-10.91,8,.35),
-                     (4.28,-10.16,6.16,.19),(4.64,-9.78,4.54,.26),(5.1,-8.73,2.1,.04)],red)
-            arc(wet,[(6.85,-5.24,6.38,.25),(5.38,-8.72,3.65,.7),(4.17,-8.74,.8,.44),
+                     (4.28,-10.16,6.16,.19),(4.64,-9.58,4.54,.26),(5.1,-8.73,2.1,.04)],red)
+            arc(wet,[(6.85,-5.24,6.38,.25),(5.38,-8.19,3.65,.7),(4.17,-8.74,.8,.44),
                      (4.78,-7.27,-1.74,.11)],(.45,.31,.26))
     for obj in parts[start:]:
         for v in obj.data.vertices:

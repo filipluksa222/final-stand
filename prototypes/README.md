@@ -14,6 +14,10 @@ Start with realistic human facial proportions before introducing infection-relat
 
 Use the [approved Brute mouth](brute/README.md#mouth) and its [Idle and Attack footage](brute/bite.mp4) for cavity construction and jaw articulation only. Its mouth size, lip thickness and overall facial proportions are unsuitable as targets for future models. Reuse existing resources and avoid unnecessary materials, textures, bones and geometry.
 
+## Elite prototypes awaiting owner visual approval
+
+- [Elite Runner](elite-runner/README.md)
+
 ## Outstanding checks
 
 Physical GPU validation remains pending until December 19, 2026. The [Walker measurements](walker-motion/PERFORMANCE.md), [Runner checks](runner/README.md#targeted-rendering-checks), [Brute checks](brute/README.md#targeted-rendering-checks) and [Toxic checks](toxic/README.md#targeted-rendering-checks) used software rendering and cannot establish hardware performance.
