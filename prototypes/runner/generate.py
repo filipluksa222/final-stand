@@ -63,8 +63,9 @@ for obj in list(scene.objects):
         x,y,z = v.co*100
         jaw = motion.smooth((161-z)/4)*motion.smooth((-y-12)/12)
         if name == 'Lower teeth':
-            y -= 1.2
-            z += .5
+            y -= 1.08
+            z += .32-.28*math.sin(5*x)
+            x += .12*math.sin(2.4*z+x)
         if name == 'Mouth':
             jaw = (161-z)/4
             x *= 1.13
@@ -73,7 +74,7 @@ for obj in list(scene.objects):
 for s in [-1, 1]:
     cord('Gum', blood, [(s*x,y,z,r) for x,y,z,r in [
         (0,-27,154.6,.47),(3,-26.4,155,.53),(5,-24.95,159,.38),(6.1,-24.5,162,.09)]])
-    cord('Jaw', tendon, [(s*2,-26,152,.15),(s*5.2,-23.9,156,.7),
+    cord('Jaw', tendon, [(s*2,-25.5,152,.15),(s*5.2,-23.9,156,.64),
                           (s*6.8,-22,164,.75),(s*7,-21,166,.18)])
     cord('Scar', blood, [(s*2,-27.1,168,.08),(s*3,-27,166,.22),
                         (s*4.8,-26,164,.17),(s*5,-25,160,.06)],4)
@@ -85,6 +86,13 @@ for i in range(-4,5):
         (x,-24+abs(i)*.45,z-4,1.1),(x-.4,-20,z,1.35),
         (x+.5,-14,z+random.uniform(.9,3.4),1.15),
         (x+random.uniform(0,3),-5+random.uniform(0,6),z+random.uniform(-4,2),.08)],4)
+for s in [-1,1]:
+    # Clotted hair at the temples and a ragged line of distressed gum.
+    for j in range(3):
+        cord('Hair',dark,[(s*(4+j),-21+j,179-j*2,.3),(s*(5+j),-17,180-j*1.6,.9),
+                         (s*(6+j),-12,180-j*1.7,.74),(s*7,-6+j,177-j*2,.02)],3)
+    cord('Gum',blood,[(0,-28.3,161.45,.16),(s*2,-28,161.2,.37),
+                     (s*4,-26.6,160.8,.4),(s*5,-25,159.4,.15)],4)
 head_end = len(parts)
 
 loft('Torso',skin,[(96,0,4,13,9),(107,0,5,11,8),(115,0,5,11.8,8.5),
@@ -107,9 +115,9 @@ for s in [-1,1]:
     line('Oblique',tendon,[(4,-3,102,.2),(9,-2,111,.83),(12,0,121,.27)],3)
     line('Vessel',blood,[(3,-13,154,.08),(6,-12.1,148,.38),(11,-12.8,143,.55),
                         (7,-13.1,139,.32),(9,-10,135,.06)],4)
-for i in range(6):
-    z = 124+i*4.6
-    y = 14.2-i*.47-max(i-4,0)*.62
+for i in range(4):
+    z = 134+i*4.6
+    y = 13.4-i*.64
     loft('Spine',skin,[(z-2,0,y-1,1,1),(z,0,y,1.6,1.65),(z+2,0,y-1,1,1)],5)
 
 # A ripped singlet hanging from just one shoulder, with worn twin piping.
@@ -257,14 +265,28 @@ bpy.ops.object.mode_set(mode='OBJECT')
 body.parent = rig
 body.modifiers.new('Skin','ARMATURE').object = rig
 # Use the Walker quaternion baker in this isolated Blender process.
-motion.FPS = 48
-motion.LENGTH = {k: v*2 for k,v in stride.LENGTH.items()}
+motion.FPS = 24*stride.BAKE
+motion.LENGTH = {k: v*stride.BAKE for k,v in stride.LENGTH.items()}
 motion.pose = stride.pose
 motion.animate(rig,body)
 scene.frame_set(1)
 scene.frame_end = motion.LENGTH['Idle']
 scene.render.filepath = '//runner-render.png'
+# Show the same vertex stains in the editable scene as in GLB viewers.
+node = rust.node_tree.nodes.new('ShaderNodeVertexColor')
+node.layer_name = 'Wear'
+node.location = (-760,200)
+mix = rust.node_tree.nodes.new('ShaderNodeMixRGB')
+mix.blend_type = 'MULTIPLY'
+mix.inputs[0].default_value = 1
+mix.location = (-430,200)
+base = rust.node_tree.nodes['Principled BSDF'].inputs['Base Color']
+mix.inputs[1].default_value = base.default_value
+rust.node_tree.links.new(node.outputs[0],mix.inputs[2])
+rust.node_tree.links.new(mix.outputs[0],base)
 bpy.ops.wm.save_as_mainfile(filepath=str(HERE/'runner.blend'),compress=True)
+# glTF multiplies COLOR_0 automatically. Keep the constant base factor.
+rust.node_tree.links.remove(base.links[0])
 bpy.ops.export_scene.gltf(filepath=str(HERE/'runner.glb'), use_selection=True,
     export_vertex_color='ACTIVE', export_all_vertex_colors=True, export_animation_mode='ACTIONS', export_frame_range=False, export_force_sampling=True,
     export_animations=True, export_optimize_animation_size=True,export_skins=True)

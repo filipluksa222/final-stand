@@ -3,6 +3,7 @@ from math import sin, cos, pi, tau, atan2, acos, radians
 from mathutils import Matrix, Vector
 from motion import rot, smooth
 
+BAKE = 4  # keys per 24 Hz crowd sample
 LENGTH = dict(Idle=60, Walk=22, Run=14, Attack=22, Hit=14, Stunned=44, Death=34)
 # (speed in m/s, planted intervals)
 GAITS = {'Walk':(1.65,11), 'Run':(4.5,4)}
@@ -22,10 +23,10 @@ def step(clip,u):
         # Roll over the leading edge of the sole for the final stance
         # interval. Hold that point on the moving ground through release.
         roll = smooth(u*frames-3)*(1-smooth(f/.4))
-        pitch = 23*roll+sin(pi*f)*(34+43*sin(tau*f))
+        pitch = 23*roll+sin(pi*f)*(34+43*sin(tau*f))*smooth((1-f)/.22)
         a = radians(23*roll)
-        y -= .19*(1-cos(a))+.11*sin(a)
-        lift += .19*sin(a)+.11*(cos(a)-1)
+        y -= .185*(1-cos(a))+.11*sin(a)
+        lift += .185*sin(a)+.11*(cos(a)-1)
     else:
         lift = .115*sin(pi*f)**2
         pitch = 16*sin(tau*f)*sin(pi*f)
@@ -74,7 +75,7 @@ def pose(rig, clip, t):
         sway = (4 if run else 3)*wave
         depth = (-.172 if run else -.114) - (.045 if run else -.018)*beat
     if dying:
-        depth = -.079-.6934*sink-.095*buckle+.024*pulse(.81,.87,.96)
+        depth = -.079-.6919*sink-.095*buckle+.024*pulse(.81,.87,.96)
         back = .73*sink
     place('Hips',rot(),Vector((0,back,depth)))
     place('Spine',rot(.64*lean-68*fall,.5*sway,.42*twist))
@@ -82,7 +83,7 @@ def pose(rig, clip, t):
     place('Chest',torso)
     nod = -lean*.80-6*run+3*breath+25*stun+9*sag-15*recoil
     if dying:
-        nod = -17*(1-fall)+20*buckle+14*pulse(.4,.68,.84)-9*fall
+        nod = -17.6*(1-fall)+20*buckle+14*pulse(.4,.68,.84)-9*fall
     place('Neck',torso @ rot(nod*.5,0,-.22*twist))
     place('Head',torso @ rot(nod,stun*12*cos(phase)+4*(1-fall),-twist*.73+4*breath))
     for s,side in [(1,'.L'),(-1,'.R')]:
@@ -120,7 +121,7 @@ def pose(rig, clip, t):
             ankle_y,lift,pitch = step(clip,(t+(.5 if s<0 else 0))%1)
         if dying:
             pitch = -78*fall
-            lift = .11*(cos(radians(pitch))-1)-.09*sin(radians(pitch))
+            lift = .11*(cos(radians(pitch))-1)-.085*sin(radians(pitch))
             ankle_y += (.11+.20*s)*sink
         # Solve the two rigid segments in the sagittal plane, retaining
         # the lateral offsets of the approved mesh.
