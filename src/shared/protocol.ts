@@ -3,7 +3,7 @@ import type { CombatState } from "./combat.ts";
 import { config } from "./config.ts";
 import type { Receipt, Transaction } from "./economy.ts";
 import type { EnemySample, Hazard } from "./enemies.ts";
-import type { Loot, Projectile, Timed } from "./equipment.ts";
+import type { Grenade, Loot, Projectile, Timed } from "./equipment.ts";
 import type { Recoil } from "./handling.ts";
 import type { PlayerInput, PlayerState } from "./movement.ts";
 
@@ -49,6 +49,7 @@ export interface Shot {
 
 // Only transient frames can carry shots. Session and recovery views never do.
 export interface Frame extends Snapshot {
+  pickups?: { owner: string; type: Loot["type"]; amount: number; grenade?: Grenade }[];
   shots?: Shot[];
   eliminations?: { id: number; owner: string; streak: number; boss?: boolean; head?: boolean }[];
 }

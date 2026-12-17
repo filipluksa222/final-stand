@@ -1,15 +1,26 @@
-import { type CombatState, effective, heal, reload } from "../shared/combat.ts";
+import {
+  type CombatState,
+  effective,
+  finishReload,
+  heal,
+  maximum,
+  reload,
+} from "../shared/combat.ts";
 import { config } from "../shared/config.ts";
 
 import {
+  carryLimit,
   drops,
+  durations,
   grenades,
+  isPower,
   type Loot,
   type Projectile,
   type Timed,
   throwing,
+  types,
 } from "../shared/equipment.ts";
-import type { Intent } from "../shared/protocol.ts";
+import type { Frame, Intent } from "../shared/protocol.ts";
 import { arena, type Position } from "../shared/world.ts";
 import type { Combat } from "./combat.ts";
 import { distance, grid, visible } from "./navigation.ts";
@@ -34,19 +45,51 @@ type Kill = (enemy: Walker, owner: string) => void;
 type Owned<T> = T & { owner: string };
 type Flight = Owned<Projectile> & { dx: number; dz: number };
 
+const dropTypes = Object.keys(drops.chances) as Loot["type"][];
 export function rollDrop(roll: number): Loot["type"] | undefined {
-  const { ammo, health, money } = drops.chances;
-  if (roll < ammo) return "ammo";
-  if (roll < ammo + health) return "health";
-  if (roll < ammo + health + money) return "money";
+  let slot = Math.floor(roll * 1000);
+  for (const type of dropTypes) {
+    slot -= drops.chances[type];
+    if (slot < 0) return type;
+  }
 }
-
-function collect({ type, boss }: Loot, combat: Combat) {
+type Pickup = NonNullable<Frame["pickups"]>[number];
+function collect({ type, boss }: Loot, combat: Combat, random: () => number, pickup: Pickup) {
   const state = combat.state;
-  if (type === "health") return heal(state, drops.health);
-  if (type === "money") return combat.wallet.earn(boss ? drops.bossMoney : drops.money);
+  if (isPower(type)) {
+    const effects = (state.effects ??= {});
+    if (type === "rapidFire" && !effects.rapidFire) state.credit = 0;
+    effects[type] = durations[type];
+    if (type === "instantReload") finishReload(state);
+    return 1;
+  }
+  if (type === "health" || type === "medical") return heal(state, drops[type]);
+  if (type === "armor") {
+    const amount = Math.min(maximum(state.levels).armor - state.armor, drops.armor);
+    state.armor += amount;
+    return amount;
+  }
+  if (type === "grenade") {
+    const limit = carryLimit(state.levels);
+    const eligible = types.filter((key) => state.grenades[key] < limit);
+    if (!eligible.length) return 0;
+    const grenade = eligible[Math.floor(random() * eligible.length)];
+    if (!grenade) return 0;
+    pickup.grenade = grenade;
+    state.grenades[grenade]++;
+    return 1;
+  }
+  if (type === "money")
+    return combat.wallet.earn(
+      boss
+        ? drops.bossMoney
+        : drops.money + Math.floor(random() * (drops.maxMoney - drops.money + 1)),
+    );
   const w = effective(state.weapon, state.levels, state.reserveLevels?.[state.weapon]);
-  const quantity = Math.min(w.capacity, w.reserve - state.reserve);
+  const quantity = Math.min(
+    w.capacity * (type === "largeAmmo" ? drops.largeAmmo : 1),
+    w.reserve - state.reserve,
+  );
   if (quantity <= 0) return 0;
   state.reserve += quantity;
   if (!state.magazine) reload(state);
@@ -54,6 +97,10 @@ function collect({ type, boss }: Loot, combat: Combat) {
 }
 
 export class Field {
+  private random: () => number;
+  constructor(random = Math.random) {
+    this.random = random;
+  }
   private next = 1;
   private projectiles: Flight[] = [];
   private fires: Owned<Timed>[] = [];
@@ -141,7 +188,13 @@ export class Field {
     p.z = next.z;
     p.y = (1 - t) * (1.35 + 4.4 * t);
   }
-  step(players: Players, targets: Walker[], kill: Kill, friendly = false) {
+  step(
+    players: Players,
+    targets: Walker[],
+    kill: Kill,
+    friendly = false,
+    picked?: (p: Pickup) => void,
+  ) {
     const teammateDamage = (zone: Owned<Timed>, type: Projectile["type"]) => {
       if (!friendly) return;
       const def = grenades[type];
@@ -163,13 +216,12 @@ export class Field {
       if (combat.state.throwCooldown) combat.state.throwCooldown--;
     this.loot = this.loot.filter((item) => {
       if (!--item.remaining) return false;
-      for (const { state, combat } of players.values())
-        if (
-          combat.state.health &&
-          distance(state, item) <= drops.reach &&
-          visible(state, item) &&
-          collect(item, combat)
-        ) {
+      for (const [owner, { state, combat }] of players)
+        if (combat.state.health && distance(state, item) <= drops.reach && visible(state, item)) {
+          const pickup = { owner, type: item.type, amount: 0 };
+          pickup.amount = collect(item, combat, this.random, pickup);
+          if (!pickup.amount) continue;
+          picked?.(pickup);
           if (item.units && item.units > 1) {
             item.units--;
             return true;

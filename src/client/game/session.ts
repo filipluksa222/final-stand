@@ -127,6 +127,7 @@ export function startGame(
     if (sample.alive !== alive) rebase();
     latest = frame;
     prediction.difficulty = frame.run.difficulty;
+    prediction.activeCombat = frame.run.phase === "active";
     if (
       reset ||
       sample.alive !== alive ||
@@ -359,12 +360,13 @@ export function startGame(
   function pull() {
     if (trigger !== undefined) return;
     const state = latest?.players[local]?.combat;
-    if (state && !state.magazine && !state.reserve) ui.mixer.play("empty", "weapons");
+    if (state && !state.effects?.unlimitedAmmo && !state.magazine && !state.reserve)
+      ui.mixer.play("empty", "weapons");
     press("fire");
     if (
       state &&
       !pendingFire &&
-      state.magazine &&
+      (state.magazine || state.effects?.unlimitedAmmo) &&
       !state.reload &&
       !state.switching &&
       !state.cooldown &&
@@ -376,7 +378,8 @@ export function startGame(
           combatSeq,
           state.weapon,
           local,
-          state.magazine - 1 <= effective(state.weapon, state.levels).capacity * 0.15,
+          !state.effects?.unlimitedAmmo &&
+            state.magazine - 1 <= effective(state.weapon, state.levels).capacity * 0.15,
         );
       pendingPitch = keys.pitch;
       pendingTick = serverTick;

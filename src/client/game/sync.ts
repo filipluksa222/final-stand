@@ -1,6 +1,6 @@
 import type { Weapon } from "../../shared/combat.ts";
 import { config } from "../../shared/config.ts";
-import type { Levels } from "../../shared/equipment.ts";
+import type { Effects, Levels } from "../../shared/equipment.ts";
 import {
   angleDelta,
   movement,
@@ -13,7 +13,7 @@ import type { Command, Difficulty, Snapshot } from "../../shared/protocol.ts";
 import { move, world } from "../../shared/world.ts";
 
 type Sample = Pick<Snapshot["players"][string], "state" | "ack"> & {
-  combat?: { levels: Levels; weapon?: Weapon };
+  combat?: { effects?: Effects; levels: Levels; weapon?: Weapon };
 };
 
 export class Prediction {
@@ -21,6 +21,20 @@ export class Prediction {
   private levels?: Levels;
   difficulty: Difficulty = "normal";
   private weapon?: Weapon;
+  private adrenaline = 0;
+  activeCombat = true;
+  private advance(command: Command) {
+    simulate(
+      this.state,
+      command,
+      world,
+      this.levels,
+      this.difficulty,
+      this.weapon,
+      this.adrenaline > 0,
+    );
+    if (this.activeCombat && this.adrenaline) this.adrenaline--;
+  }
   private velocity = { x: 0, z: 0 };
   get offset() {
     return Math.hypot(this.correction.x, this.correction.z);
@@ -34,6 +48,7 @@ export class Prediction {
   reset({ state, ack, combat }: Sample) {
     this.levels = combat?.levels;
     this.weapon = combat?.weapon;
+    this.adrenaline = combat?.effects?.adrenaline ?? 0;
     this.velocity.x = this.velocity.z = 0;
     this.state = { ...state };
     this.previous = { ...state };
@@ -50,7 +65,7 @@ export class Prediction {
     }
     this.pending.push(command);
     Object.assign(this.previous, this.state);
-    simulate(this.state, command, world, this.levels, this.difficulty, this.weapon);
+    this.advance(command);
     return command;
   }
   reconcile(sample: Sample) {
@@ -69,9 +84,9 @@ export class Prediction {
     const old = this.state;
     this.levels = sample.combat?.levels;
     this.weapon = sample.combat?.weapon;
+    this.adrenaline = sample.combat?.effects?.adrenaline ?? 0;
     this.state = { ...sample.state };
-    for (const command of this.pending)
-      simulate(this.state, command, world, this.levels, this.difficulty, this.weapon);
+    for (const command of this.pending) this.advance(command);
     const dx = old.x - this.state.x,
       dz = old.z - this.state.z;
     const dyaw = angleDelta(this.state.yaw, old.yaw);

@@ -34,9 +34,14 @@ export const test = base.extend<{
   baseURL: async ({ server }, use) => use(server.url),
   server: async ({ rules, funds, moneyDrops }, use) => {
     const original = economy.start,
-      chances = drops.chances;
+      chances = drops.chances,
+      min = drops.money,
+      max = drops.maxMoney;
     economy.start = funds;
-    if (moneyDrops) drops.chances = { health: 0, ammo: 0, money: 1 };
+    if (moneyDrops) {
+      drops.chances = { ...chances, health: 0, ammo: 0, money: 1000 };
+      drops.money = drops.maxMoney = 82;
+    }
     const temp = temporary();
     const start = () =>
       createApp(
@@ -70,6 +75,8 @@ export const test = base.extend<{
     } finally {
       economy.start = original;
       drops.chances = chances;
+      drops.money = min;
+      drops.maxMoney = max;
       await app.close();
       temp.dispose();
     }

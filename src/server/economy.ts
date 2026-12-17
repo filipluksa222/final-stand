@@ -54,8 +54,11 @@ export function reward(
 ) {
   const base = economy.kill[target.type];
   for (const [id, { combat }] of players) {
-    if (id === killer) combat.wallet.earn(base);
-    else if ((target.contributions.get(id) ?? 0) >= economy.minimumDamage) {
+    if (id === killer) {
+      const double =
+        target.type !== "boss" && combat.state.health && combat.state.effects?.doubleCash;
+      combat.wallet.earn(double ? base * 2 : base);
+    } else if ((target.contributions.get(id) ?? 0) >= economy.minimumDamage) {
       combat.score.assists++;
       combat.wallet.earn(Math.floor((base * economy.assistPercent) / 100));
     }

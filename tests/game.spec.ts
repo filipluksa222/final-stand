@@ -522,7 +522,7 @@ test.describe("Survival", () => {
     expect(cleared.combat.health).toBeLessThan(100);
     expect(cleared.combat.armor).toBeLessThan(50);
     await expect(page.locator("#kills")).toHaveText("Kills 1");
-    await expect(page.locator("#funds")).toContainText("€749");
+    await expect(page.locator("#funds")).toContainText("€781");
     await expect(page.locator("#waveSummary")).toContainText("Earnings €199");
     await expect(page.locator("#lastEnemy")).toBeHidden();
     const effects = () => canvas.evaluate((el) => Reflect.get(el, "metrics").effects);

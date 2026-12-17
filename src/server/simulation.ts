@@ -1,5 +1,5 @@
 import { randomInt } from "node:crypto";
-import { effective, maximum, openingReserve, slots } from "../shared/combat.ts";
+import { effective, maximum, openingReserve, slots, tickEffects } from "../shared/combat.ts";
 import { config } from "../shared/config.ts";
 import { economy, type Receipt } from "../shared/economy.ts";
 import { activeCaps, pack } from "../shared/enemies.ts";
@@ -112,6 +112,7 @@ class Body {
       this.combat.state.levels,
       difficulty,
       this.combat.state.weapon,
+      !!this.combat.state.effects?.adrenaline,
     );
     this.ack = this.latest;
     this.edge = false;
@@ -128,7 +129,8 @@ export function gameplayRandom(seed = randomInt(1, 2147483647)) {
 export class Simulation {
   private bodies = new Map<string, Body>();
   readonly waves: Waves;
-  readonly field = new Field();
+  readonly field: Field;
+  private pickups: NonNullable<Frame["pickups"]> = [];
   private random: () => number;
   private combatRandom: () => number;
   private previousTick = 0;
@@ -136,6 +138,7 @@ export class Simulation {
   constructor(rules?: Rules, random = gameplayRandom()) {
     this.waves = new Waves(rules, random);
     this.random = random;
+    this.field = new Field(random);
     this.combatRandom = rules?.combatRandom ?? random;
   }
   get over() {
@@ -249,6 +252,7 @@ export class Simulation {
   clearInput() {
     this.eliminations = [];
     this.shots.clear();
+    this.pickups = [];
     for (const body of this.bodies.values()) {
       body.clear();
       body.state.crouched = false;
@@ -439,6 +443,11 @@ export class Simulation {
       }
     }
   }
+  private removeEffects(body: Body) {
+    const state = body.combat.state;
+    if (state.effects?.rapidFire) state.credit = 0;
+    delete state.effects;
+  }
   private resolveLives() {
     // All incoming damage resolves before rescue. Bleed-out wins a tie.
     for (const body of this.bodies.values()) {
@@ -454,6 +463,7 @@ export class Simulation {
       if (body.combat.state.health) continue;
       if (this.over || (body.life === "downed" && !--body.bleed)) {
         if (body.life !== "dead") body.combat.score.deaths++;
+        this.removeEffects(body);
         body.life = "dead";
         body.bleed = body.revive = 0;
       } else if (body.life === "alive") {
@@ -508,6 +518,10 @@ export class Simulation {
         this.waves.active,
         (enemy, id) => this.killed(enemy, id),
         difficulty === "hard" || difficulty === "nightmare",
+        (pickup) => {
+          if (this.pickups.length >= activeCaps.coop) this.pickups.shift();
+          this.pickups.push(pickup);
+        },
       );
       for (const [id, body] of this.bodies) {
         if (!this.alive(id) || !body.combat.state.health) continue;
@@ -543,6 +557,8 @@ export class Simulation {
           this.shots.set(id, shots);
         }
       }
+      if (phase === "active")
+        for (const body of this.bodies.values()) tickEffects(body.combat.state);
       this.waves.step(
         this.bodies,
         () => {
@@ -559,6 +575,7 @@ export class Simulation {
               damage: Math.round((score.damage - start.damage) * 100) / 100,
             };
             if (respawn) {
+              this.removeEffects(body);
               body.combat.incapacitate();
               body.clear();
               if (body.life !== "dead") body.combat.score.deaths++;
@@ -602,6 +619,10 @@ export class Simulation {
   }
   frame(sessionId: string): Frame {
     const frame: Frame = this.snapshot(sessionId);
+    if (this.pickups.length) {
+      frame.pickups = this.pickups;
+      this.pickups = [];
+    }
     if (this.eliminations.length) {
       frame.eliminations = this.eliminations;
       this.eliminations = [];
@@ -624,6 +645,7 @@ export class Simulation {
           : {}),
         combat: {
           ...body.combat.state,
+          ...(body.combat.state.effects ? { effects: { ...body.combat.state.effects } } : {}),
           levels: { ...body.combat.state.levels },
           ...(body.combat.state.locker
             ? { locker: body.combat.state.locker.map((slot) => ({ ...slot })) }

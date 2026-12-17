@@ -332,10 +332,10 @@ test("downing stops automatic fire, preserves purchased ammo and applies the flo
     sim.update((++tick * 1000) / 30);
   }
   const order = { round: 1, sessionId: "s", seq: 1 };
-  sim.field.drop(spawn(), 0.06);
-  for (let i = 0; i < 9; i++) sim.field.drop({ ...spawn(), x: -0.8 }, 0.06);
+  sim.field.drop(spawn(), 0.08);
+  for (let i = 0; i < 5; i++) sim.field.drop({ ...spawn(), x: -0.8 }, 0.08);
   step();
-  const gift = { ...order, type: "send", recipient: "a", amount: 351 };
+  const gift = { ...order, type: "send", recipient: "a", amount: 353 };
   expect(sim.transact("b", gift, "s")).toBe("sent");
   for (let i = 1; i <= 80; i++) {
     sim.input(
@@ -380,7 +380,7 @@ test("downing stops automatic fire, preserves purchased ammo and applies the flo
   expect(me()).toMatchObject({
     life: "alive",
     balance: 232,
-    score: { earnings: 688 },
+    score: { earnings: 686 },
     combat: {
       health: 75,
       armor: 15,
@@ -390,7 +390,7 @@ test("downing stops automatic fire, preserves purchased ammo and applies the flo
       stowed: loaded("pistol"),
     },
   });
-  expect(sim.snapshot("s").players.b?.balance).toBe(337);
+  expect(sim.snapshot("s").players.b?.balance).toBe(335);
   const hold = { ...order, seq: 2, tick: sim.tick, type: "hold", yaw: 0, pitch: 0 };
   expect(sim.combat("a", hold, "s", (tick * 1000) / 30)).toBe(true);
   step();

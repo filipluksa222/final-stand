@@ -79,10 +79,45 @@ export const selfRevive = {
   protection: 3 * hz,
   health: 0.5,
 };
+export const durations = {
+  adrenaline: 10 * hz,
+  doubleCash: 15 * hz,
+  rapidFire: 15 * hz,
+  unlimitedAmmo: 10 * hz,
+  instantReload: 15 * hz,
+  damageBoost: 15 * hz,
+  instantKill: 8 * hz,
+};
+export type Power = keyof typeof durations;
+export type Effects = Partial<Record<Power, number>>;
+export const powers = Object.keys(durations) as Power[];
+export function isPower(type: Loot["type"]): type is Power {
+  return Object.hasOwn(durations, type);
+}
 export const drops = {
-  chances: { ammo: 0.032, health: 0.02, money: 0.02 },
+  // One mutually exclusive roll in thousandths.
+  chances: {
+    ammo: 48,
+    health: 30,
+    money: 30,
+    armor: 10,
+    grenade: 15,
+    largeAmmo: 2,
+    medical: 2,
+    adrenaline: 7,
+    doubleCash: 1,
+    rapidFire: 2,
+    unlimitedAmmo: 4,
+    instantReload: 2,
+    damageBoost: 5,
+    instantKill: 1,
+  },
   health: 25,
-  money: 50,
+  medical: 50,
+  armor: 25,
+  largeAmmo: 3,
+  money: 75,
+  maxMoney: 90,
   bossMoney: 250,
   lifetime: 45 * hz,
   limit: 24,

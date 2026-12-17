@@ -131,7 +131,12 @@ export class Combat {
     onKill?: (enemy: Walker, head?: boolean) => void,
   ) {
     if (target.health <= 0 || amount <= 0) return 0;
-    const points = Math.min(Math.round(amount * 100), Math.round(target.health * 100));
+    const effects = this.state.health ? this.state.effects : undefined;
+    const scaled = Math.round(amount * (effects?.damageBoost ? 1.5 : 1) * 100);
+    if (!scaled) return 0;
+    const remaining = Math.round(target.health * 100);
+    const points =
+      effects?.instantKill && target.type !== "boss" ? remaining : Math.min(scaled, remaining);
     this.score.damage = (Math.round(this.score.damage * 100) + points) / 100;
     const previous = target.contributions.get(shooter) ?? 0;
     target.contributions.set(shooter, (Math.round(previous * 100) + points) / 100);
@@ -194,7 +199,9 @@ export class Combat {
         shot ??= {
           shooter,
           weapon: state.weapon,
-          ...(state.magazine <= w.capacity * 0.15 ? { low: true } : {}),
+          ...(!state.effects?.unlimitedAmmo && state.magazine <= w.capacity * 0.15
+            ? { low: true }
+            : {}),
           origin: compact(origin),
           point: compact(point),
         };
@@ -242,7 +249,9 @@ export class Combat {
               ...hit,
               damage,
               ...(critical ? { critical: true } : {}),
-              ...(instant ? { instant: true } : {}),
+              ...(instant || (state.effects?.instantKill && target.type !== "boss")
+                ? { instant: true }
+                : {}),
             },
           });
         if (state.weapon === "shotgun" || state.weapon === "sniper") {
