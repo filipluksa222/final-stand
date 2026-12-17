@@ -1,13 +1,11 @@
 """Elite Brute. Adapted limb landmarks and foot geometry from Ordinary Brute."""
 from pathlib import Path
 import sys
-import math
-import random
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent/'elite-tools')]
 from sculpt import (skin, cloth, leather, enamel, wet, canvas, red, wine, scar, ash,
-                    parts, white, black, bruise, ochre, hem, mesh, paint, mass, line, mirror, count, portrait, bind, bake, motion)
+                    parts, white, black, bruise, ochre, hem, mass, line, mirror, count, portrait, bind, bake, motion)
 import stride
 
 

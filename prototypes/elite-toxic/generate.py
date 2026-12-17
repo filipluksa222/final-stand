@@ -9,7 +9,6 @@ sys.path[:0] = [str(HERE), str(HERE.parent/'elite-tools')]
 from sculpt import (skin, cloth, leather, enamel, wet, red, wine, scar, shader, finish,
                     parts, white, black, mesh, paint, mass, line, mirror, count, portrait, bind, bake, motion)
 import stride
-from mathutils import Vector
 
 
 # Thin mottled membrane. Reuse the skin normal and carry uneven fluid

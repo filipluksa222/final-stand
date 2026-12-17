@@ -16,6 +16,10 @@ Use the [approved Brute mouth](brute/README.md#mouth) and its [Idle and Attack f
 
 ## Elite prototypes awaiting owner visual approval
 
+[Collection review](elite-collection/README.md) · [All eight at matched scale](elite-collection/all.webp) · [Four Elite silhouettes](elite-collection/elite.webp) · [Low light](elite-collection/night.webp) · [Animation showcase](elite-collection/showcase.mp4)
+
+The [animated Elite Walker](walker-motion/elite.glb) uses the approved V2 design. The following three standalone studies await owner review.
+
 - [Elite Runner](elite-runner/README.md)
 - [Elite Brute](elite-brute/README.md)
 - [Elite Toxic](elite-toxic/README.md)

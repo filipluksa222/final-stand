@@ -35,7 +35,7 @@ The [validator](validate.py) reopens the source, checks GLB structure, hierarchy
 | Stunned |                 192 |   2.667 | Loop     |                            0.001 / 0.001 |
 | Death   |                 159 |   2.208 | Once     |                                     Fall |
 
-Measure stance against backward belt travel at 1.5 m/s for Walk and 1.5 m/s for Run, using the toe pivot during push-off. The strike pose at 0.750 s uses the [ordinary server definition](../../src/shared/enemies.ts) as a visual reference. All Elite timings are provisional. The server retains movement, hit and cooldown authority. Play the one-shots once and clamp Death. The unchanged [crowd helper](../walker-motion/crowd.js) cycles pose rows for the lab.
+Measure stance against backward belt travel at 1.5 m/s for both gaits, using the toe pivot during push-off. The strike pose at 0.750 s uses the [ordinary server definition](../../src/shared/enemies.ts) as a visual reference. All Elite timings are provisional. The server retains movement, hit and cooldown authority. Play the one-shots once and clamp Death. The unchanged [crowd helper](../walker-motion/crowd.js) cycles pose rows for the lab.
 
 ## Geometry and Chromium checks
 

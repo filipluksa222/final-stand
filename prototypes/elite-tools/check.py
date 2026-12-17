@@ -1,7 +1,6 @@
 """Reimport the GLB and measure deformed geometry at keys and half-frames."""
 import json
 import math
-from pathlib import Path
 import sys
 import struct
 import bpy
@@ -200,7 +199,6 @@ def validate(HERE,kind,impact_frame,cooldown,roll,max_height,sac=False):
             result.update(stance_error=max(contact),stance_drift=max(slide))
         if name in LOOPS:
             result.update(loop_error=np.max(abs(p-initial)))
-        print(name,result, "heels",max(heels),"back",p[back,2].min(),"head",p[rigid("Head"),2].min())
         assert min(ground)>-.001, (name,min(ground))
         assert max(contact)<.001 and max(slide)<.001, (name,max(contact),max(slide))
         assert result.get('loop_error',0)<1e-4
@@ -211,7 +209,10 @@ def validate(HERE,kind,impact_frame,cooldown,roll,max_height,sac=False):
                 assert min(pressure)<.55
             assert result['settled_error']<.0001
             result.update(end_back_clearance=p[back,2].min(),foot_error=max(heels))
-            result.update(end_torso_clearance=p[torso,2].min())
+            if sac:
+                result.update(end_torso_clearance=p[torso,2].min())
+            else:
+                assert abs(result["end_back_clearance"])<.002
             assert min(p[torso,2].min(),p[rigid('Head'),2].min())<.002 and max(heels)<.001
             assert height[-1]<max_height and abs(ground[-1])<.001
         print(name,frames,'frames OK',flush=True)

@@ -298,5 +298,3 @@ def bake(directory,rig,body,stride):
         export_animation_mode='ACTIONS', export_anim_slide_to_zero=True,
         export_frame_range=False, export_force_sampling=True, export_animations=True,
         export_optimize_animation_size=True, export_skins=True)
-
-

@@ -1,0 +1,56 @@
+{
+  "browser": "156.0.8078.79",
+  "device": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "variants": ["walker-motion", "elite-runner", "elite-brute", "elite-toxic"],
+  "perVariant": 4,
+  "preset": "low",
+  "frames": [
+    {
+      "clip": "Idle",
+      "calls": 26,
+      "triangles": 94640
+    },
+    {
+      "clip": "Walk",
+      "calls": 26,
+      "triangles": 94640
+    },
+    {
+      "clip": "Run",
+      "calls": 26,
+      "triangles": 94640
+    },
+    {
+      "clip": "Attack",
+      "calls": 26,
+      "triangles": 94640
+    },
+    {
+      "clip": "Hit",
+      "calls": 26,
+      "triangles": 94640
+    },
+    {
+      "clip": "Stunned",
+      "calls": 26,
+      "triangles": 94640
+    },
+    {
+      "clip": "Death",
+      "calls": 26,
+      "triangles": 94640
+    }
+  ],
+  "start": {
+    "geometries": 0,
+    "textures": 1
+  },
+  "active": {
+    "geometries": 26,
+    "textures": 21
+  },
+  "end": {
+    "geometries": 0,
+    "textures": 1
+  }
+}
