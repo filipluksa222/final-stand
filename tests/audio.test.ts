@@ -373,3 +373,105 @@ it("pistol inserts below 38% of 30 ticks and chambers exactly once on transfer",
   }
   expect(mixer.play.mock.calls.map((c) => c[0])).toEqual(["reload", "insert", "chamber"]);
 });
+
+it("suppresses only the acknowledged local report and retains peer and held shots", () => {
+  const { frame, sound, shot, mixer } = frames();
+  sound.predict(7, "smg", "a", false);
+  const next = structuredClone(frame);
+  const player = next.players.a;
+  if (!player) throw Error();
+  player.combatAck = 7;
+  next.tick++;
+  next.shots = [
+    { ...shot, weapon: "smg", shooter: "b" },
+    { ...shot, weapon: "smg" },
+    { ...shot, weapon: "smg" },
+  ];
+  sound.apply(next, "a");
+  sound.apply(next, "a");
+  expect(mixer.play.mock.calls.map((c) => c[5])).toEqual(["a", "b", "a"]);
+});
+
+it("reserves room for two automatic shooters and cancels individual reloads", () => {
+  const { mixer, live } = graph();
+  for (let i = 0; i < 80; i++) {
+    mixer.play("smg", "weapons", undefined, 4, 1, "a");
+    mixer.play("lmg", "weapons", { x: 1, z: 0 }, 3, 1, "b");
+  }
+  expect(live()).toBe(6);
+  mixer.play("insert", "weapons", undefined, 3, 1, "b", "shotgun");
+  mixer.cancelReload("a");
+  expect(live()).toBe(7);
+  mixer.cancelReload("b");
+  expect(live()).toBe(6);
+});
+
+it("preempts lesser speech, suppresses repeats and leaves no queue on mute", () => {
+  const { mixer, live, sources } = graph();
+  for (const cue of [
+    "double",
+    "triple",
+    "double",
+    "multi",
+    "bossWave",
+    "bossWave",
+    "multi",
+  ] as const) {
+    mixer.play(cue, "interface");
+    expect(live()).toBe(1);
+  }
+  expect(sources).toHaveLength(4);
+  mixer.configure({ ...defaults, muted: true });
+  mixer.configure(defaults);
+  expect(live()).toBe(0);
+});
+
+it("warns once at the boss boundary, never on a full view or routine sync", () => {
+  const { frame, sound, mixer } = frames();
+  frame.run.phase = "intermission";
+  const next = structuredClone(frame);
+  next.tick++;
+  Object.assign(next.run, { phase: "active", bossWave: true, wave: 10 });
+  sound.apply(next, "a");
+  sound.apply(next, "a");
+  sound.reset(next);
+  sound.apply({ ...next, tick: next.tick + 1 }, "a");
+  expect(mixer.play.mock.calls.map((c) => c[0])).toEqual(["slam", "bossWave"]);
+  expect(mixer.mix).toHaveBeenLastCalledWith(1, true, true);
+});
+
+it("folds continuous ambient tails over the seam without a silent gap", () => {
+  const { factory } = graph();
+  for (const bed of ["day", "night"] as const) {
+    const data = synth(factory(), bed).getChannelData(0);
+    expect(Math.abs((data[0] ?? 0) - (data.at(-1) ?? 0))).toBeLessThan(0.01);
+    for (const side of [data.slice(0, 1100), data.slice(-1100)])
+      expect(Math.max(...side.map(Math.abs))).toBeGreaterThan(0.005);
+  }
+});
+
+it("selects the nearest pursuing enemy around a surviving teammate and reseeds on reconnect", () => {
+  const { frame, sound, mixer } = frames();
+  const player = frame.players.a;
+  if (!player) throw Error();
+  frame.players.b = structuredClone(player);
+  player.alive = false;
+  player.life = "dead";
+  frame.players.b.state.x = 9;
+  frame.players.b.state.z = 0;
+  frame.enemies = [
+    [2, "walker", 0, 0, 0, 40, "chase"],
+    [3, "runner", 910, 0, 0, 40, "chase"],
+  ];
+  sound.reset(frame);
+  const next = {
+    ...frame,
+    tick: frame.tick + 1,
+    run: { ...frame.run, ticks: frame.run.ticks + 60 },
+  };
+  sound.apply(next, "a");
+  expect(mixer.play.mock.calls.map((c) => c[0])).toEqual(["runner"]);
+  sound.reset(next);
+  sound.apply({ ...next, tick: next.tick + 1 }, "a");
+  expect(mixer.play).toHaveBeenCalledOnce();
+});

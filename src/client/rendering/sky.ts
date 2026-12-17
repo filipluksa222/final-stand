@@ -73,20 +73,26 @@ export function sky(scene: T.Scene, mode: Graphics) {
   scene.add(dome);
   const color = new T.Color();
   let lastShadow = -1;
-  function update(ticks: number) {
+  function update(ticks: number, blackout = false) {
     const { day, twilight, angle } = daylight(ticks);
     function mix(out: T.Color, night: number, noon: number, dusk: number) {
       out.setHex(night).lerp(color.setHex(noon), day).lerp(color.setHex(dusk), twilight);
     }
-    mix(fog.color, 0x345672, 0xb6d5d6, 0xf79869);
-    fog.density = 0.037 - 0.01 * day;
-    mix(uniforms.zenith.value, 0x081329, 0x418ec1, 0x483964);
-    mix(uniforms.disk.value, 0xd7faff, 0xfff9d1, 0xffbd66);
+    mix(fog.color, 0x111f31, 0xb6d5d6, 0xf79869);
+    fog.density = 0.043 - 0.016 * day;
+    mix(uniforms.zenith.value, 0x030916, 0x418ec1, 0x483964);
+    mix(uniforms.disk.value, 0x809bbd, 0xfff9d1, 0xffbd66);
     mix(sun.color, 0x85bcff, 0xffe6b2, 0xff8a4d);
     mix(fill.color, 0x8db6eb, 0xd2eeff, 0xffc7ba);
     mix(fill.groundColor, 0x6a728b, 0xb8a789, 0x987285);
-    fill.intensity = 1.36 + day * 0.31;
-    sun.intensity = 1.45 + day * 0.98;
+    fill.intensity = 0.16 + day * 1.51;
+    sun.intensity = 0.29 + day * 2.14;
+    if (blackout) {
+      fill.intensity = sun.intensity = 0;
+      fog.color.setHex(0x000001);
+      uniforms.zenith.value.setHex(0);
+      uniforms.disk.value.setHex(0);
+    }
     sun.position
       .set(
         Math.cos(angle + 0.69),

@@ -9,6 +9,8 @@ import { woodland } from "./woodland.ts";
 export function landscape(scene: T.Scene, mode: Graphics) {
   const light = sky(scene, mode);
   const group = new T.Group();
+  const lamps = new T.Group();
+  group.add(lamps);
   scene.add(group);
   const terrain = woodland(mode);
   group.add(...terrain);
@@ -84,7 +86,7 @@ export function landscape(scene: T.Scene, mode: Graphics) {
   // All ten lit panes and the ceiling bulb share one unlit draw.
   const panes = new T.InstancedMesh(new T.BoxGeometry(), lightMaterial, 11);
   panes.count = 0;
-  group.add(panes);
+  lamps.add(panes);
   const transform = new T.Matrix4();
   // One shared tiny falloff texture for lamp halos. The lit panes remain on Low.
   const pixels = new Uint8Array(32 * 32 * 4).fill(255);
@@ -107,7 +109,7 @@ export function landscape(scene: T.Scene, mode: Graphics) {
       const sprite = new T.Sprite(haze);
       sprite.position.set(x, y, z + Math.sign(z) * 0.28);
       sprite.scale.setScalar(size * 3.1 + 0.9);
-      group.add(sprite);
+      lamps.add(sprite);
     }
   }
   for (const side of [-1, 1]) {
@@ -193,14 +195,14 @@ export function landscape(scene: T.Scene, mode: Graphics) {
     for (const y of [2.7, 3.04]) shape(cube, 0x23252b, 0, y, side * (d + 0.19), 0.4, 0.07, 0.26);
     const porch = new T.PointLight(0xff9a41, 20, 6);
     porch.position.set(0, 2.65, side * (d + 0.7));
-    group.add(porch);
+    lamps.add(porch);
     shape(cube, 0x452f22, 0, 3, side * 2.2, w * 2, 0.25, 0.24);
   }
   shape(cube, 0x66544c, 3.55, 4.75, -1.7, 0.85, 2.9, 0.85);
   shape(cube, 0x342f30, 3.55, 6.23, -1.7, 1.06, 0.24, 1.06);
   const lamp = new T.PointLight(0xffae56, 43, 12);
   lamp.position.set(0, 2.6, 0);
-  group.add(lamp);
+  lamps.add(lamp);
   panes.setMatrixAt(panes.count++, transform.makeScale(0.31, 0.28, 0.31).setPosition(0, 2.72, 0));
 
   shape(cube, 0x262527, 0, 2.97, 0, 0.064, 0.45, 0.064);
@@ -208,7 +210,10 @@ export function landscape(scene: T.Scene, mode: Graphics) {
   const house = bake();
   group.add(house);
   return {
-    update: light.update,
+    update(ticks: number, blackout = false) {
+      lamps.visible = !blackout;
+      light.update(ticks, blackout);
+    },
     dispose() {
       group.removeFromParent();
       for (const mesh of [house, ...terrain]) {
@@ -217,6 +222,8 @@ export function landscape(scene: T.Scene, mode: Graphics) {
       }
       panes.dispose();
       panes.geometry.dispose();
+      // All lamp sprites share one quad, including across graphics changes.
+      lamps.children.find((node) => node instanceof T.Sprite)?.geometry.dispose();
       halo.dispose();
       haze.dispose();
       lightMaterial.dispose();

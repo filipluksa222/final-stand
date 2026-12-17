@@ -1,4 +1,6 @@
+import { type Weapon, weapons } from "../../shared/combat.ts";
 import type { Position } from "../../shared/world.ts";
+import { Samples, speech } from "./samples.ts";
 import { type Bed, type Cue, synth } from "./synthesis.ts";
 
 export const channels = ["weapons", "enemies", "music", "environment", "interface"] as const;
@@ -31,6 +33,10 @@ interface Voice {
   gain: GainNode;
   pan: StereoPannerNode;
   priority: number;
+  owner?: string;
+  shot?: boolean;
+  reload?: boolean;
+  spoken?: number;
   bus: Bus;
   target?: number;
   position?: Position;
@@ -44,6 +50,7 @@ const limits: Record<Bus, number> = {
 };
 export const voiceLimit = 16;
 export class Mixer {
+  private samples = new Samples();
   private ctx?: AudioContext;
   private buses = new Map<keyof Omit<Levels, "muted">, GainNode>();
   private cache = new Map<Cue | Bed, AudioBuffer>();
@@ -57,6 +64,15 @@ export class Mixer {
     this.factory = factory;
   }
 
+  resources() {
+    const bytes = (buffers: Iterable<AudioBuffer>) =>
+      Array.from(buffers).reduce((sum, b) => sum + b.length * b.numberOfChannels * 4, 0);
+    return {
+      decoded: this.samples.buffers.size,
+      decodedBytes: bytes(this.samples.buffers.values()),
+      patchBytes: bytes(this.cache.values()),
+    };
+  }
   counts() {
     return { voices: this.voices.size, beds: this.beds.size, buffers: this.cache.size };
   }
@@ -68,6 +84,7 @@ export class Mixer {
         const ctx = this.factory();
 
         this.ctx = ctx;
+        if (typeof ctx.decodeAudioData === "function") void this.samples.load(ctx);
         ctx.onstatechange = () => {
           if (ctx === this.ctx && ctx.state !== "running") this.stop();
         };
@@ -140,10 +157,30 @@ export class Mixer {
     v.gain.disconnect();
     v.pan.disconnect();
   }
-  stop() {
+  fadeTitle() {
+    const bed = this.beds.get("menu");
+    if (bed && this.ctx) {
+      bed.target = 0;
+      bed.gain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.06);
+    }
+  }
+  stop(fade = false) {
     for (const v of this.voices) this.remove(v);
-    for (const v of this.beds.values()) this.remove(v);
-    this.beds.clear();
+    for (const [name, v] of this.beds) {
+      if (fade && this.ctx?.state === "running") {
+        const now = this.ctx.currentTime;
+        v.target = undefined;
+        v.gain.gain.setTargetAtTime(0, now, 0.11);
+        v.source.onended = () => {
+          if (this.beds.get(name) === v) this.beds.delete(name);
+          this.remove(v);
+        };
+        v.source.stop(now + 0.65);
+      } else {
+        this.remove(v);
+        this.beds.delete(name);
+      }
+    }
   }
   private start(
     ctx: AudioContext,
@@ -152,8 +189,10 @@ export class Mixer {
     loop: boolean,
     priority: number,
     position?: Position,
-  ) {
-    let buffer = this.cache.get(name);
+    weapon?: Weapon,
+  ): Voice {
+    let buffer =
+      (!loop ? this.samples.get(name as Cue, weapon) : undefined) ?? this.cache.get(name);
     if (!buffer) {
       buffer = synth(ctx, name);
       this.cache.set(name, buffer);
@@ -181,7 +220,18 @@ export class Mixer {
       throw error;
     }
   }
-  play(name: Cue, bus: Bus, position?: Position, priority = 2, rate = 1) {
+  cancelReload(owner: string) {
+    for (const v of this.voices) if (v.reload && v.owner === owner) this.remove(v);
+  }
+  play(
+    name: Cue,
+    bus: Bus,
+    position?: Position,
+    priority = 2,
+    rate = 1,
+    owner?: string,
+    weapon?: Weapon,
+  ) {
     const ctx = this.ctx;
     if (
       ctx?.state !== "running" ||
@@ -194,7 +244,23 @@ export class Mixer {
       ? Math.hypot(position.x - this.listener.x, position.z - this.listener.z)
       : 0;
     if (distance > 45) return;
-    const rank = priority - distance / 45;
+    const shot = name in weapons;
+    const spoken = name in speech ? speech[name as keyof typeof speech] : undefined;
+    const rank = spoken ? 6 + spoken : priority - distance / 45;
+    // Keep at most three report tails per shooter. Leave room for the other player.
+    let tails = 0,
+      oldest: Voice | undefined;
+    for (const v of this.voices) {
+      if (spoken && v.spoken) {
+        if (v.spoken >= spoken) return;
+        this.remove(v);
+      }
+      if (shot && owner && v.shot && v.owner === owner) {
+        tails++;
+        oldest ??= v;
+      }
+    }
+    if (tails >= 3 && oldest) this.remove(oldest);
     let count = 0,
       weakest: Voice | undefined,
       same: Voice | undefined;
@@ -209,10 +275,14 @@ export class Mixer {
       count >= limits[bus] ? same : this.voices.size >= voiceLimit ? weakest : undefined;
     try {
       if (victim) {
-        if (victim.priority >= rank) return;
+        if (victim.priority > rank || (victim.priority === rank && !shot)) return;
         this.remove(victim);
       }
-      const voice = this.start(ctx, name, bus, false, rank, position);
+      const voice = this.start(ctx, name, bus, false, rank, position, weapon);
+      voice.owner = owner;
+      voice.shot = shot;
+      voice.spoken = spoken;
+      voice.reload = name === "reload" || name === "insert" || name === "chamber";
       this.voices.add(voice);
       voice.source.playbackRate.value *= rate;
     } catch {
@@ -222,6 +292,12 @@ export class Mixer {
   mix(day: number, active: boolean, boss: boolean, menu = false) {
     const ctx = this.ctx;
     if (ctx?.state !== "running" || this.settings.muted || !this.settings.master) return;
+    // A rapid replay can arrive before scheduled Game Over fades have ended.
+    for (const [name, v] of this.beds)
+      if (v.target === undefined || (menu && name !== "menu")) {
+        this.remove(v);
+        this.beds.delete(name);
+      }
     const fade = (name: Bed, bus: Bus, target: number) => {
       let bed = this.beds.get(name);
       if (!bed) {
@@ -240,10 +316,10 @@ export class Mixer {
       if (!menu && title) {
         this.beds.delete("menu");
         this.remove(title);
-      } else if (menu) fade("menu", "music", 1);
-      fade("rest", "music", !active && !menu ? 0.8 : 0);
-      fade("pulse", "music", active ? 1 : 0);
-      fade("tension", "music", active && boss ? 1 : 0);
+      } else if (menu) fade("menu", "music", 0.88);
+      fade("rest", "music", !active && !menu ? 0.68 : 0);
+      fade("pulse", "music", active ? (boss ? 0.57 : 0.78) : 0);
+      fade("tension", "music", active && boss ? 0.72 : 0);
     } catch {
       this.stop();
     }

@@ -764,9 +764,12 @@ test.describe("Solo equipment", () => {
     await page.locator("#newGame").click();
     await running(page);
     await page.keyboard.down("w");
-    await expect(page.locator("#shopHint")).toBeVisible();
+    // Release on the first frame in range. A retried visibility check can outlast the walk across the mat.
+    await page.waitForFunction(() => document.getElementById("shopHint")?.hidden === false);
     await page.keyboard.up("w");
+    await expect(page.locator("#shopHint")).toBeVisible();
     await page.keyboard.press("b");
+    await expect(page.locator("#shop")).toBeVisible();
     const buy = (item: string) => page.locator(`[data-item="${item}"]`).click();
     await page.locator('[data-tab="tier1"]').click();
     await buy("upgrade-maxHealth");
@@ -1122,6 +1125,8 @@ test.describe("Run inventory", () => {
     await item("smg").click();
     await expect(item("smg")).toContainText("Equipped");
     await expect(page.locator("#cash")).toContainText("€14,375");
+    // Finishing the last switch rebuilds the catalogue and resets quantity selectors.
+    await expect.poll(async () => (await snapshot(page)).confirmed.combat.switching).toBe(0);
     await tab("tier2");
     await expect(item("upgrade-deadeye")).toBeDisabled();
     await tab("tier1");
@@ -1167,4 +1172,38 @@ test.describe("English gameplay context", () => {
     await expect(page.locator("#adminPanel")).toContainText("Toggle God Mode");
     await expect(page.locator("#adminPanel input[type=password]")).toHaveCount(0);
   });
+});
+
+test("uses one decoded bank and still fires with both pistol takes unavailable", async ({
+  page,
+}) => {
+  const requests: string[] = [];
+  await page.route("**/audio/*.ogg", (route) => {
+    const name = route.request().url().split("/").at(-1) ?? "";
+    requests.push(name);
+    if (name === "pistol0.ogg") return route.fulfill({ status: 404 });
+    if (name === "pistol1.ogg")
+      return route.fulfill({ body: "bad data", contentType: "audio/ogg" });
+    return route.continue();
+  });
+  await page.goto("/");
+  await page.locator("#menu button").first().click();
+  await page.locator("#newGame").click();
+  await running(page);
+  const canvas = page.locator("#game canvas");
+  const metrics = () => canvas.evaluate((el) => Reflect.get(el, "metrics").audio);
+  await expect.poll(async () => (await metrics()).decoded).toBe(18);
+  expect(new Set(requests).size).toBe(20);
+  await page.keyboard.press("f");
+  await expect
+    .poll(async () => await canvas.evaluate((el) => Reflect.get(el, "metrics").flashlight))
+    .toBe(true);
+  await canvas.click();
+  await expect.poll(async () => (await snapshot(page)).confirmed.combat.magazine).toBe(11);
+  await page.keyboard.press("f");
+  await expect
+    .poll(async () => await canvas.evaluate((el) => Reflect.get(el, "metrics").flashlight))
+    .toBe(false);
+  expect(requests).toHaveLength(20);
+  await exit(page);
 });

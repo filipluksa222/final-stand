@@ -9,6 +9,13 @@ export const releases: readonly [
   hr: string,
 ][] = [
   [
+    "0.9.3",
+    "Darker nights and new sounds",
+    "Press F to light the path through the forest at night. Listen for nearby infected, distinct gunshots and reloads, and English radio calls for kill streaks and boss waves.",
+    "Tamnije noći i novi zvukovi",
+    "Pritisni F i osvijetli put kroz šumu noću. Osluškuj zaražene u blizini, prepoznaj oružje po pucnju i punjenju te poslušaj radijske najave na engleskom za nizove ubojstava i valove s bossom.",
+  ],
+  [
     "0.9.2",
     "Smoother steps and faster pistol",
     "Footwork follows your actual movement. The pistol fires and reloads faster. Enemies have less health, but Hard and Nightmare hits hurt more. Look for red screen edges on impact and an outline around the last enemy. In solo play your survivor falls before Game Over. Local hosts can open Admin Area from pause.",

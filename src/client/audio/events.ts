@@ -1,23 +1,34 @@
-import { effective } from "../../shared/combat.ts";
+import { effective, type Weapon } from "../../shared/combat.ts";
 import { config } from "../../shared/config.ts";
 import { type EnemySample, unpack } from "../../shared/enemies.ts";
 import { drops } from "../../shared/equipment.ts";
 import type { Frame } from "../../shared/protocol.ts";
-import { announcement, broken, criticalHealth, hitKind } from "../game/feedback.ts";
+import { announcement, bossStart, broken, criticalHealth, hitKind } from "../game/feedback.ts";
 import { daylight } from "../rendering/sky.ts";
 import type { Mixer } from "./mixer.ts";
 
 // One accepted frame is the entire history. Full views seed it silently on admission and recovery.
-export function soundtrack(mixer: Pick<Mixer, "play" | "mix" | "stop">) {
+export function soundtrack(
+  mixer: Pick<Mixer, "play" | "mix" | "stop"> & Partial<Pick<Mixer, "cancelReload">>,
+) {
+  let predicted: { seq: number; weapon: Weapon } | undefined;
+  function predict(seq: number, weapon: Weapon, owner: string, low: boolean) {
+    predicted = { seq, weapon };
+    mixer.play(weapon, "weapons", undefined, 4, low ? 1.09 : 1, owner);
+  }
   let previous: Frame | undefined;
   const enemies = new Map<number, EnemySample>();
   let heartbeat = 0;
-  let detail = 0;
+  let detail = 0,
+    growl = 0;
   function reset(frame?: Frame) {
+    predicted = undefined;
+    if (previous) for (const id of Object.keys(previous.players)) mixer.cancelReload?.(id);
     previous = frame;
     heartbeat = 0;
     enemies.clear();
     if (frame) for (const e of frame.enemies) enemies.set(e[0], e);
+    growl = (frame?.run.ticks ?? 0) + config.targetHz * 2;
     detail = (frame?.run.ticks ?? 0) + config.targetHz * 6;
   }
   function music(frame: Frame) {
@@ -45,8 +56,10 @@ export function soundtrack(mixer: Pick<Mixer, "play" | "mix" | "stop">) {
     previous = frame;
     const { run } = frame;
     if (run.phase === "over") {
-      mixer.stop();
-      if (last.run.phase !== "over") mixer.play("over", "interface", undefined, 5);
+      if (last.run.phase !== "over") {
+        mixer.stop(true);
+        mixer.play("over", "interface", undefined, 5);
+      }
       return;
     }
     music(frame);
@@ -57,22 +70,33 @@ export function soundtrack(mixer: Pick<Mixer, "play" | "mix" | "stop">) {
       return;
     }
     const cue = announcement(frame, local);
-    if (cue) mixer.play(cue, "interface", undefined, 5);
+    if (bossStart(last, frame)) {
+      mixer.play("slam", "enemies", undefined, 6);
+      mixer.play("bossWave", "interface", undefined, 6);
+    } else if (cue) mixer.play(cue, "interface", undefined, 5);
     if (run.phase !== last.run.phase) {
       if (run.phase === "intermission") mixer.play("complete", "interface", undefined, 5);
-      if (run.phase === "active") mixer.play("wave", "interface", undefined, 5);
-      if (run.phase === "active" && run.bossWave) mixer.play("warning", "enemies", undefined, 5);
+      if (run.phase === "active" && !run.bossWave) mixer.play("wave", "interface", undefined, 5);
     }
     const crossed = (period: number, offset = 0) => (frame.tick + offset) % period < delta;
+    // Only the acknowledged press was predicted. Held fire and peers use confirmed reports.
+    let confirmed: Weapon | undefined;
+    if (predicted && (frame.players[local]?.combatAck ?? 0) >= predicted.seq) {
+      confirmed = predicted.weapon;
+      predicted = undefined;
+    }
     for (const shot of frame.shots ?? []) {
       const gun = shot.weapon ?? frame.players[shot.shooter]?.combat.weapon;
-      if (gun)
+      if (confirmed && shot.shooter === local && !shot.melee && gun === confirmed)
+        confirmed = undefined;
+      else if (gun)
         mixer.play(
           shot.melee ? "melee" : gun,
           "weapons",
           shot.origin,
           shot.shooter === local ? 4 : 3,
-          shot.low ? 1.23 : 1,
+          shot.low ? 1.09 : 1,
+          shot.shooter,
         );
       if (shot.hit) {
         if (shot.melee) mixer.play("impact", "weapons", shot.point, 3);
@@ -96,6 +120,15 @@ export function soundtrack(mixer: Pick<Mixer, "play" | "mix" | "stop">) {
         mixer.play(life === "downed" ? "down" : "revive", "interface", state, 5);
       if (id === local && broken(old.combat, combat))
         mixer.play("broken", "interface", undefined, 5);
+      else if (id === local && combat.health + combat.armor < old.combat.health + old.combat.armor)
+        mixer.play("hurt", "interface", undefined, 4);
+      if (
+        !p.alive ||
+        combat.switching ||
+        combat.weapon !== old.combat.weapon ||
+        (old.combat.reload && !combat.reload)
+      )
+        mixer.cancelReload?.(id);
       if (!p.alive) continue;
       const danger = criticalHealth(combat);
       if (id === local && danger && frame.tick >= heartbeat) {
@@ -112,18 +145,18 @@ export function soundtrack(mixer: Pick<Mixer, "play" | "mix" | "stop">) {
         !combat.switching &&
         (!old.combat.reload || old.combat.switching || !same)
       )
-        mixer.play("reload", "weapons", state, 3, speed);
+        mixer.play("reload", "weapons", state, 3, speed, id, combat.weapon);
       if (same && old.combat.reload && !combat.switching) {
         const insert =
           effective(combat.weapon, combat.levels).reloadSeconds * config.targetHz * 0.38;
         if (combat.reload > 0 && combat.reload <= insert && old.combat.reload > insert)
-          mixer.play("insert", "weapons", state, 3, speed);
+          mixer.play("insert", "weapons", state, 3, speed, id, combat.weapon);
         if (
           !combat.reload &&
           combat.magazine > old.combat.magazine &&
           combat.reserve < old.combat.reserve
         )
-          mixer.play("chamber", "weapons", state, 3, speed);
+          mixer.play("chamber", "weapons", state, 3, speed, id, combat.weapon);
       }
       if (!combat.magazine && old.combat.magazine) mixer.play("empty", "weapons", state);
       const mode = state.mode;
@@ -136,7 +169,19 @@ export function soundtrack(mixer: Pick<Mixer, "play" | "mix" | "stop">) {
       )
         mixer.play(mode === "walk" ? "step" : "sprint", "environment", state, 1);
     }
+    const listener = frame.players[local]?.alive
+      ? frame.players[local]
+      : Object.values(frame.players).find((p) => p.alive);
+    let nearby: EnemySample | undefined,
+      nearest = 20;
     for (const e of frame.enemies) {
+      if (listener && run.ticks >= growl && e[6] === "chase") {
+        const d = Math.hypot(e[2] / 100 - listener.state.x, e[3] / 100 - listener.state.z);
+        if (d < nearest) {
+          nearest = d;
+          nearby = e;
+        }
+      }
       const [id, type, x, z, , , behavior] = e;
       const old = enemies.get(id);
       enemies.delete(id);
@@ -147,6 +192,17 @@ export function soundtrack(mixer: Pick<Mixer, "play" | "mix" | "stop">) {
         mixer.play(type === "boss" ? "slam" : "claw", "enemies", unpack(e), 4);
       if (behavior === "chase" && (x !== old[2] || z !== old[3]) && crossed(47, id * 17))
         mixer.play("shuffle", "enemies", unpack(e), 0);
+    }
+    if (run.ticks >= growl) {
+      if (nearby)
+        mixer.play(
+          nearby[1] === "toxic" ? "toxicCall" : nearby[1],
+          "enemies",
+          unpack(nearby),
+          2,
+          0.89 + 0.22 * Math.random(),
+        );
+      growl = run.ticks + config.targetHz * (nearby ? 2.4 + Math.random() * 4 : 0.7);
     }
     for (const e of enemies.values()) mixer.play("death", "enemies", unpack(e), 2);
     enemies.clear();
@@ -175,5 +231,5 @@ export function soundtrack(mixer: Pick<Mixer, "play" | "mix" | "stop">) {
         mixer.play("pickup", "interface", item, 3);
     }
   }
-  return { reset, music, apply };
+  return { reset, music, apply, predict };
 }

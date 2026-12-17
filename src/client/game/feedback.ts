@@ -50,3 +50,11 @@ export function announcement(frame: Frame, id: string) {
             ? "headKill"
             : "kill";
 }
+
+export function bossStart(last: Frame, frame: Frame) {
+  return (
+    frame.run.phase === "active" &&
+    frame.run.bossWave &&
+    (last.run.phase !== "active" || last.run.wave !== frame.run.wave)
+  );
+}
