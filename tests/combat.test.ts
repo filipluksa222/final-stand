@@ -72,24 +72,24 @@ test("one press survives movement coalescing, repeated requests cannot advance t
   expect(sim.snapshot("s").players.a?.combat.magazine).toBe(12);
   const frame = step();
   expect(frame.shots).toHaveLength(1);
-  expect(frame.enemies[0]?.[5]).toBe(86);
-  expect(frame.players.a?.combat).toMatchObject({ magazine: 11, cooldown: 9 });
-  for (let i = 0; i < 8; i++) {
+  expect(frame.enemies[0]?.[5]).toBe(66);
+  expect(frame.players.a?.combat).toMatchObject({ magazine: 11, cooldown: 7 });
+  for (let i = 0; i < 6; i++) {
     send();
     expect(step().shots).toBeUndefined();
   }
   send();
   expect(step().shots).toHaveLength(1);
   expect(step(30).players.a?.combat.magazine).toBe(10);
-  expect(frame.enemies[0]?.[5]).toBe(86);
+  expect(frame.enemies[0]?.[5]).toBe(66);
 });
 
-test("reload transfers only missing rounds on tick 45 and cannot restart or fire early", () => {
+test("reload transfers only missing rounds on tick 30 and cannot restart or fire early", () => {
   const { send, step } = run();
   send();
   send({ type: "reload" });
-  expect(step().players.a?.combat).toMatchObject({ reload: 45, magazine: 11, reserve: 96 });
-  step(43);
+  expect(step().players.a?.combat).toMatchObject({ reload: 30, magazine: 11, reserve: 96 });
+  step(28);
   send({ type: "reload" });
   send();
   expect(step().players.a?.combat).toMatchObject({ reload: 1, magazine: 11, reserve: 96 });
@@ -103,8 +103,8 @@ test("last shot starts automatic reload, short reserve and dry presses conserve 
   state.magazine = 1;
   state.reserve = 2;
   expect(fire(state)).toBe(true);
-  expect(state.reload).toBe(45);
-  for (let i = 0; i < 45; i++) advanceWeapon(state);
+  expect(state.reload).toBe(30);
+  for (let i = 0; i < 30; i++) advanceWeapon(state);
   expect(state).toMatchObject({ magazine: 2, reserve: 0, reload: 0 });
   expect(fire(state)).toBe(true);
   for (let i = 0; i < 9; i++) advanceWeapon(state);
@@ -181,25 +181,25 @@ test("pistol head damage is exactly 1.75×, dead Walkers never reset or award a 
   const { send, step } = run();
   send({ pitch: -0.02 });
   expect(step().shots?.[0]?.hit).toEqual({ id: 1, zone: "head", damage: 24.5 });
-  for (let i = 1; i <= 4; i++) {
+  for (let i = 1; i <= 3; i++) {
     step(14);
     const pitch = -0.02 - i * 0.031 * 0.38;
     send({ pitch });
-    if (i < 4) expect(step().shots?.[0]?.hit).toEqual({ id: 1, zone: "head", damage: 24.5 });
+    if (i < 3) expect(step().shots?.[0]?.hit).toEqual({ id: 1, zone: "head", damage: 24.5 });
   }
   const final = step();
   expect(final.eliminations).toEqual([{ id: 1, owner: "a", streak: 1, head: true }]);
   expect(final.enemies).toEqual([]);
   expect(final.players.a?.score).toEqual({
-    hits: 5,
-    shots: 5,
+    hits: 4,
+    shots: 4,
     deaths: 0,
     selfRevives: 0,
     assists: 0,
     earnings: 199,
     revives: 0,
     kills: 1,
-    damage: 100,
+    damage: 80,
     headshots: 1,
   });
   step(8);
@@ -207,7 +207,7 @@ test("pistol head damage is exactly 1.75×, dead Walkers never reset or award a 
   expect(step().shots?.[0]?.hit).toBeUndefined();
   const later = step(90);
   expect(later.enemies).toEqual([]);
-  expect(later.players.a?.score).toEqual({ ...final.players.a?.score, shots: 6 });
+  expect(later.players.a?.score).toEqual({ ...final.players.a?.score, shots: 5 });
 });
 
 test("a teammate directly on the shot path takes no damage", () => {

@@ -15,3 +15,10 @@
 - Reproduce failures and investigate their root cause. Rerun affected checks first, then broader checks when changes invalidate their results. Complete the applicable verification suite above before submission. Avoid redundant builds, test runs and formatting passes.
 - Never weaken, disable or remove meaningful checks for speed. Keep CI simple and reuse the production build. Require measurements before adding caches, parallelization or sharding.
 - Keep task reports concise and complete. Include actual test and CI durations where available.
+
+## Collaboration
+
+- Work sequentially. Check current main and the assigned branch before starting. Reuse verified work and coordinate ownership through docs/PROJECT_STATUS.md and docs/HANDOVER.md. No overlapping implementation or force-push.
+- Push a small number of meaningful, recoverable checkpoints to the feature branch. Keep incomplete work out of main.
+- Only use automatic squash merge with explicit owner authorization for that task, after required local checks, review and resolution of critical issues. Respect branch protections. Verify the merged tree matches the tested tree. Deployment needs separate approval.
+- Codex must not poll or trigger CI. Report remote status as unknown when unobserved. Limit context and test iterations to affected paths, then complete applicable verification once.

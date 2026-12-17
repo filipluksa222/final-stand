@@ -11,7 +11,13 @@ function text(id: string, value: string) {
   if (node.textContent !== value) node.textContent = value;
 }
 
-export function showRun(frame: Frame, id: string, members: Member[], settings: Preferences) {
+export function showRun(
+  frame: Frame,
+  id: string,
+  members: Member[],
+  settings: Preferences,
+  deferResults = false,
+) {
   const { run, players } = frame;
   const me = players[id];
   if (!me) return;
@@ -74,7 +80,7 @@ export function showRun(frame: Frame, id: string, members: Member[], settings: P
   const timer = `${!other ? t.selfRevive : me.revive ? t.reviving : t.downed} · ${secondsLeft(me.bleed)} s`;
   text("lifeMessage", me.canRevive ? t.revive : me.life === "downed" ? timer : t.dead);
   element("crosshair").hidden = element("weapon").hidden = !me.alive;
-  if (run.phase !== "over") return;
+  if (run.phase !== "over" || deferResults) return;
   text("outcome", t.over);
   text("dismiss", t.returnMenu);
   const summary = element("summary");

@@ -9,6 +9,13 @@ export const releases: readonly [
   hr: string,
 ][] = [
   [
+    "0.9.2",
+    "Smoother steps and faster pistol",
+    "Footwork follows your actual movement. The pistol fires and reloads faster. Enemies have less health, but Hard and Nightmare hits hurt more. Look for red screen edges on impact and an outline around the last enemy. In solo play your survivor falls before Game Over. Local hosts can open Admin Area from pause.",
+    "Prirodniji koraci i brži pištolj",
+    "Koraci prate tvoje kretanje. Pištolj brže puca i puni se. Neprijatelji imaju manje zdravlja, ali na Hard i Nightmare udaraju jače. Crveni rubovi označavaju primljenu štetu, a obris otkriva posljednjeg neprijatelja. U solo igri vidiš pad lika prije kraja igre. Lokalni domaćin može otvoriti Admin Area u pauzi.",
+  ],
+  [
     "0.9.1",
     "More reliable saves",
     "Manual saves now keep purchases and money transfers even if you pause immediately. Large hordes also take less time to find their way around the cabin.",

@@ -235,9 +235,10 @@ for (const difficulty of difficulties)
   for (const solo of [true, false])
     for (const accuracy of [0.65, 0.8])
       for (const plan of Object.keys(plans) as (keyof typeof plans)[]) {
+        if (process.argv.includes("--focused") && plan !== "mixed") continue;
         if (pistolOnly && (plan !== "damage" || !["hard", "nightmare"].includes(difficulty)))
           continue;
-        const rows = Array.from({ length: 10 }, (_, i) =>
+        const rows = Array.from({ length: process.argv.includes("--focused") ? 4 : 10 }, (_, i) =>
           run(difficulty, solo, accuracy, plan, 301 + 79 * i),
         ).flat();
         for (const wave of checkpoints) {
@@ -257,6 +258,7 @@ for (const difficulty of difficulties)
               pistolOnly,
               plan,
               ...out,
+              earliest: Math.min(...group.map((r) => r.firstDry || Infinity)),
               dry: group.filter((s) => s.firstDry).length,
               n: group.length,
             }),

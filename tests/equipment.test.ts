@@ -179,11 +179,11 @@ test("life steal accumulates only actual direct damage, including melee and excl
   c.accept({ ...intent, type: "melee" }, "s", 1, 0, 0);
   c.step("a", spawn(), [e], 0);
   expect(s.health).toBe(90);
-  c.damage("a", e, 49, "area");
+  c.damage("a", e, 29, "area");
   expect(c.damage("a", e, 500, "head")).toBe(1);
   expect(c.damage("a", e, 500, "head")).toBe(0);
   expect(s.health).toBe(90);
-  expect(c.score).toMatchObject({ damage: 100, kills: 1, shots: 0, hits: 0 });
+  expect(c.score).toMatchObject({ damage: 80, kills: 1, shots: 0, hits: 0 });
   s.health = 119;
   c.damage("a", createWalker(2, spawn()), 100, "body");
   expect(s.health).toBe(120);
@@ -250,8 +250,8 @@ test("frag fuse, linear falloff, multi-kill, assists and exactly one reward per 
   expect(field.snapshot().projectiles[0]).toMatchObject({ ...center, remaining: 1 });
   expect(a.c.score.damage).toBe(0);
   step(3);
-  expect(targets.map((e) => e.health)).toEqual([0, 0, 296.04]);
-  expect(a.c.score).toMatchObject({ kills: 2, damage: 373.96, earnings: 60, shots: 0 });
+  expect(targets.map((e) => e.health)).toEqual([0, 0, 146.04]);
+  expect(a.c.score).toMatchObject({ kills: 2, damage: 333.96, earnings: 60, shots: 0 });
   expect(b.c.score).toMatchObject({ assists: 2, earnings: 18 });
   expect(a.s.health).toBe(100);
 });
@@ -264,8 +264,8 @@ test.each(types)("%s stops at cabin wall and cannot damage through it", (type) =
   step(30);
   expect(field.snapshot().projectiles[0]?.z).toBeGreaterThan(5.72);
   step(240);
-  expect(targets[0]?.health).toBe(100);
-  expect(targets[1]?.health).toBeLessThan(100);
+  expect(targets[0]?.health).toBe(80);
+  expect(targets[1]?.health).toBeLessThan(80);
 });
 test("overlap never doubles burn, incapacitated owner retains credit, and fire expires", () => {
   const { a, b, field, targets, step } = scene();
@@ -283,8 +283,8 @@ test("overlap never doubles burn, incapacitated owner retains credit, and fire e
   expect(field.snapshot().fires).toHaveLength(2);
   step();
   expect(field.snapshot().fires).toHaveLength(0);
-  expect(targets[1]?.health).toBe(260);
-  expect(a.c.score).toMatchObject({ kills: 1, damage: 340, earnings: 30 });
+  expect(targets[1]?.health).toBe(110);
+  expect(a.c.score).toMatchObject({ kills: 1, damage: 320, earnings: 30 });
   expect(b.c.score.damage).toBe(0);
   expect(a.s.health).toBe(0);
 });
@@ -318,8 +318,8 @@ test("shock interrupts wind-up for 90 ticks, then grants immunity and skips boss
   }
   shock();
   step(60);
-  expect(e).toMatchObject({ health: 440, stun: 90, windup: 0 });
-  expect(boss).toMatchObject({ health: 6940, stun: 0 });
+  expect(e).toMatchObject({ health: 290, stun: 90, windup: 0 });
+  expect(boss).toMatchObject({ health: 4940, stun: 0 });
   for (let i = 0; i < 90; i++) advanceWalkers([e], players, i, 1);
   expect(e).toMatchObject({ ...center, immunity: 60, stun: 0 });
   shock();

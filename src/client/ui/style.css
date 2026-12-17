@@ -1464,15 +1464,3 @@ body.observing :is(#shopHint, #skip, #keyGuide, #crosshair) {
   font-size: clamp(12px, 1.6vw, 16px);
   transform: translate(-50%, -145%);
 }
-#lastEnemy:after {
-  content: "";
-  position: absolute;
-  top: 125%;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 22px;
-  height: 40px;
-  border: 2px solid #ff685b;
-  border-radius: 48%;
-  box-shadow: 0 0 5px #58001a;
-}

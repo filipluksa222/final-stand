@@ -42,7 +42,7 @@ export function startGame(
   },
 ) {
   const sound = soundtrack(ui.mixer);
-  const renderer = new T.WebGLRenderer({ antialias: settings.graphics === "high" });
+  const renderer = new T.WebGLRenderer({ stencil: true, antialias: settings.graphics === "high" });
   renderer.shadowMap.enabled = !!quality[settings.graphics].shadow;
   const canvas = renderer.domElement;
   const diagnostic = new URLSearchParams(location.search).get("perf") === "1";
@@ -99,6 +99,26 @@ export function startGame(
     run: Run | undefined,
     members: Member[] = [];
   let latest: Frame | undefined;
+  let deathFrame: number | undefined;
+  let defeat = false;
+  function showDefeat(frame: Frame) {
+    if (defeat || !player) return;
+    defeat = true;
+    const animate = player.fall();
+    const start = performance.now();
+    const renderFall = (now: number) => {
+      if (disposed) return;
+      const elapsed = Math.max(0, now - start);
+      animate(elapsed / 1000);
+      renderer.render(scene, camera);
+      if (elapsed < 1750) deathFrame = requestAnimationFrame(renderFall);
+      else {
+        deathFrame = undefined;
+        showRun(frame, local, members, settings);
+      }
+    };
+    renderFall(start);
+  }
   function apply(frame: Frame, reset = false) {
     const sample = frame.players[local];
     if (!sample) return;
@@ -131,7 +151,9 @@ export function startGame(
     if (run.phase === "over") suspend();
     if (reset) sound.reset(frame);
     else sound.apply(frame, local);
-    showRun(frame, local, members, settings);
+    const falling = solo && run.phase === "over" && sample.life === "dead" && !!player;
+    showRun(frame, local, members, settings, falling);
+    if (falling) showDefeat(frame);
   }
   function ready() {
     if (
@@ -252,7 +274,7 @@ export function startGame(
     input.dodge = false;
   }
   function draw(dt: number) {
-    if (!player) return;
+    if (!player || defeat) return;
     const root = player.root;
     actors.animate(performance.now(), dt);
     const state = actors.pose(local) ?? prediction.state;
@@ -440,6 +462,7 @@ export function startGame(
     round = frame.round;
     members = view.members;
     apply(frame, true);
+    if (defeat) return;
     player = actors.sync(view.members, id, frame);
     const sample = frame.players[id] ?? { state: spawn(), ack: 0 };
     confirmed = sample.state;
@@ -488,6 +511,7 @@ export function startGame(
   function dispose() {
     if (disposed) return;
     disposed = true;
+    if (deathFrame !== undefined) cancelAnimationFrame(deathFrame);
     events.abort();
     release();
     shop.dispose();

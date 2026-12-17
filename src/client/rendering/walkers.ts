@@ -2,11 +2,13 @@ import * as T from "three";
 import { trace } from "../../shared/aim.ts";
 import { activeCaps, type Enemy, enemies, enemyHealth, unpack } from "../../shared/enemies.ts";
 import type { Frame } from "../../shared/protocol.ts";
+import { finalEnemy } from "../game/feedback.ts";
 import { RemoteBuffer } from "../game/sync.ts";
 import { translate } from "../ui/language.ts";
 import type { Preferences } from "../ui/settings.ts";
 import { batch } from "./batch.ts";
 import { groundEffects } from "./groundEffects.ts";
+import { silhouette } from "./outline.ts";
 
 const skin = 0x9ead70,
   torn = 0x842f32,
@@ -119,6 +121,8 @@ export function walkers(scene: T.Scene, container: HTMLElement, settings: Prefer
     },
     legs = instances(limb(false), 2),
     arms = instances(limb(true), 2);
+  const outline = silhouette(scene, bodies.walker.geometry, legs.geometry, arms.geometry);
+  let highlighted: number | undefined;
   const shadows = new T.InstancedMesh(
     new T.CircleGeometry(1, 10).rotateX(-Math.PI / 2),
     new T.MeshBasicMaterial({
@@ -166,6 +170,8 @@ export function walkers(scene: T.Scene, container: HTMLElement, settings: Prefer
   let targets: Enemy[] = [];
   function apply(frame: Frame, reset: boolean) {
     ground.apply(frame, reset);
+    highlighted = finalEnemy(frame)?.[0];
+    if (highlighted === undefined) outline.hide();
     targets = frame.enemies.map(unpack);
     const live = new Set(targets.map((e) => e.id));
     for (const [id, a] of actors) {
@@ -249,6 +255,7 @@ export function walkers(scene: T.Scene, container: HTMLElement, settings: Prefer
     for (const part of parts) part.count = 0;
     const now = performance.now();
     rendered = 0;
+    outline.hide();
     camera.updateMatrixWorld();
     frustum.setFromProjectionMatrix(
       clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
@@ -269,6 +276,7 @@ export function walkers(scene: T.Scene, container: HTMLElement, settings: Prefer
       }
       pose(p, a.phase + id, Math.max(0, (a.recent - 1.42) / 0.18), 0);
 
+      if (id === highlighted) outline.show(bodies[p.type], legs, arms);
       let visible = !!a.recent || aimed?.id === id;
       if (visible) {
         point.set(p.x, 1.35, p.z);
@@ -291,10 +299,12 @@ export function walkers(scene: T.Scene, container: HTMLElement, settings: Prefer
     for (const part of parts) part.instanceMatrix.needsUpdate = true;
   }
   function clear() {
+    outline.hide();
     fallen.length = 0;
     for (const a of actors.values()) a.recent = 0;
   }
   function dispose() {
+    outline.dispose();
     ground.dispose();
     for (const a of actors.values()) a.label.remove();
     actors.clear();

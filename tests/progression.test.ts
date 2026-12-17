@@ -40,7 +40,7 @@ import { kick, profiles, spread, steady } from "../src/shared/handling.ts";
 import { simulate, spawn } from "../src/shared/movement.ts";
 import { difficulties } from "../src/shared/protocol.ts";
 import { opening } from "./opening-probe.ts";
-import { trace } from "./walk-probe.ts";
+import { gaitReport, trace } from "./walk-probe.ts";
 
 const shop = { difficulty: "normal", phase: "intermission", wave: 10 } as const;
 function fixture() {
@@ -195,11 +195,11 @@ test("stacking keeps damage positive and only accelerates stationary reload tick
   expect(resolveDamage(s, 100)).toEqual({ health: 35, armor: 36 });
   s.magazine = 1;
   reload(s);
-  expect(s.reload).toBe(30);
+  expect(s.reload).toBe(20);
   advanceWeapon(s);
-  expect(s.reload).toBeCloseTo(28.6);
+  expect(s.reload).toBeCloseTo(18.6);
   advanceWeapon(s, "walk");
-  expect(s.reload).toBeCloseTo(28.6 - 1 / 1.3);
+  expect(s.reload).toBeCloseTo(18.6 - 1 / 1.3);
   s.cooldown = 30;
   select(s, loaded("smg"));
   expect([s.switching, s.cooldown]).toEqual([6, 30]);
@@ -244,7 +244,7 @@ test.each(difficulties)(
       n = difficulties.indexOf(difficulty) + 1;
     for (const wave of [1, 2, 10]) {
       const f = scaling(wave, difficulty);
-      expect(f.health).toBeCloseTo(base.health * (1 + (wave - 1) * 0.02 * n));
+      expect(f.health).toBeCloseTo(base.health * (1 + (wave - 1) * 0.005 * (n + 1)));
       expect(f.damage).toBeCloseTo(base.damage * (1 + (wave - 1) * 0.01 * n));
     }
     expect(waveReward(1)).toBe(169);
@@ -260,7 +260,7 @@ test.each(difficulties)(
 );
 test("boss cohorts, hit points, priority and saturated loot stacks remain bounded", () => {
   for (let k = 1; k <= 7; k++) {
-    expect(enemyHealth("boss", k * 10, "normal")).toBe(7000 + 1750 * (k - 1));
+    expect(enemyHealth("boss", k * 10, "normal")).toBe(5000 + 1250 * (k - 1));
     expect(scheduled(k * 10, Math.ceil(k / 2) - 1)).toBe("boss");
     expect(scheduled(k * 10, Math.ceil(k / 2))).not.toBe("boss");
   }
@@ -328,11 +328,18 @@ test("directional speeds, sprint cost, dodge and remote animation retain camera 
       const remote = buffer.sample(2);
       assert(remote);
       const model = character(new Scene());
+      model.pose(remote, 0, 0, 1);
+      model.root.position.set(remote.x * 0.1, 0, (remote.z - 11) * 0.1);
       model.pose(remote, 0.1, 0, 1);
       const thigh = model.root.children[0]?.children.find((part) => part.position.x === 0.119);
       assert(thigh);
       if (right) expect(Math.sign(thigh.rotation.z)).toBe(right);
-      if (forward) expect(Math.sign(thigh.rotation.x)).toBe(forward);
+      if (forward) {
+        const knee = thigh.children[0];
+        assert(knee);
+        const point = knee.localToWorld(knee.position.clone().set(0, -0.34, 0));
+        expect(Math.sign(model.root.position.z - point.z)).toBe(forward);
+      }
       model.dispose();
       const old = p.stamina;
       simulate(p, { ...input, dodge: true }, [], s.levels);
@@ -416,3 +423,46 @@ test("the HUD tracks the most imminent boss impact even if another boss spawned 
   next.windup = 0;
   expect(sim.snapshot("boss")).toMatchObject({ warningBoss: 11, bossWindup: 42 });
 });
+
+test.each([30, 60, 144, 240, 0])(
+  "ground contact and continuous gait at %i Hz (0 = irregular)",
+  (hz) => {
+    for (const action of [
+      "walk",
+      "shift",
+      "ctrl",
+      "A",
+      "D",
+      "S",
+      "toggle",
+      "hold",
+      "diagonal",
+      "combat",
+    ]) {
+      const { frames, ticks } = trace(
+        "open",
+        false,
+        !hz,
+        "fresh",
+        hz,
+        action,
+        action === "walk" ? 10000 : 2200,
+      );
+      const metrics = gaitReport(frames);
+      expect(metrics.floating).toBe(0);
+      expect(metrics.low).toBeGreaterThan(0.0999);
+      expect(metrics.phase).toBeLessThan(1.7);
+      if (hz >= 144) expect(metrics.transition).toBeLessThan(0.2);
+      if (action === "walk") {
+        expect(metrics.speed).toBeCloseTo(4, 1);
+        expect(ticks.every((t) => t.mode !== "sprint")).toBe(true);
+      }
+      if (action === "combat") {
+        expect(frames.at(-1)?.shots).toBe(1);
+        expect(frames.some((f) => f.reload > 0)).toBe(true);
+      }
+      if (["ctrl", "hold", "toggle"].includes(action))
+        expect(frames.some((f) => f.crouched)).toBe(true);
+    }
+  },
+);

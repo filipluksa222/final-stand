@@ -4,7 +4,7 @@
 
 A lightweight, visually appealing browser-based 3D third-person horde survival shooter for two friends on desktop. Survival play draws inspiration from Killing Floor and the shoulder camera from Fortnite. Aim for quick launch, enjoyable repeat runs and easy maintenance. Use original or properly licensed content.
 
-This document defines the **approved V1 destination**. Version 0.9.1 implements endless solo and co-op waves, five enemy types, four difficulties, rescues, intermissions, results, pause and reconnect. The Weapons & Economy milestone includes the firearm roster, melee, cabin purchases, transfers, upgrades, grenades, drops and solo self-revive. Anonymous profiles now retain solo and team wave boundaries and personal records. A second participant can observe solo play.
+This document defines the **approved V1 destination**. Version 0.9.2 implements endless solo and co-op waves, five enemy types, four difficulties, rescues, intermissions, results, pause and reconnect. The Weapons & Economy milestone includes the firearm roster, melee, cabin purchases, transfers, upgrades, grenades, drops and solo self-revive. Anonymous profiles now retain solo and team wave boundaries and personal records. A second participant can observe solo play.
 
 Eventually self-host on an existing Linux VPS with CloudPanel and NGINX. Keep infrastructure small. No paid services or assets, AI APIs, external databases, generative AI, LLM integrations, machine learning or external inference. Use ordinary programmed behaviors, state machines and navigation. The scenery and sound are procedural.
 
@@ -25,9 +25,9 @@ The 73.5 m square has a nominal area of 5,402.25 m², up 50.0625% from 3,600 m²
 
 ### Combat cues and provisional tuning
 
-Each player's confirmed enemy kills chain when the next kill lands within three seconds of the previous kill, including the boundary. Double Kill, Triple Kill and Multi Kill start at two, three and four kills. Assists, friendly downs and admin skips grant no streaks. There is no extra payout. Only one living enemy with zero pending spawns during active combat gets the through-cover ring and an edge cue when off screen.
+Each player's confirmed enemy kills chain when the next kill lands within three seconds of the previous kill, including the boundary. Double Kill, Triple Kill and Multi Kill start at two, three and four kills. Assists, friendly downs and admin skips grant no streaks. There is no extra payout. Only one living enemy with zero pending spawns during active combat gets the animated through-cover outline and an edge cue when off screen.
 
-White ordinary hits, cyan criticals and red headshot markers with gold numbers use confirmed damage. Staggered numbers, heavier lethal impacts, brief directional falls and short tracers support rapid fire. Ground stains last up to 30 seconds, shrink over the final two and recycle oldest first at 24/48/80 on Low/Medium/High. A positive-to-zero armor transition gives a break cue. A vignette and heartbeat build at or below 25% of current maximum HP. Camera shake is local, adjustable from 0 to 100% and defaults to 50%. The final 15% of effective magazine capacity changes shot pitch. These are provisional presentation choices for the combined hardware test.
+White ordinary hits, cyan criticals and red headshot markers with gold numbers use confirmed damage. Staggered numbers, heavier lethal impacts, brief directional falls and short tracers support rapid fire. Ground stains last up to 30 seconds, shrink over the final two and recycle oldest first at 24/48/80 on Low/Medium/High. A positive-to-zero armor transition gives a break cue. Confirmed health or armor loss strengthens the red edge flash by 40% up to 0.86 opacity. The central 35% stays clear. A vignette and heartbeat build at or below 25% of current maximum HP. Camera shake is local, adjustable from 0 to 100% and defaults to 50%. The final 15% of effective magazine capacity changes shot pitch. These are provisional presentation choices for the combined hardware test.
 
 Menu, lobby and release history support English and Croatian. Gameplay, observation, results, store, in-run settings, pause and admin use English. Restore the saved language on return.
 
@@ -72,9 +72,9 @@ Global weapon stat upgrades include damage, fire rate, reload speed and magazine
 
 Use conventional finite state machines and A* navigation. Target the nearest reachable active player, reevaluate periodically, avoid obstacles and navigate cabin entrances. Separate enemies to reduce stacking. Raise enemy counts and difficulty over time. Limit simultaneously active enemies and progressively spawn the remainder.
 
-Apply standard HP and damage growth linearly from wave one. Multiply difficulty-adjusted base by 1 + rate × (wave − 1). Easy, Normal, Hard and Nightmare respectively add 2/4/6/8% HP and 1/2/3/4% damage per wave, including damage from toxic pools. Keep the existing speed curve and spawn spacing. The simultaneous limits of 80 solo and 120 CO-OP include bosses. Clamp growth calculations at wave 1,000,000.
+Apply standard HP and damage growth linearly from wave one. Multiply difficulty-adjusted base by 1 + rate × (wave − 1). Easy, Normal, Hard and Nightmare respectively add 1/1.5/2/2.5% HP and 1/2/3/4% damage per wave, including damage from toxic pools. Keep the existing speed curve and spawn spacing. The simultaneous limits of 80 solo and 120 CO-OP include bosses. Clamp growth calculations at wave 1,000,000.
 
-Every tenth wave substitutes ceil(wave / 20) bosses with 7,000 + 1,750 × (wave / 10 − 1) HP each before difficulty. Apply difficulty alone to boss health and attacks. Normal waves 10–70 have 1/1/2/2/3/3/4 bosses of 7,000/8,750/10,500/12,250/14,000/15,750/17,500 HP. Provisional melee and slam deal 60 and 65 with unchanged 0.8 s and 1.4 s warnings. Halve the head multiplier bonus above 1×. Bosses ignore instant kills, stagger and knockback.
+Every tenth wave substitutes ceil(wave / 20) bosses with 5,000 + 1,250 × (wave / 10 − 1) HP each before difficulty. Apply difficulty alone to boss health and attacks. Normal waves 10–70 have 1/1/2/2/3/3/4 bosses of 5,000/6,250/7,500/8,750/10,000/11,250/12,500 HP. Provisional melee and slam deal 60 and 65 with unchanged 0.8 s and 1.4 s warnings. Halve the head multiplier bonus above 1×. Bosses ignore instant kills, stagger and knockback.
 
 Intermissions can be skipped via Ready. Both players must be ready in co-op. The physical shop stays accessible during play and never pauses combat.
 
@@ -114,7 +114,7 @@ These are the proposed damage, head, RPM and retention values under test. Other 
 
 | Weapon        | Damage | Head × | RPM | Trigger | Loaded / refill limit | Reload s | Switch s / ticks | Range m | € / base magazine € |
 | ------------- | -----: | -----: | --: | ------- | --------------------: | -------: | ---------------: | ------: | ------------------: |
-| Pistol        |     14 |   1.75 | 220 | Semi    |               12 / 96 |      1.5 |         0.20 / 6 |      65 |               0 / 6 |
+| Pistol        |     14 |   1.75 | 275 | Semi    |               12 / 96 |      1.0 |         0.20 / 6 |      65 |               0 / 6 |
 | SMG           |     13 |    1.5 | 900 | Auto    |              35 / 175 |      2.1 |         0.30 / 9 |      48 |           1000 / 21 |
 | Shotgun       | 8 × 16 |      2 |  90 | Semi    |                8 / 40 |      3.0 |        0.45 / 14 |      30 |           2000 / 56 |
 | Assault rifle |     34 |      2 | 600 | Auto    |              30 / 150 |      2.4 |        0.35 / 11 |      76 |           3500 / 90 |
@@ -251,7 +251,7 @@ The forest changes from wind and bird calls to a darker drone and distant calls 
 
 ## Provisional tuning
 
-The [wave 1–50 budget model](ECONOMY_007C4.md) flags Nightmare resupply and boss costs, a Hard damage-first advantage and late Easy and Normal surpluses. Verify these in play before tuning. Version 0.9.1 preserves the approved numbers.
+The [wave 1–50 budget model](ECONOMY_007C4.md) flags Nightmare resupply and boss costs, a Hard damage-first advantage and late Easy and Normal surpluses. Verify these in play before tuning. The [0.9.2 comparison](PROJECT_STATUS.md) uses the same prices and rewards.
 
 Keep all numerical gameplay values in configuration as their systems are introduced. Final balance follows playtesting. The mode capacities and feature boundaries above define V1 scope.
 

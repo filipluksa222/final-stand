@@ -31,7 +31,7 @@ import { SessionManager } from "../src/server/sessions.ts";
 import { Simulation } from "../src/server/simulation.ts";
 import { JsonStorage, maxBytes, storageDiagnostic } from "../src/server/storage.ts";
 import { teamId, validateTeam } from "../src/server/team.ts";
-import { equip } from "../src/shared/combat.ts";
+import { advanceWeapon, equip } from "../src/shared/combat.ts";
 import { legacyCategories as categories } from "../src/shared/equipment.ts";
 import { accuracy, type Result } from "../src/shared/protocol.ts";
 import { temporary } from "./profiles.ts";
@@ -121,9 +121,9 @@ test("capture includes kill and wave awards exactly once before catch-up loot or
     completed: 1,
     balance: 699,
     score: { kills: 1, earnings: 199 },
-    combat: { magazine: 11, cooldown: 9 },
+    combat: { magazine: 11, cooldown: 7 },
   });
-  expect(sim.snapshot("s").players.a?.combat.cooldown).toBe(6);
+  expect(sim.snapshot("s").players.a?.combat.cooldown).toBe(4);
   const next = new Simulation(encounter);
   next.start(["b"], 5000, "normal", saved);
   expect(next.snapshot("n").players.b).toMatchObject({
@@ -543,6 +543,7 @@ test("v2 boundary preserves fractional reload, switch lock, bonus reserve, stami
     { cooldown: 46 },
     { reserve: 133 },
     { reload: -0.1 },
+    { reload: 45.01 },
     { reload: Infinity },
   ]) {
     expect(() => validate(profile({ ...c, combat: { ...c.combat, ...bad } }), id)).toThrow(
@@ -663,6 +664,7 @@ test("solo v3 and team v2 restore independent lockers and remaining time after d
   const c = checkpoint();
   c.version = 3;
   c.remaining = 731;
+  c.combat.reload = 45; // pre-0.9.2 work acquired before purchasing speed upgrades
   // A formerly legal position now occupied by the hall partition.
   c.position.x = -3.2;
   c.position.z = 0;
@@ -690,6 +692,7 @@ test("solo v3 and team v2 restore independent lockers and remaining time after d
   };
   const second = structuredClone(first);
   second.combat.levels.deadeye = 1;
+  second.combat.reload = 32.5;
   second.combat.locker = [{ weapon: "sniper", magazine: 1, reserve: 23 }];
   second.combat.reserveLevels = { sniper: 1 };
   second.balance = 421;
@@ -723,6 +726,15 @@ test("solo v3 and team v2 restore independent lockers and remaining time after d
     { ...first, position: { ...position, x: -0.8, z: 11 } },
     { ...second, position: { ...position, x: 0.8, z: 11 } },
   ]);
+  for (const sim of [solo, pair]) {
+    for (const { combat: state } of Object.values(sim.snapshot("s").players)) {
+      const total = state.magazine + state.reserve;
+      for (let i = 0; i < 46; i++) advanceWeapon(state);
+      expect(state.reload).toBe(0);
+      expect(state.magazine).toBe(18);
+      expect(state.magazine + state.reserve).toBe(total);
+    }
+  }
   const before = pair.snapshot("s");
   expect(pair.modify({ type: "ammo", value: 0, target: "a" })).toBe(true);
   expect(pair.snapshot("s").players.a?.combat.locker?.[0]?.reserve).toBe(100);

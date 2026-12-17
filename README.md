@@ -2,9 +2,9 @@
 
 Browser-based 3D third-person horde survival shooter with singleplayer and online co-op.
 
-**[v0.9.1 · Technical release candidate](docs/RELEASE_0.9.1.md)** improves manual saves and horde navigation. Owner hardware testing and production approval are pending. The forest measures 73.5 × 73.5 m. Fight through a two-door cabin with a central hall and two side rooms. Late waves can sustain 80 enemies solo or 120 in CO-OP, bosses included. One server hosts one run at a time.
+**[v0.9.2 · Core Gameplay & Movement Fix](docs/PROJECT_STATUS.md)** ties steps to movement, adjusts enemy health and damage, and speeds up the pistol. Owner hardware testing and production approval are pending. The forest measures 73.5 × 73.5 m. Fight through a two-door cabin with a central hall and two side rooms. Late waves can sustain 80 enemies solo or 120 in CO-OP, bosses included. One server hosts one run at a time.
 
-Choose English or Croatian for the main menu, lobby and **Changelog**. Gameplay uses English, including pause, shop, spectating and Admin Menu. Returning to the menu restores your choice. Adjust Camera shake in Settings or set it to zero. Listen for changes near the end of a magazine, when armor breaks and at low health. The last enemy gets a visible ring once spawning finishes.
+Choose English or Croatian for the main menu, lobby and **Changelog**. Gameplay uses English, including pause, shop, spectating and Admin Area. Returning to the menu restores your choice. Adjust Camera shake in Settings or set it to zero. Listen for changes near the end of a magazine, when armor breaks and at low health. The last enemy gets a silhouette outline visible through cover once spawning finishes.
 
 [Windows LAN setup and combined owner playtest](docs/PLAYTEST_007C2_007C3.md) · [Local performance and limitations](docs/PERFORMANCE_007C4.md) · [Hosting and backup prerequisites](docs/DEPLOYMENT.md)
 
@@ -51,7 +51,7 @@ Choose a difficulty inside Singleplayer for a new run or have the co-op host cho
 
 Watch the perimeter. Walkers track the closest reachable survivor, wind up and strike for 10 base damage. Break contact or use cover before a strike lands. The pistol starts at 14 damage with a 1.75× head multiplier. Range, spread and ±10% variation affect results. Short bursts limit climb and bloom. See the [weapon tables](docs/GAME_DESIGN.md#movement-and-gunplay). Red marks headshots. Only Hard and Nightmare grenades can harm a teammate.
 
-The pistol starts with 12 rounds loaded and 96 in reserve (132 on Hard, 216 on Nightmare). Moving slows reloads. Stationary pistol reloads take 1.5 seconds and start automatically on empty with reserves remaining. Sprinting widens spread. Dodging and reloading block shots. When dry, use V for a 35-damage swing within 1.5 m. Look for blue ammunition boxes dropped by enemies.
+The pistol starts with 12 rounds loaded and 96 in reserve (132 on Hard, 216 on Nightmare). Moving slows reloads. The semi-automatic pistol allows 275 RPM. Stationary base reloads take one second and start automatically on empty with reserves remaining. Sprinting widens spread. Dodging and reloading block shots. When dry, use V for a 35-damage swing within 1.5 m. Look for blue ammunition boxes dropped by enemies.
 
 Fast orange Runners join on wave 3, armored Brutes on wave 5 and green Toxics on wave 7. Step out of the green pools Toxics leave behind. Every tenth wave includes bosses, starting with one and adding one every other boss wave. Watch its health bar for the countdown, back away from the amber melee warning and leave the red circle before the slam lands.
 
@@ -85,7 +85,7 @@ No external services, accounts or environment file are required. To change the b
 
 ## Saves, statistics and spectating
 
-- Use matching protocol 12 clients and server. Version 0.9.0 checkpoints are preserved but cannot resume under these rules. Confirm New Game only when ready to replace the old save.
+- Use matching protocol 12 clients and server. Use the same build on all devices. Version 0.9.0 checkpoints are preserved but cannot resume under these rules. Valid 0.9.1 solo and team saves retain inventory, upgrades and remaining reload work under the new balance. Confirm New Game only when ready to replace the old save.
 - **Singleplayer** offers New Game and Continue Game. Wait for **Saved** after a wave. Continue restores the saved time left in the shopping break with that wave paid, your equipment and the original difficulty. After leaving or a restart, only progress through the latest successful save returns. Confirming a new run replaces the save when the admitted scene loads. Personal records remain.
 - **Statistics** filters completed runs by mode and difficulty. Defeat records individual results and clears the matching save. Leaving or timing out before defeat earns no completion.
 - **CO-OP** looks up one team save when both original browser profiles enter the lobby. Either player may host. Choose **Continue Game** to recover each saved seat or confirm **New Game** to start over. Both players must ready up. A fresh pair can simply ready up. Both wallets, inventories and stats save together after each clear.
@@ -105,7 +105,7 @@ No external services, accounts or environment file are required. To change the b
 
 Singleplayer starts after loading without a teammate or countdown. It requires the server connection, uses the same reconnect window and needs one resume confirmation. An occupied mode blocks the other until the run ends.
 
-For two devices, use the [Windows LAN procedure](docs/QA.md#two-device-windows-lan). The optional [development Admin Menu](docs/PLAYTEST_007C2_007C3.md#optional-development-admin-menu-after-save-checks) requires explicit local configuration and password authentication. Modified runs cannot save or record results.
+For two devices, use the [Windows LAN procedure](docs/QA.md#two-device-windows-lan). For **Admin Area**, run `npm run build` then `npm start`, or use `npm run dev`. Open http://localhost:3000/ directly as the solo player or CO-OP host and press Escape during a run. No password or flags are needed. Opening the panel keeps the run clean. Applying a command excludes it from saves and records. Guests and LAN connections cannot administer it. Never proxy this local mode. Set `NODE_ENV=production` before any hosted start. See [hosting restrictions](docs/DEPLOYMENT.md).
 
 ## Build and smoke test locally
 

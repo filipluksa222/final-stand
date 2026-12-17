@@ -3,10 +3,10 @@ import type { Position } from "./world.ts";
 
 export const activeCaps = { solo: 80, coop: 120 };
 export const difficultyFactors = {
-  easy: { count: 0.75, health: 0.75, damage: 0.65 },
+  easy: { count: 0.75, health: 0.9, damage: 0.65 },
   normal: { count: 1, health: 1, damage: 1 },
-  hard: { count: 1.2, health: 1.3, damage: 1.4 },
-  nightmare: { count: 1.5, health: 1.7, damage: 1.8 },
+  hard: { count: 1.2, health: 1.1, damage: 1.5 },
+  nightmare: { count: 1.5, health: 1.2, damage: 2 },
 };
 
 function zones(width: number, height: number) {
@@ -18,35 +18,35 @@ function zones(width: number, height: number) {
 
 export const enemies = {
   walker: {
-    health: 100,
+    health: 80,
     speed: 1.8,
     radius: 0.34,
     zones: zones(1, 1),
     attack: { damage: 10, reach: 1.15, windup: 0.4, cooldown: 1.2 },
   },
   runner: {
-    health: 70,
+    health: 60,
     speed: 4.5,
     radius: 0.29,
     zones: zones(0.85, 0.9),
     attack: { damage: 15, reach: 1.1, windup: 0.3, cooldown: 1.1 },
   },
   brute: {
-    health: 500,
+    health: 350,
     speed: 1.5,
     radius: 0.49,
     zones: zones(1.48, 1.12),
     attack: { damage: 35, reach: 1.55, windup: 0.75, cooldown: 1.6 },
   },
   toxic: {
-    health: 160,
+    health: 125,
     speed: 2.2,
     radius: 0.34,
     zones: zones(1.05, 0.97),
     attack: { damage: 20, reach: 1.2, windup: 0.5, cooldown: 1.2 },
   },
   boss: {
-    health: 7000,
+    health: 5000,
     speed: 2.5,
     radius: 0.6,
     zones: zones(1.8, 1.22),
@@ -94,14 +94,15 @@ export function unpack([id, type, x, z, yaw, health, behavior]: EnemySample): En
   return { id, type, x: x / 100, z: z / 100, yaw: yaw / 1000, health, behavior };
 }
 
-const growth = { easy: 1, normal: 2, hard: 3, nightmare: 4 };
+const healthGrowth = { easy: 1, normal: 1.5, hard: 2, nightmare: 2.5 };
+const damageGrowth = { easy: 1, normal: 2, hard: 3, nightmare: 4 };
 export const waveLimit = 1000000;
 export function scaling(wave: number, difficulty: Difficulty) {
   const increments = Math.max(0, Math.min(waveLimit, wave) - 1);
-  const step = growth[difficulty] * increments;
+  const step = damageGrowth[difficulty] * increments;
   const base = difficultyFactors[difficulty];
   return {
-    health: (base.health * (100 + 2 * step)) / 100,
+    health: (base.health * (100 + healthGrowth[difficulty] * increments)) / 100,
     damage: (base.damage * (100 + step)) / 100,
     boss: base.health * (1 + 0.25 * Math.max(0, Math.floor((increments + 1) / 10) - 1)),
   };

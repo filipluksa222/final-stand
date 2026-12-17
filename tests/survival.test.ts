@@ -32,10 +32,10 @@ test("a bounded repeating schedule introduces specials progressively and scales 
 });
 
 test.each([
-  ["easy", 0.75, 0.75, 0.65],
+  ["easy", 0.75, 0.9, 0.65],
   ["normal", 1, 1, 1],
-  ["hard", 1.2, 1.3, 1.4],
-  ["nightmare", 1.5, 1.7, 1.8],
+  ["hard", 1.2, 1.1, 1.5],
+  ["nightmare", 1.5, 1.2, 2],
 ] as const)("preset %s applies each factor once, separately from solo scaling", (name, n, h, d) => {
   expect(difficultyFactors[name]).toEqual({ count: n, health: h, damage: d });
   expect(count(10, false, balance, name)).toBe(Math.round(100 * n));
@@ -48,7 +48,7 @@ test.each([
   const p = player(),
     players = new Map([["a", p]]);
   w.begin(players);
-  expect(w.active[0]?.health).toBe(100 * h);
+  expect(w.active[0]?.health).toBe(Math.round(80 * h));
   for (let i = 0; i < 13; i++) w.step(players, () => {});
   expect(p.combat.state.health).toBe(100 - Math.round(10 * d));
 });

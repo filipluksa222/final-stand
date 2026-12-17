@@ -349,8 +349,8 @@ test("pause freezes reload, cooldown and Walker health, invalidating pending com
   step(34);
   manager.action("a", { type: "pause" });
   const frozen = change().snapshot;
-  expect(frozen.players[a.playerId]?.combat).toMatchObject({ cooldown: 9, reload: 45 });
-  expect(frozen.enemies[0]?.[5]).toBe(86);
+  expect(frozen.players[a.playerId]?.combat).toMatchObject({ cooldown: 7, reload: 30 });
+  expect(frozen.enemies[0]?.[5]).toBe(66);
   expect(manager.combat("a", { ...press, seq: 3 })).toBe(false);
   step(10000);
   manager.action("a", { type: "resume" });

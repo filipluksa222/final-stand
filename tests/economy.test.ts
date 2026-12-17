@@ -219,7 +219,7 @@ test("melee checks facing, reach, cover and 24 ticks, including dry attacks", ()
   }
   send("melee");
   step([target]);
-  expect(target.health).toBe(30);
+  expect(target.health).toBe(10);
   expect(state.magazine).toBe(0);
   for (const [x, z, enemyZ] of [
     [0, 11, 9.49],
@@ -395,4 +395,19 @@ test("downing stops automatic fire, preserves purchased ammo and applies the flo
   expect(sim.combat("a", hold, "s", (tick * 1000) / 30)).toBe(true);
   step();
   expect(me()?.combat.magazine).toBe(34);
+});
+test("semi-auto pistol carries fractional credit across 11 intervals at 30 Hz", () => {
+  const { send, step, state } = fixture();
+  const ticks: number[] = [];
+  for (let i = 0; i <= 72; i++) {
+    send("fire");
+    if (step()) ticks.push(i);
+  }
+  expect(ticks).toEqual(Array.from({ length: 12 }, (_, i) => Math.ceil((i * 1800) / 275)));
+  expect(state).toMatchObject({ magazine: 0, reserve: 96, reload: 30 });
+  for (let i = 0; i < 30; i++) {
+    send("hold");
+    expect(step()).toBeUndefined();
+  }
+  expect(state).toMatchObject({ magazine: 12, reserve: 84, reload: 0 });
 });

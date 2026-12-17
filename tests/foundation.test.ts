@@ -326,14 +326,14 @@ test("two sockets receive one authoritative shot from a flood and restore the sa
   expect(first.shots).toEqual([
     expect.objectContaining({ shooter: a.playerId, hit: { id: 1, zone: "body", damage: 14 } }),
   ]);
-  expect(first.enemies[0]?.[5]).toBe(86);
+  expect(first.enemies[0]?.[5]).toBe(66);
   expect(first.players[a.playerId]?.combat).toMatchObject({
     health: 100,
     armor: 50,
     magazine: 11,
     reserve: 96,
-    cooldown: 8,
-    reload: 44,
+    cooldown: 6,
+    reload: 29,
   });
   expect(first.players[b.playerId]?.combat.magazine).toBe(12);
   const frozen = phase(guest, "reconnecting");
@@ -381,9 +381,9 @@ test("two sockets receive one authoritative shot from a flood and restore the sa
   expect(unchanged.run.killed).toBe(0);
   guest.emit("combat", shot);
   const head = await advanceBoth(100);
-  expect(head.enemies[0]?.[5]).toBe(61.5);
+  expect(head.enemies[0]?.[5]).toBe(41.5);
   let cleared = head;
-  for (let seq = 2; seq <= 4; seq++) {
+  for (let seq = 2; seq <= 3; seq++) {
     for (let i = 0; i < 4; i++) cleared = await advanceBoth(100);
     guest.emit("combat", {
       ...shot,
@@ -396,8 +396,8 @@ test("two sockets receive one authoritative shot from a flood and restore the sa
   expect(cleared.enemies).toEqual([]);
   expect(cleared.run).toMatchObject({ phase: "intermission", killed: 1, completed: 1, ready: [] });
   expect(cleared.players[b.playerId]?.score).toEqual({
-    hits: 4,
-    shots: 4,
+    hits: 3,
+    shots: 3,
     deaths: 0,
     selfRevives: 0,
     assists: 0,
@@ -405,7 +405,7 @@ test("two sockets receive one authoritative shot from a flood and restore the sa
     revives: 0,
     kills: 1,
     headshots: 1,
-    damage: 86,
+    damage: 66,
   });
   expect(cleared.players[a.playerId]?.score).toEqual({
     hits: 1,
@@ -462,7 +462,7 @@ test("two sockets receive one authoritative shot from a flood and restore the sa
     balance: 500,
     combat: { weapon: "pistol", reserve: 96 },
   });
-  expect(next.enemies[0]?.[5]).toBe(100);
+  expect(next.enemies[0]?.[5]).toBe(80);
   expect(next.run).toMatchObject({ wave: 1, completed: 0, killed: 0, ticks: 0 });
   expect(Object.values(next.players)[0]?.score).toEqual({
     hits: 0,
@@ -520,7 +520,7 @@ test("two sockets agree on Brute damage and one revive across pause and seat rec
   now += 3000;
   let frame = await start;
   expect(frame.enemies[0]?.[1]).toBe("brute");
-  expect(frame.enemies[0]?.[5]).toBe(650);
+  expect(frame.enemies[0]?.[5]).toBe(385);
   let helper = a;
   async function hold() {
     helper.emit("action", {
