@@ -1,6 +1,8 @@
 # FINAL STAND · Ordinary Runner
 
-**0.9.5 Enemy Evolution · visual approval pending.** Isolated prototype on the 0.9.4.1 game tree.
+**0.9.5 Enemy Evolution · visually approved by the owner.** Isolated prototype on the 0.9.4.1 game tree.
+
+The owner approved the Ordinary Runner model and animation reel at `f0aba88`. The [shared visual guidance](../README.md) applies to future enemy models only. Physical GPU validation remains pending.
 
 [Motion reel](motion.mp4) · [Animated GIF](motion.gif) · [Editable Blender scene](runner.blend) · [Animated GLB](runner.glb)
 
