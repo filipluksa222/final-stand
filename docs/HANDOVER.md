@@ -42,16 +42,16 @@ Open http://localhost:3000/ in the original browser profile. Use the same hostna
 
 No changes to chain gameplay in 0.9.3.1. Planned intervals are 4 seconds normally and 6 after a sniper elimination.
 
-| Kills | Call | Future cumulative bonus (EUR) |
-| ---: | --- | ---: |
-| 2 | DOUBLE KILL | 5 |
-| 3 | TRIPLE KILL | 10 |
-| 4 | ELIMINATION | 15 |
-| 5 | DOMINATING | 20 |
-| 6 | RAMPAGE | 25 |
-| 7 | UNSTOPPABLE | 30 |
-| 8 | ANNIHILATION | 40 |
-| 9 | ERADICATION | 50 |
-| 10 | FINAL STAND | 60 |
+| Kills | Call         | Future cumulative bonus (EUR) |
+| ----: | ------------ | ----------------------------: |
+|     2 | DOUBLE KILL  |                             5 |
+|     3 | TRIPLE KILL  |                            10 |
+|     4 | ELIMINATION  |                            15 |
+|     5 | DOMINATING   |                            20 |
+|     6 | RAMPAGE      |                            25 |
+|     7 | UNSTOPPABLE  |                            30 |
+|     8 | ANNIHILATION |                            40 |
+|     9 | ERADICATION  |                            50 |
+|    10 | FINAL STAND  |                            60 |
 
 Each additional kill after ten would add 2 EUR. The last six calls stay reserved. Target Locked, Last Man Standing, Objective Completed, Mission Failed, Mission Accomplished and Target Secured are also reserved for future wave events, challenges, bounty, supply and CO-OP mechanics. No triggers are assigned.
