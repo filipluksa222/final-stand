@@ -5,6 +5,7 @@ import {
   announcement,
   broken,
   criticalHealth,
+  damageFlash,
   finalEnemy,
   hitKind,
 } from "../src/client/game/feedback.ts";
@@ -205,4 +206,10 @@ test("expanded perimeter stops a confirmed grenade and supports reachable loot",
   expect(projectiles[0]?.x).toBeGreaterThan(36.4);
   expect(projectiles[0]?.x).toBeLessThan(arena.halfSize);
   expect(projectiles[0]?.y).toBe(0);
+});
+test("confirmed damage has bounded edge intensity", () => {
+  expect(damageFlash(-10)).toBe(0);
+  expect(damageFlash(0)).toBe(0);
+  expect(damageFlash(10)).toBeCloseTo(1.4 * (0.15 + 10 / 95));
+  expect(damageFlash(500)).toBe(0.86);
 });

@@ -2,6 +2,13 @@
 
 For every release update the bilingual player history in `src/client/ui/releases.ts` alongside this technical log. Keep the latest version first, match package and shared versions, check both menu languages, include player-visible changes only and verify narrow-screen navigation.
 
+## 0.9.2 — Core Gameplay & Movement Fix
+
+- Base footwork on displayed travel and blend transitions. Physical high-refresh acceptance remains open.
+- Enable Admin Area for direct local hosts in pause. Keep modified runs out of saves and results.
+- Reduce enemy HP, separate damage growth, raise Hard and Nightmare damage, and set pistol cadence to 275 RPM with one-second base reloads. Preserve old in-progress reloads and protocol 12 with schemas 1 / 3 / 2.
+- Animate final solo defeat before results, increase damage feedback and outline the last enemy through cover. See [verification](PROJECT_STATUS.md).
+
 ## 0.9.1 — Integrated QA and technical release candidate
 
 - Preserve same-tick purchases and transfers on manual intermission saves. Keep protocol 12 and schemas 1 / 3 / 2 for profile, solo and team.

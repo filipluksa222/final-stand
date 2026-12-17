@@ -309,10 +309,10 @@ it("confirmed reload stages cancel on swap, death or reset and never announce a 
   const p = next.players.a;
   if (!p) throw Error();
   p.combat.magazine = 1;
-  p.combat.reload = 40;
+  p.combat.reload = 30;
   const emit = (tick: number) => sound.apply(structuredClone({ ...next, tick }), "a");
   emit(1);
-  p.combat.reload = 12;
+  p.combat.reload = 11;
   emit(2);
   p.combat.weapon = "ar";
   p.combat.reload = 0;
@@ -354,4 +354,22 @@ it("a confirmed headshot kill, broken armor and wave start play once, recovery i
     "broken",
     "heart",
   ]);
+});
+it("pistol inserts below 38% of 30 ticks and chambers exactly once on transfer", () => {
+  const { frame, sound, mixer } = frames();
+  const next = structuredClone(frame);
+  const p = next.players.a;
+  if (!p) throw Error();
+  p.combat.magazine = 11;
+  for (const remaining of [30, 12, 11, 1, 0, 0]) {
+    if (!remaining && p.combat.reload) {
+      p.combat.magazine++;
+      p.combat.reserve--;
+    }
+    p.combat.reload = remaining;
+    next.tick++;
+    sound.apply(structuredClone(next), "a");
+    if (remaining === 12) expect(mixer.play.mock.calls.map((c) => c[0])).toEqual(["reload"]);
+  }
+  expect(mixer.play.mock.calls.map((c) => c[0])).toEqual(["reload", "insert", "chamber"]);
 });

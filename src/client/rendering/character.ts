@@ -325,6 +325,38 @@ export function character(scene: T.Scene, accent = 0) {
     }
     kick = Math.max(0, kick - dt);
   }
+  // Capture the current pose once. This animation has no simulation clock.
+  function fall() {
+    const startY = hips.position.y;
+    const joints = [
+      hips,
+      chest,
+      head,
+      ...limbs.flatMap((l) => [l.thigh, l.knee, l.ankle, l.arm, l.elbow]),
+    ];
+    const start = joints.map((j) => j.quaternion.clone());
+    hips.rotation.set(Math.PI / 2, 0, 0);
+    chest.rotation.set(0, 0, 0);
+    head.rotation.set(-0.09, 0, 0);
+    for (const { thigh, knee, ankle, arm, elbow, side } of limbs) {
+      thigh.rotation.set(0.14, 0, side * 0.12);
+      knee.rotation.set(-0.31, 0, 0);
+      ankle.rotation.set(0.17, 0, 0);
+      arm.rotation.set(0.08, 0, side * 0.55);
+      elbow.rotation.set(0.18, 0, 0);
+    }
+    const end = joints.map((j) => j.quaternion.clone());
+    root.visible = true;
+    return (seconds: number) => {
+      const t = T.MathUtils.smoothstep(seconds, 0, 1.08);
+      hips.position.y = 0.21 + (startY - 0.21) * Math.cos((t * Math.PI) / 2);
+      joints.forEach((j, i) => {
+        const a = start[i],
+          b = end[i];
+        if (a && b) j.quaternion.slerpQuaternions(a, b, t);
+      });
+    };
+  }
   function dispose() {
     root.removeFromParent();
     cube.dispose();
@@ -345,6 +377,7 @@ export function character(scene: T.Scene, accent = 0) {
     facing,
     pose,
     updateWeapon,
+    fall,
     dispose,
   };
 }

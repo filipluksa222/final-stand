@@ -536,6 +536,22 @@ test.describe("Survival", () => {
     await expect(page.locator("#bossHealth")).toHaveJSProperty("value", 5000);
     await expect(page.locator("#bossTitle")).toContainText("Ground slam");
     expect((await snapshot(page)).confirmed.enemies[0]?.[1]).toBe("boss");
+    const delay = await canvas.evaluate(async (el) => {
+      const next = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      const state = () => Reflect.get(el, "snapshot");
+      while (state().confirmed.run.phase !== "over") await next();
+      const start = performance.now();
+      const terminal = state();
+      window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyW" }));
+      window.dispatchEvent(new KeyboardEvent("keydown", { code: "Escape" }));
+      while (!document.querySelector("#results[open]")) await next();
+      return {
+        elapsed: performance.now() - start,
+        stable: JSON.stringify(terminal) === JSON.stringify(state()),
+      };
+    });
+    expect(delay.elapsed).toBeGreaterThan(1450);
+    expect(delay.stable).toBe(true);
     await expect(page.locator("#results")).toBeVisible();
     expect((await snapshot(page)).confirmed.run.phase).toBe("over");
     await expect(page.locator("#summary")).toContainText("Waves cleared1Wave reached2");
@@ -1096,8 +1112,13 @@ test.describe("Run inventory", () => {
     await expect(page.locator("#shopTabs button")).toHaveCount(6);
     await expect(item("smg")).toContainText("€1,250");
     await item("smg").click();
+    // Wait for the authoritative purchase and switch lock before the next request.
+    await expect(item("smg")).toContainText("Equipped");
+    await expect(item("ar")).toBeEnabled();
     await item("ar").click();
+    await expect(item("ar")).toContainText("Equipped");
     await expect(item("smg")).toContainText("Owned");
+    await expect(item("smg")).toBeEnabled();
     await item("smg").click();
     await expect(item("smg")).toContainText("Equipped");
     await expect(page.locator("#cash")).toContainText("€14,375");

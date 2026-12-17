@@ -1,9 +1,13 @@
 import * as T from "three";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { landscape } from "../src/client/rendering/arena.ts";
+import { character } from "../src/client/rendering/character.ts";
+import { feedback } from "../src/client/rendering/feedback.ts";
 import { groundEffects, pieceLimit } from "../src/client/rendering/groundEffects.ts";
 import { preset, quality, resolution } from "../src/client/rendering/quality.ts";
 import { daylight, sky } from "../src/client/rendering/sky.ts";
+import { walkers } from "../src/client/rendering/walkers.ts";
+import { preferences } from "../src/client/ui/settings.ts";
 import { Simulation } from "../src/server/simulation.ts";
 import { config } from "../src/shared/config.ts";
 import { activeCaps, enemies, toxicZone } from "../src/shared/enemies.ts";
@@ -156,4 +160,104 @@ test.each(modes)("simultaneous capped effects preserve boss and zone radii on %s
   expect(matrix.elements[0]).toBeCloseTo(enemies.boss.attack.reach);
   view.dispose();
   expect(scene.children).toHaveLength(0);
+});
+test("local fall starts at the displayed pose and settles at ground level", () => {
+  const model = character(new T.Scene());
+  const y = () => model.head.getWorldPosition(new T.Vector3()).y;
+  const before = y();
+  const animate = model.fall();
+  animate(0);
+  expect(y()).toBeCloseTo(before);
+  animate(0.65);
+  expect(y()).toBeLessThan(before);
+  expect(y()).toBeGreaterThan(0.3);
+  animate(1.75);
+  expect(y()).toBeCloseTo(0.21, 1);
+  model.dispose();
+});
+test("outline shares animated geometry through cover and clears on cull, elimination and exit", () => {
+  const node = () => ({ append() {}, remove() {}, style: {} });
+  vi.stubGlobal("document", { createElement: node });
+  try {
+    const scene = new T.Scene(),
+      camera = new T.PerspectiveCamera(70, 1, 0.1, 100);
+    camera.position.set(2, 1.3, 10);
+    const horde = walkers(scene, node() as unknown as HTMLElement, preferences());
+    const sim = new Simulation();
+    sim.start(["a"], 0);
+    const frame = sim.snapshot("session");
+    frame.run.pending = 0;
+    const visible = () =>
+      scene.children.filter(
+        (m): m is T.InstancedMesh =>
+          m instanceof T.InstancedMesh && m.visible && m.material.stencilWrite,
+      );
+    const geometry = new Set();
+    for (const type of Object.keys(enemies) as (keyof typeof enemies)[]) {
+      frame.enemies = [[1, type, 200, 0, 0, enemies[type].health, "chase"]];
+      horde.apply(frame, true);
+      horde.draw(camera, 0.01);
+      const parts = visible();
+      expect(parts).toHaveLength(6);
+      expect(
+        parts.every(
+          (m) => !Array.isArray(m.material) && !m.material.depthTest && !m.material.depthWrite,
+        ),
+      ).toBe(true);
+      const [torso, , leg] = parts;
+      if (!torso || !leg) throw Error();
+      geometry.add(torso.geometry);
+      const prior = leg.instanceMatrix.array.slice();
+      horde.draw(camera, 0.15);
+      expect(leg.instanceMatrix.array).not.toEqual(prior);
+      camera.rotation.y = Math.PI;
+      horde.draw(camera, 0);
+      expect(visible()).toHaveLength(0);
+      camera.rotation.y = 0;
+    }
+    expect(geometry.size).toBe(5);
+    horde.draw(camera, 0);
+    frame.enemies = [];
+    horde.apply(frame, false);
+    expect(visible()).toHaveLength(0);
+    horde.dispose();
+    expect(scene.children).toHaveLength(0);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+test("red edges follow confirmed loss and never replay on restore or duplicate frames", () => {
+  const vignette = { style: { opacity: "0" } };
+  vi.stubGlobal("document", {
+    getElementById: (id: string) => (id === "wounded" ? vignette : { style: {} }),
+  });
+  try {
+    const sim = new Simulation();
+    sim.start(["a"], 0);
+    const view = feedback(new T.Scene(), preferences());
+    const camera = new T.PerspectiveCamera();
+    function render(tick: number, hp: number, armor: number, reset = false, dt = 0.1) {
+      const f = sim.snapshot("session");
+      f.tick = tick;
+      const state = f.players.a?.combat;
+      if (!state) throw Error();
+      state.health = hp;
+      state.armor = armor;
+      if (hp > 100) state.levels.maxHealth = 1;
+      view.apply(f, "a", reset);
+      view.draw(camera, dt);
+      return Number(vignette.style.opacity);
+    }
+    expect(render(1, 100, 50, true)).toBe(0);
+    expect(render(2, 120, 50)).toBe(0);
+    const peak = render(3, 120, 40);
+    expect(peak).toBeCloseTo(1.4 * (0.15 + 10 / 95));
+    expect(render(3, 120, 40)).toBeCloseTo(peak - 0.27);
+    expect(render(4, 120, 40)).toBe(0);
+    expect(render(5, 80, 0)).toBe(0.86);
+    expect(render(6, 60, 0, true)).toBe(0);
+    view.dispose();
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

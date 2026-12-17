@@ -1,4 +1,8 @@
-# FINAL STAND 0.9.1 · Integrated verification
+# FINAL STAND 0.9.2 · Verification
+
+Use the [007D.1 acceptance checklist](HANDOVER.md) and [local evidence](PROJECT_STATUS.md). Run `node tests/walk-probe.ts --gait` for joint, boot, correction and speed diagnostics. Run `node tests/spectator-probe.ts` separately. After building, `node tests/visual-benchmark.ts --outline` contrasts the same occluded target with pending spawns and without. Use `node tests/late-probe.ts --focused` for the four-seed economy sample.
+
+## Previous release 0.9.1
 
 Start with [release acceptance](RELEASE_0.9.1.md). See the [local workload measurements](PERFORMANCE_007C4.md), [wave budgets](ECONOMY_007C4.md) and [deployment review](DEPLOYMENT.md).
 
@@ -14,7 +18,7 @@ Start with [release acceptance](RELEASE_0.9.1.md). See the [local workload measu
 
 ## Two-device Windows LAN
 
-Start with the [combined 007C.2 and 007C.3 checklist, update commands, backup and masked admin prompt](PLAYTEST_007C2_007C3.md). Run ordinary restores before admin changes. Use protocol 12 on both devices. The [007C.3 measurement report](PERFORMANCE_007C3.md) covers earlier capacities, walking diagnostics, timings and limitations. Earlier benchmark tables below refer to their respective releases.
+Start with the [earlier LAN checklist and backup procedure](PLAYTEST_007C2_007C3.md). Ignore the old password procedure. Use localhost for the host and the LAN address for the guest. Run ordinary restores before admin changes. Use protocol 12 on both devices. The [007C.3 measurement report](PERFORMANCE_007C3.md) covers earlier capacities, walking diagnostics, timings and limitations. Earlier benchmark tables below refer to their respective releases.
 
 1. Choose **CO-OP** on the host first, then on the second device. Select Normal and New Game or ready up for a fresh pair. Confirm replacement only for a disposable team. Both players click Ready. Check the four-second hold within 2.5 m, interrupt with release or cover, then finish a rescue. Expect half HP, two seconds of protection and one revive. Check Escape and resume while holding E.
 2. Briefly interrupt the guest's network while moving and firing. For localhost use Chrome DevTools Network → Offline and return to No throttling. Verify both users see the freeze and both can Resume within 60 seconds without F5. Repeat with the host during a rescue. Compare seat, ammo, wallet, score and frozen counters before resuming. For unexpected failures record `window.connectionHistory` and the server's sanitized Connection lines. Never send cookies, storage contents, request headers, passwords or ticket values.
@@ -70,7 +74,7 @@ The short sample was slower. Navigation expanded 276,400 versus 320,296 cells. R
 
 - Compare A, D and S while walking and sprinting, then diagonals, crouch toggle, both Ctrl keys, focus loss and spectator views. Inspect the 100 ms body turn during automatic fire. Confirm white body and red head markers, localized reload dots and wave/funds clearance at 720×480 through 2560×1440.
 - Check every shop tab, locked waves, partial and bulk grants, the combat surcharge and Tier II locks. Spend different amounts on each player, save mid-break and restart. Compare timers, all stored magazines, reserve levels, global levels and balances for both owners, including reversed join order. Confirm a fresh start requires explicit replacement and a restored break never pays twice.
-- With disposable admin runs compare waves 10, 20, 30 and 50. Check each boss warning, resisted head hits, paired drops, and no payment on skip. Compare both grenade radii and friendly fire. In solo pause during the three-second fall and check the cue, protection and targeting after resume. Return to ordinary runs with admin disabled for save and record checks.
+- With disposable admin runs compare waves 10, 20, 30 and 50. Check each boss warning, resisted head hits, paired drops, and no payment on skip. Compare both grenade radii and friendly fire. In solo pause during the three-second fall and check the cue, protection and targeting after resume. Return to ordinary runs without applying admin commands for save and record checks.
 
 ## Historical hotfix 007C.1.1 measurements
 

@@ -8,6 +8,9 @@ export function criticalHealth(state: CombatState) {
     ? 0.35 + 0.65 * (1 - state.health / threshold)
     : 0;
 }
+export function damageFlash(loss: number) {
+  return loss > 0 ? Math.min(0.86, 1.4 * (0.15 + loss / 95)) : 0;
+}
 export function broken(before: CombatState, after: CombatState) {
   return before.armor > 0 && after.armor === 0;
 }

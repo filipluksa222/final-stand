@@ -1,5 +1,5 @@
 import * as T from "three";
-import { unpack } from "../../shared/enemies.ts";
+import { type Enemy, enemies, unpack } from "../../shared/enemies.ts";
 import type { Frame } from "../../shared/protocol.ts";
 import type { Position } from "../../shared/world.ts";
 import {
@@ -7,6 +7,7 @@ import {
   announcements,
   broken,
   criticalHealth,
+  damageFlash,
   finalEnemy,
 } from "../game/feedback.ts";
 import { element } from "../ui/element.ts";
@@ -45,7 +46,7 @@ export function feedback(scene: T.Scene, settings: Preferences) {
     armor = element("broken"),
     vignette = element("wounded"),
     critical = element("critical");
-  let previous: Frame | undefined, target: Position | undefined;
+  let previous: Frame | undefined, target: Enemy | undefined;
   let pulse = 0,
     flash = 0,
     shake = 0,
@@ -54,6 +55,10 @@ export function feedback(scene: T.Scene, settings: Preferences) {
     armorTime = 0;
   function apply(frame: Frame, id: string, reset: boolean) {
     const last = reset ? undefined : previous;
+    if (reset) {
+      flash = 0;
+      vignette.style.opacity = "0";
+    }
     previous = frame;
     const enemy = finalEnemy(frame);
     target = enemy ? unpack(enemy) : undefined;
@@ -64,10 +69,17 @@ export function feedback(scene: T.Scene, settings: Preferences) {
       old = last?.players[id]?.combat;
     danger = player.alive ? criticalHealth(state) : 0;
     if (critical.hidden === !!danger) critical.hidden = !danger;
-    if (!old || !last) return;
+    if (
+      !old ||
+      !last ||
+      frame.round !== last.round ||
+      frame.tick <= last.tick ||
+      frame.sessionId !== last.sessionId
+    )
+      return;
     const loss = old.health + old.armor - state.health - state.armor;
     if (loss > 0) {
-      flash = Math.max(flash, Math.min(0.78, 0.15 + loss / 95));
+      flash = Math.max(flash, damageFlash(loss));
       if (loss >= 18) shake = Math.max(shake, Math.min(0.8, loss / 80));
     }
     if (broken(old, state)) {
@@ -113,16 +125,18 @@ export function feedback(scene: T.Scene, settings: Preferences) {
     if (shake > 0 && settings.shake)
       camera.rotateZ((Math.sin(pulse * 87) * shake * 0.015 * settings.shake) / 100);
     shake = Math.max(0, shake - dt * 4);
-    flash = Math.max(0, flash - dt * 2.7);
     const opacity = Math.max(flash, danger * (0.65 + 0.08 * Math.sin(pulse * 6)));
     if (opacity || vignette.style.opacity !== "0") vignette.style.opacity = String(opacity);
+    flash = Math.max(0, flash - dt * 2.7);
     chainTime -= dt;
     armorTime -= dt;
     if (chainTime <= 0 && !notice.hidden) notice.hidden = true;
     if (armorTime <= 0 && !armor.hidden) armor.hidden = true;
     if (target) {
       camera.updateMatrixWorld();
-      point.set(target.x, 1.3, target.z).applyMatrix4(camera.matrixWorldInverse);
+      point
+        .set(target.x, enemies[target.type].zones.head.top + 0.22, target.z)
+        .applyMatrix4(camera.matrixWorldInverse);
       const distance = Math.round(point.length());
       const behind = point.z >= 0;
       if (behind) point.set(Math.sign(point.x) || 1, 0, 0);

@@ -16,8 +16,10 @@ import { cookie, temporary } from "./profiles.ts";
 
 const load = Number(process.env.ENEMIES ?? 60);
 const graphics = process.env.PRESET ?? "high";
+const outlineOnly = process.argv.includes("--outline");
 const mixedOnly = process.argv.includes("--mixed");
-const directory = process.argv.slice(2).find((arg) => arg !== "--mixed") ?? "test-results/visuals";
+const directory =
+  process.argv.slice(2).find((arg) => !arg.startsWith("--")) ?? "test-results/visuals";
 mkdirSync(directory, { recursive: true });
 const temp = temporary();
 let now = 0;
@@ -46,6 +48,11 @@ let stage = "day";
 const snapshot = Simulation.prototype.snapshot;
 Simulation.prototype.snapshot = function (id) {
   const frame = snapshot.call(this, id);
+  if (outlineOnly && frame.run.phase === "active") {
+    frame.run.pending = stage === "pending" ? 1 : 0;
+    frame.run.total = frame.run.pending + 1;
+    frame.enemies = [[1, "walker", 350, 300, 3142, 80, "chase"]];
+  }
   if (stage === "horde") {
     frame.fires.push({ id: 900, x: -3, z: 7, remaining: 90 });
     frame.hazards.push({ id: 901, x: 4, z: 6, remaining: 90 });
@@ -130,8 +137,12 @@ try {
   await page.goto(url);
   await page.waitForSelector("#scene canvas");
   await page.locator("#menu button:enabled").first().waitFor();
-  if (!mixedOnly) await shot("menu");
-  for (const name of mixedOnly ? ["horde"] : ["day", "night", "cabin", "boss", "horde"]) {
+  if (!mixedOnly && !outlineOnly) await shot("menu");
+  for (const name of outlineOnly
+    ? ["pending"]
+    : mixedOnly
+      ? ["horde"]
+      : ["day", "night", "cabin", "boss", "horde"]) {
     stage = name;
     const mixed = name === "horde";
     rules.firstWave = mixed ? 30 : name === "boss" ? 10 : 1;
@@ -176,10 +187,33 @@ try {
         await page.mouse.click(576, 324);
         await page.waitForFunction(() => document.querySelector("#magazine")?.textContent === "11");
       }
-      if (!mixedOnly) await shot(name);
+      if (!mixedOnly && !outlineOnly) await shot(name);
       const old = await canvas.elementHandle();
       if (!old) throw Error("Missing canvas");
       const metrics = () => old.evaluate((el) => Reflect.get(el, "metrics"));
+      if (outlineOnly) {
+        await page.waitForFunction(
+          () =>
+            Reflect.get(document.querySelector("#game canvas") ?? {}, "snapshot")
+              ?.renderedEnemies === 1,
+        );
+        const before = await metrics();
+        stage = "covered";
+        now += 100;
+        await page.locator("#lastEnemy").waitFor();
+        await shot(stage);
+        const after = await metrics();
+        console.log("Outline", before, after);
+        if (after.calls - before.calls !== 6 || after.geometries !== before.geometries)
+          throw Error("Unexpected outline cost");
+        await page.evaluate(() =>
+          window.dispatchEvent(new MouseEvent("mousemove", { buttons: 1, movementX: 1570 })),
+        );
+        await page.waitForFunction(() =>
+          document.querySelector("#lastEnemy")?.textContent?.match(/[◀▶]/),
+        );
+        await shot("behind");
+      }
       console.log(name, await metrics());
       if (mixed) {
         const { durations, callbacks, hidden, depth, shadowPasses } = await page.evaluate(
