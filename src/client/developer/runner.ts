@@ -6,7 +6,7 @@ import {
   stages,
   type Transition,
 } from "../../shared/benchmark.ts";
-import { composition } from "../../shared/developer.ts";
+import { composition, ordinarySpecies } from "../../shared/developer.ts";
 import type { ClientEvents, ServerEvents, SessionView } from "../../shared/protocol.ts";
 import type { Preferences } from "../ui/settings.ts";
 import { metadata } from "./export.ts";
@@ -19,7 +19,9 @@ type Result = ReturnType<StageSamples["finish"]> & {
   error: string | null;
   preparationMs: number;
   graphicsMs: number;
+  requested: ReturnType<typeof composition>;
   actual: ReturnType<typeof composition>;
+  attacksEnabled: boolean;
   initial: { x: number; z: number; wave: number; difficulty: string; players: number };
   diagnostics: Diagnostic[];
 };
@@ -129,6 +131,9 @@ export function runBenchmark(
   document.addEventListener("visibilitychange", () => check(performance.now()), {
     signal: abort.signal,
   });
+  window.addEventListener("resize", () => finish("Viewport changed during benchmark"), {
+    signal: abort.signal,
+  });
   document.addEventListener(
     "keydown",
     (event) => {
@@ -210,7 +215,18 @@ export function runBenchmark(
     const state = players[next.host]?.state;
     if (!state) return finish("Host missing");
     samples = new StageSamples();
+    const requested = composition([]);
+    requested.boss = stage.bosses;
+    for (let i = 0; i < stage.count - stage.bosses; i++) {
+      const species =
+        stage.species === "mixed"
+          ? (ordinarySpecies[(stage.seed + i) % ordinarySpecies.length] ?? "walker")
+          : stage.species;
+      requested[species]++;
+    }
     partial = {
+      requested,
+      attacksEnabled: next.development.attacks,
       stage,
       error: null,
       actual: composition(enemies),
@@ -225,8 +241,12 @@ export function runBenchmark(
         players: Object.keys(players).length,
       },
     };
-    if (enemies.length !== stage.count || partial.actual.boss !== stage.bosses)
-      return finish("Insufficient safe spawn sites");
+    if (
+      enemies.length !== stage.count ||
+      partial.actual.boss !== stage.bosses ||
+      ordinarySpecies.some((k) => requested[k] !== partial?.actual[k])
+    )
+      return finish("Insufficient safe spawn sites or composition mismatch");
     text.textContent = `Preparing ${stage.graphics} · ${stage.count} enemies`;
     try {
       await game.loaded;

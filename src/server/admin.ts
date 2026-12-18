@@ -40,21 +40,20 @@ export function adminGate(sessions: SessionManager, secure: boolean) {
     },
     bind(socket: Client, flush: () => void) {
       if (!localOwner(socket.request)) return;
-      let windowStart = 0,
-        commands = 0;
+      let previous = performance.now(),
+        credits = 10;
       socket.on("develop", (request) => {
         if (!socket.connected || !localOwner(socket.request) || !sessions.adminSession(socket.id))
           return;
         const now = performance.now();
-        if (now - windowStart >= 1000) {
-          windowStart = now;
-          commands = 0;
-        }
-        if (++commands > 6)
+        credits = Math.min(10, credits + (now - previous) * 0.006);
+        previous = now;
+        if (credits < 1)
           return socket.emit("developmentResult", {
             ok: false,
             message: "Too many requests. Wait one second.",
           });
+        credits--;
         const result = sessions.develop(socket.id, request);
         flush();
         socket.emit("developmentResult", result);

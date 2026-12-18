@@ -56,8 +56,8 @@ export function startGame(
     actorMs = 0,
     submitMs = 0;
   let timer: ReturnType<typeof gpuTimer> | undefined;
-  const disposal: { before?: typeof renderer.info.memory; after?: typeof renderer.info.memory } =
-    {};
+  const disposal: Record<"before" | "sceneReleased" | "after", typeof renderer.info.memory | null> =
+    { before: null, sceneReleased: null, after: null };
   const inspection: {
     live: boolean;
     frame?: (now: number) => void;
@@ -592,8 +592,9 @@ export function startGame(
     world.dispose();
     combat.dispose();
     actors.dispose();
-    disposal.after = { ...renderer.info.memory };
+    disposal.sceneReleased = { ...renderer.info.memory };
     renderer.dispose();
+    disposal.after = { ...renderer.info.memory };
     renderer.forceContextLoss();
     canvas.remove();
   }
@@ -762,7 +763,10 @@ export function startGame(
       disposal,
       hardware: () => hardware(renderer),
       resources: combat.resources,
-      resetMetrics: hideMetrics,
+      resetMetrics: () => {
+        hideMetrics();
+        perf.baseline(latest?.timing);
+      },
       inspect: () => ({
         ...perf.report(latest, settings.graphics, canvas),
         ...combat.workload(),

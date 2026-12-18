@@ -263,3 +263,41 @@ test("Brute strike pose cannot extend the server boundary on the damage tick", (
   advanceWalkers([inside], players, 23, 1);
   expect(player.combat.state.health).toBeLessThan(hp);
 });
+
+test("development fallback holds 240 bodies and 12 simultaneous corpses with limbs and contacts", () => {
+  const node = () => ({ append() {}, remove() {}, style: {} });
+  vi.stubGlobal("document", { createElement: node });
+  const scene = new T.Scene(),
+    camera = new T.PerspectiveCamera();
+  const h = walkers(scene, node() as unknown as HTMLElement, preferences());
+  const sim = new Simulation();
+  sim.start(["a"], 0);
+  const frame = sim.frame("case");
+  const state = { frozen: false, automatic: false, attacks: true, revision: 0 };
+  frame.enemies = Array.from({ length: 240 }, (_, i) => [i, "walker", 0, -500, 0, 80, "chase"]);
+  h.apply(frame, true, state);
+  h.draw(camera, 0);
+  expect(h.workload()).toMatchObject({
+    capacity: 252,
+    submitted: 240,
+    procedural: 240,
+    contacts: 240,
+    culled: 0,
+  });
+  frame.enemies.forEach((e) => {
+    e[0] += 240;
+  });
+  frame.tick++;
+  h.apply(frame, false);
+  h.draw(camera, 0.05);
+  expect(h.workload()).toMatchObject({
+    submitted: 240,
+    procedural: 252,
+    contacts: 252,
+    corpses: 12,
+  });
+  const batches = scene.children.filter((n) => n instanceof T.InstancedMesh);
+  expect(batches.filter((m) => m.count === 504 && m.instanceMatrix.count === 504)).toHaveLength(2);
+  h.dispose();
+  expect(scene.children).toHaveLength(0);
+});

@@ -92,3 +92,25 @@ test("safe distinct mixed placements and real removal under the development caps
   for (let t = 400; t <= 2000; t += 100) sim.update(t);
   expect(w.active.length).toBeGreaterThan(0);
 });
+
+test("every supported Ordinary uses a safe bounded placement and preserves clocks", () => {
+  for (const species of ["walker", "runner", "brute", "toxic"] as const) {
+    const sim = new Simulation();
+    sim.start(["a", "b"], 0);
+    sim.develop("a", { type: "reset" });
+    const before = sim.waves.run.ticks;
+    sim.develop("a", { type: "time", value: "night" });
+    expect(sim.waves.run.ticks).toBe(before);
+    expect(sim.develop("a", { ...spawn, species, placement: "around", count: 40 }).spawned).toBe(
+      40,
+    );
+    expect(sim.waves.active.every((e) => e.type === species && grid(species).clear(e, e))).toBe(
+      true,
+    );
+    sim.develop("a", { type: "clear" });
+    const result = sim.develop("a", { ...spawn, species, placement: "normal" });
+    expect(result.spawned).toBeGreaterThan(0);
+    expect(result.spawned).toBeLessThan(240);
+    expect(result.message).toMatch(/safe sites/);
+  }
+});

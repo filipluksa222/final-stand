@@ -49,6 +49,8 @@ export function monitor() {
     ticks = windowed(),
     corrections = windowed(),
     inputs = windowed();
+  let baseline: Frame["timing"];
+  const encoder = new TextEncoder();
   let bytes = 0,
     received = 0,
     firstSnapshot = 0,
@@ -62,6 +64,7 @@ export function monitor() {
     ack = 0,
     seq = 0;
   function reset() {
+    baseline = undefined;
     bytes = received = firstSnapshot = initialTick = latestTick = current = 0;
     previous = lastSnapshot = lastInput = ack = seq = 0;
     for (const samples of [frames, errors, offsets, acks, snapshots, ticks, corrections, inputs])
@@ -88,7 +91,7 @@ export function monitor() {
       }
       latestTick = frame.tick;
       received++;
-      bytes += new TextEncoder().encode(JSON.stringify(frame)).byteLength;
+      bytes += encoder.encode(JSON.stringify(frame)).byteLength;
     }
     if (lastSnapshot) snapshots.add(now - lastSnapshot);
     lastSnapshot = now;
@@ -108,6 +111,8 @@ export function monitor() {
     const { samples, mean, p95, p99, max, deviation } = frames.report();
     const span = (lastSnapshot - firstSnapshot) / 1000;
     const timing = frame?.timing;
+    const steps = (timing?.steps ?? 0) - (baseline?.steps ?? 0);
+    const elapsed = (timing?.elapsedMs ?? 0) - (baseline?.elapsedMs ?? 0);
     const snapshotHz = span > 0 ? (received - 1) / span : null;
     return {
       samples,
@@ -115,13 +120,14 @@ export function monitor() {
       p99Ms: p99,
       deviationMs: deviation,
       snapshotHz,
-      serverHz: timing?.elapsedMs
-        ? (1000 * timing.steps) / timing.elapsedMs
-        : span > 0
-          ? (latestTick - initialTick) / span
-          : null,
-      stepMs: timing?.steps ? timing.stepMs / timing.steps : null,
-      catchUpTicks: timing?.catchUp ?? null,
+      serverHz:
+        elapsed > 0
+          ? (1000 * steps) / elapsed
+          : span > 0
+            ? (latestTick - initialTick) / span
+            : null,
+      stepMs: timing && steps > 0 ? (timing.stepMs - (baseline?.stepMs ?? 0)) / steps : null,
+      catchUpTicks: timing ? timing.catchUp - (baseline?.catchUp ?? 0) : null,
       meanJsonBytes: received ? bytes / received : null,
       estimatedJsonBytesPerSecond: snapshotHz ? (snapshotHz * bytes) / received : null,
       fps: mean ? 1000 / mean : null,
@@ -148,5 +154,16 @@ export function monitor() {
       projectiles: frame?.projectiles.length,
     };
   }
-  return { reset, record, report, mean: frames.mean, input, snapshot, reconcile };
+  return {
+    baseline: (timing: Frame["timing"]) => {
+      baseline = timing;
+    },
+    reset,
+    record,
+    report,
+    mean: frames.mean,
+    input,
+    snapshot,
+    reconcile,
+  };
 }

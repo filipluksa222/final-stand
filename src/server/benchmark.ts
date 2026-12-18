@@ -12,6 +12,7 @@ export class Benchmark {
   round: number;
   running = false;
   stageDeadline = 0;
+  private earliestNext = 0;
   constructor(owner: string, host: string, list: Stage[], simulation: Simulation, now: number) {
     this.owner = owner;
     this.host = host;
@@ -55,10 +56,11 @@ export class Benchmark {
       this.running = true;
       this.simulation.start([], now);
       this.round = this.simulation.round;
-      this.stageDeadline = now + scheduledMs([stage]) + 15000;
+      this.earliestNext = now + scheduledMs([stage]);
+      this.stageDeadline = this.earliestNext + 15000;
       return "running";
     }
-    if (this.running && request.type === "next") {
+    if (this.running && request.type === "next" && now >= this.earliestNext) {
       if (++this.index === this.list.length) return "end";
       this.prepare(now);
       return "paused";

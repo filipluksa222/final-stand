@@ -1,11 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { stages, type Transition } from "../shared/benchmark.ts";
 import { config } from "../shared/config.ts";
-import {
-  type DevelopmentRequest,
-  type DevelopmentResult,
-  validRequest,
-} from "../shared/developer.ts";
+import type { DevelopmentRequest, DevelopmentResult } from "../shared/developer.ts";
 import type { SaveStatus } from "../shared/protocol.ts";
 import {
   type Action,
@@ -22,6 +18,7 @@ import {
 } from "../shared/protocol.ts";
 import { Benchmark } from "./benchmark.ts";
 import type { Boundary, Checkpoint } from "./checkpoint.ts";
+import { validRequest } from "./development.ts";
 import { Simulation } from "./simulation.ts";
 import type { TeamRun } from "./team.ts";
 import type { Rules } from "./waves.ts";

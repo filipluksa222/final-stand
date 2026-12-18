@@ -1,7 +1,11 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
+import { io } from "socket.io-client";
 import type { RunReport } from "../src/client/developer/runner.ts";
+import { config } from "../src/shared/config.ts";
+import type { SessionView } from "../src/shared/protocol.ts";
 import { test } from "./fixtures.ts";
+import { cookie } from "./profiles.ts";
 
 const evidence = process.env.DEV_EVIDENCE;
 test.use({ viewport: { width: 1120, height: 800 }, deviceScaleFactor: evidence ? 1 : 0.5 });
@@ -10,7 +14,7 @@ async function capture(page: Page, name: string) {
   mkdirSync(evidence, { recursive: true });
   await page.screenshot({ path: `${evidence}/${name}.jpg`, quality: 82 });
 }
-async function open(page: Page) {
+async function open(page: Page, turn = false) {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   page.on("console", (msg) => {
@@ -24,6 +28,25 @@ async function open(page: Page) {
   await page.getByRole("button", { name: "Singleplayer" }).click();
   await page.locator("#newGame").click();
   await expect(page.locator("body")).toHaveAttribute("data-phase", "running");
+  if (turn) {
+    await page.evaluate(() =>
+      window.dispatchEvent(new MouseEvent("mousemove", { buttons: 1, movementX: 785 })),
+    );
+    await page.mouse.down({ button: "right" });
+    await expect
+      .poll(() =>
+        page
+          .locator("#game canvas")
+          .evaluate(
+            (el) =>
+              Object.values<{ state: { yaw: number } }>(
+                Reflect.get(el, "snapshot").confirmed.players,
+              )[0]?.state.yaw,
+          ),
+      )
+      .toBeGreaterThan(1.3);
+    await page.mouse.up({ button: "right" });
+  }
   await page.keyboard.press("Escape");
   await page.locator("#adminEntry").click();
   await capture(page, "admin");
@@ -33,17 +56,48 @@ async function open(page: Page) {
 }
 test("paused tools, 240 mixed actors, Bosses, corpses and cleanup", async ({ page, server }) => {
   test.setTimeout(120000);
-  const errors = await open(page);
+  const movie = process.env.DEV_MOVIE;
+  if (movie) {
+    mkdirSync(movie, { recursive: true });
+    const cdp = await page.context().newCDPSession(page);
+    let frame = 0;
+    cdp.on("Page.screencastFrame", ({ sessionId, data, metadata }) => {
+      void cdp.send("Page.screencastFrameAck", { sessionId }).catch(() => {});
+      if (frame++ < 600)
+        writeFileSync(`${movie}/${metadata.timestamp}.jpg`, Buffer.from(data, "base64"));
+    });
+    await cdp.send("Page.startScreencast", { format: "jpeg", quality: 80 });
+  }
+  const errors = await open(page, !!evidence);
   const surface = page.locator("#game canvas");
   const workload = () => surface.evaluate((el) => Reflect.get(el, "metrics").workload);
   expect((await workload()).capacity).toBe(132);
+  // Same-origin local spectator, exercising the compiled server alongside the real host.
+  const guest = io(server.url, {
+    auth: { protocol: config.protocol },
+    transports: ["websocket"],
+    extraHeaders: { Cookie: await cookie(server.url), Origin: server.url },
+    reconnection: false,
+  });
+  try {
+    const observed = new Promise<SessionView>((resolve) => guest.once("session", resolve));
+    guest.emit("spectate");
+    const {
+      snapshot: { sessionId, round },
+    } = await observed;
+    guest.emit("develop", { sessionId, round, operation: { type: "reset" } });
+    await new Promise<void>((resolve) => guest.emit("latency", resolve));
+    expect(server.simulation().waves.development).toBeUndefined();
+  } finally {
+    guest.close();
+  }
   expect(server.simulation().waves.rules.caps).toEqual({ solo: 80, coop: 120 });
   await page.locator('[data-page="diagnostics"]').click();
   await expect(page.locator("#readings")).toContainText("Models");
   await expect(page.locator("#saveGame")).toBeEnabled();
   await page.locator('[data-page="manual"]').click();
   await page.locator("#reset").click();
-  await expect(page.locator("#testCount")).toContainText("0 active");
+  await expect(page.locator("#testCount")).toContainText(/^0 active/);
   await page.locator("#amounts").getByText("240", { exact: true }).click();
   await capture(page, "spawner");
   await page.locator("#mixed").click();
@@ -56,10 +110,31 @@ test("paused tools, 240 mixed actors, Bosses, corpses and cleanup", async ({ pag
   expect(w.contacts).toBe(w.submitted);
   expect(w.submitted).toBeGreaterThan(120);
   await capture(page, "horde");
+  if (evidence) {
+    await page.locator("#frozen").click();
+    await expect(page.locator("#frozen")).toHaveText("Resume AI");
+    await page.locator("#returnPause").click();
+    await page.locator("#resume").click();
+    await expect(page.locator("body")).toHaveAttribute("data-phase", "running");
+    await capture(page, "crowd");
+    await page.keyboard.press("Escape");
+    await page.locator("#adminEntry").click();
+    await page.locator("#developerEntry").click();
+    await page.locator("#frozen").click();
+    await expect(page.locator("#frozen")).toHaveText("Freeze AI");
+  }
   await page.locator("#kill").click();
   await expect.poll(async () => (await workload()).corpses).toBe(12);
   await page.locator("#clear").click();
   await expect.poll(async () => (await workload()).corpses).toBe(0);
+  await page.locator("#species").selectOption("walker");
+  await page.locator("#spawn").click();
+  await expect(page.locator("#testCount")).toContainText("walker 240");
+  const single = await workload();
+  expect(single.animated).toBeGreaterThan(132);
+  expect(single.animated).toBe(single.submitted);
+  await page.locator("#clear").click();
+  await expect(page.locator("#testCount")).toContainText(/^0 active/);
   await page.locator("#species").selectOption("boss");
   await page.locator("#devAmount").fill("4");
   await page.locator("#spawn").click();
@@ -72,6 +147,7 @@ test("paused tools, 240 mixed actors, Bosses, corpses and cleanup", async ({ pag
   await page.locator("#resume").click();
   await expect(page.locator("#liveMetrics")).toContainText("boss 4");
   await expect.poll(() => server.simulation().waves.active.some((e) => e.z > 8)).toBe(true);
+  await expect(page.locator("#liveMetrics")).toContainText(/Server [0-9]/);
   await capture(page, "bosses");
   await page.keyboard.press("Escape");
   await page.locator("#adminEntry").click();
@@ -79,7 +155,16 @@ test("paused tools, 240 mixed actors, Bosses, corpses and cleanup", async ({ pag
   await capture(page, "diagnostics");
   await page.locator('[data-page="manual"]').click();
   await page.locator("#reset").click();
-  await expect(page.locator("#testCount")).toContainText("0 active");
+  await expect(page.locator("#testCount")).toContainText(/^0 active/);
+  const handle = await surface.elementHandle();
+  await page.locator("#returnPause").click();
+  await page.locator("#returnMenu").click();
+  await expect(surface).toHaveCount(0);
+  const disposal = await handle?.evaluate((el) => Reflect.get(el, "metrics").disposal);
+  expect(disposal.before.geometries).toBeGreaterThan(disposal.after.geometries);
+  expect(disposal.after.textures).toBe(0);
+  expect(disposal.after.geometries).toBe(0);
+  if (evidence) writeFileSync(`${evidence}/disposal.json`, JSON.stringify(disposal, null, 2));
   expect(errors).toEqual([]);
 });
 async function download(page: Page, format: "json" | "csv") {
