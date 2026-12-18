@@ -396,6 +396,40 @@ export function walkers(
     clear,
     dispose,
     loaded: models?.ready ?? Promise.resolve(),
+    resources() {
+      let geometryBytes = 0,
+        paletteBytes = 0,
+        instanceBytes = parts.reduce((n, p) => n + p.instanceMatrix.array.byteLength, 0);
+      for (const key of ordinary) {
+        const bytes = models?.assets.get(key)?.bytes();
+        if (bytes) {
+          geometryBytes += bytes.geometry;
+          paletteBytes += bytes.poses;
+          instanceBytes += bytes.instances;
+        }
+      }
+      const transfers = ordinary.map((key) => {
+        const url = new URL(`/enemies/${key}.glb`, location.origin);
+        const timing = performance.getEntriesByName(url.href, "resource").at(-1) as
+          | PerformanceResourceTiming
+          | undefined;
+        return {
+          key,
+          transferBytes: timing?.transferSize ?? null,
+          durationMs: timing?.duration ?? null,
+        };
+      });
+      return {
+        geometryBytes,
+        paletteBytes,
+        instanceBytes,
+        textureBytes: models?.assets.textureBytes() ?? 0,
+        transfers,
+        loaded: ordinary.filter((key) => models?.assets.get(key)),
+        failed: [...(models?.assets.failed ?? [])],
+        fallback: !!models?.assets.failed.size,
+      };
+    },
     workload: () => ({
       submitted,
       culled: actors.size - submitted,

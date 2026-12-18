@@ -20,6 +20,10 @@ function windowed(size = 600) {
     return {
       samples: sample.length,
       mean: mean(),
+      deviation: sample.length
+        ? Math.sqrt(sample.reduce((s, t) => s + (t - (mean() ?? 0)) ** 2, 0) / sample.length)
+        : null,
+      p99: sample[Math.ceil(sample.length * 0.99) - 1] ?? null,
       p95: sample[Math.ceil(sample.length * 0.95) - 1] ?? null,
       max: sample.at(-1) ?? null,
     };
@@ -45,6 +49,12 @@ export function monitor() {
     ticks = windowed(),
     corrections = windowed(),
     inputs = windowed();
+  let bytes = 0,
+    received = 0,
+    firstSnapshot = 0,
+    initialTick = 0,
+    latestTick = 0,
+    current = 0;
   const sent = new Float64Array(config.historyLimit);
   let previous = 0,
     lastSnapshot = 0,
@@ -52,12 +62,16 @@ export function monitor() {
     ack = 0,
     seq = 0;
   function reset() {
+    bytes = received = firstSnapshot = initialTick = latestTick = current = 0;
     previous = lastSnapshot = lastInput = ack = seq = 0;
     for (const samples of [frames, errors, offsets, acks, snapshots, ticks, corrections, inputs])
       samples.reset();
   }
   function record(time: number) {
-    if (previous && time > previous) frames.add(time - previous);
+    if (previous && time > previous) {
+      current = time - previous;
+      frames.add(current);
+    }
     previous = time;
   }
   function input(id: number, now: number) {
@@ -66,7 +80,16 @@ export function monitor() {
     seq = id;
     sent[id % sent.length] = now;
   }
-  function snapshot(now: number, interval?: number) {
+  function snapshot(now: number, interval?: number, frame?: Frame) {
+    if (frame) {
+      if (!received) {
+        firstSnapshot = now;
+        initialTick = frame.tick;
+      }
+      latestTick = frame.tick;
+      received++;
+      bytes += new TextEncoder().encode(JSON.stringify(frame)).byteLength;
+    }
     if (lastSnapshot) snapshots.add(now - lastSnapshot);
     lastSnapshot = now;
     if (interval) ticks.add(interval);
@@ -82,9 +105,25 @@ export function monitor() {
     ack = id;
   }
   function report(frame: Frame | undefined, graphics: Graphics, canvas: HTMLCanvasElement) {
-    const { samples, mean, p95, max } = frames.report();
+    const { samples, mean, p95, p99, max, deviation } = frames.report();
+    const span = (lastSnapshot - firstSnapshot) / 1000;
+    const timing = frame?.timing;
+    const snapshotHz = span > 0 ? (received - 1) / span : null;
     return {
       samples,
+      currentFps: current ? 1000 / current : null,
+      p99Ms: p99,
+      deviationMs: deviation,
+      snapshotHz,
+      serverHz: timing?.elapsedMs
+        ? (1000 * timing.steps) / timing.elapsedMs
+        : span > 0
+          ? (latestTick - initialTick) / span
+          : null,
+      stepMs: timing?.steps ? timing.stepMs / timing.steps : null,
+      catchUpTicks: timing?.catchUp ?? null,
+      meanJsonBytes: received ? bytes / received : null,
+      estimatedJsonBytesPerSecond: snapshotHz ? (snapshotHz * bytes) / received : null,
       fps: mean ? 1000 / mean : null,
       meanMs: mean,
       p95Ms: p95,

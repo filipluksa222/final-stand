@@ -160,7 +160,19 @@ function batch(scene: T.Scene, asset: GLTF, parts: Part[], limit: number, capaci
       }
     },
     count: () => count,
-    capacity: () => capacity,
+    bytes() {
+      let geometry = 0;
+      for (const group of groups) {
+        geometry += group.geometry.index?.array.byteLength ?? 0;
+        for (const a of Object.values(group.geometry.attributes))
+          if (a !== poses) geometry += a.array.byteLength;
+      }
+      return {
+        geometry,
+        poses: palette.image.data?.byteLength ?? 0,
+        instances: poses.array.byteLength + groups.length * capacity * 64,
+      };
+    },
     begin() {
       count = 0;
       outline?.hide();

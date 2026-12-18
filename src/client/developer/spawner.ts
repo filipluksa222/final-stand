@@ -15,7 +15,7 @@ export const spawnerMarkup = `
 <label>Species<select id="species"><option value="mixed">Mixed Horde</option></select></label>
 <label>Placement<select id="site"><option value="front">In front of player</option><option value="around">Around player</option><option value="normal">Normal spawn sites</option></select></label>
 <label>Seed<input id="seed" type="number" min="1" max="2147483646" value="301" required></label>
-<label>Requested<input id="amount" type="number" min="1" max="240" value="40" required></label>
+<label>Requested<input id="devAmount" type="number" min="1" max="240" value="40" required></label>
 <div id="amounts"></div>
 <button id="spawn" class="primary">Spawn selected</button>
 <div class="devPair"><button id="oneBoss">Spawn one Boss</button><button id="mixed">Spawn mixed horde</button></div></section>
@@ -29,7 +29,7 @@ export const spawnerMarkup = `
 export function spawner(panel: HTMLDialogElement, send: (op: Operation) => void) {
   const node = <T extends HTMLElement = HTMLElement>(id: string) =>
     panel.querySelector<T>(`#${id}`) as T;
-  const amount = node<HTMLInputElement>("amount"),
+  const amount = node<HTMLInputElement>("devAmount"),
     seed = node<HTMLInputElement>("seed"),
     species = node<HTMLSelectElement>("species");
   for (const name of [...ordinarySpecies, "boss"])

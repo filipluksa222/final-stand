@@ -162,6 +162,7 @@ export class Simulation {
   private combatRandom: () => number;
   private previousTick = 0;
   private tickIntervalMs = 0;
+  private timing = { steps: 0, elapsedMs: 0, stepMs: 0, catchUp: 0 };
   constructor(rules?: Rules, random = gameplayRandom()) {
     this.waves = new Waves(rules, random);
     this.random = random;
@@ -297,6 +298,7 @@ export class Simulation {
     this.round++;
     this.roundStart = this.tick;
     this.last = this.previousTick = now;
+    if (this.waves.development) this.timing = { steps: 0, elapsedMs: 0, stepMs: 0, catchUp: 0 };
     this.fraction = 0;
   }
   clearInput() {
@@ -671,6 +673,7 @@ export class Simulation {
     const previous = this.tick;
     this.fraction = advance(this.fraction, elapsed, () => {
       if (this.over) return;
+      const start = this.waves.development ? performance.now() : 0;
       this.tick++;
       const phase = this.waves.run.phase;
       const difficulty = this.waves.run.difficulty;
@@ -774,9 +777,15 @@ export class Simulation {
         this.field.clearLoot();
       }
       this.resolveLives();
+      if (this.waves.development) this.timing.stepMs += performance.now() - start;
       if (phase === "active" && this.waves.run.shopping) this.validateShoppers();
     });
     if (this.tick !== previous) {
+      if (this.waves.development) {
+        this.timing.steps += this.tick - previous;
+        this.timing.elapsedMs += now - this.previousTick;
+        this.timing.catchUp += this.tick - previous - 1;
+      }
       this.tickIntervalMs = (now - this.previousTick) / (this.tick - previous);
       this.previousTick = now;
     }
@@ -840,6 +849,7 @@ export class Simulation {
         warning = enemy;
     return {
       sessionId,
+      ...(this.waves.development ? { timing: { ...this.timing } } : {}),
       tickIntervalMs: Math.round(this.tickIntervalMs * 100) / 100,
       round: this.round,
       tick: this.tick,

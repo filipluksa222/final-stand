@@ -261,6 +261,7 @@ export function combatView(
     };
   }
   return {
+    resources: horde.resources,
     workload: horde.workload,
     loaded: horde.loaded,
     diagnostics: horde.diagnostics,

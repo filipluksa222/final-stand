@@ -105,6 +105,7 @@ export interface Run {
 }
 export interface Snapshot {
   tickIntervalMs?: number;
+  timing?: { steps: number; elapsedMs: number; stepMs: number; catchUp: number };
   sessionId: string;
   round: number;
   tick: number;

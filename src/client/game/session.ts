@@ -2,12 +2,14 @@ import * as T from "three";
 import { pitchLimits } from "../../shared/aim.ts";
 import { effective, weapons } from "../../shared/combat.ts";
 import { config } from "../../shared/config.ts";
+import { composition } from "../../shared/developer.ts";
 import type { Receipt, Transaction } from "../../shared/economy.ts";
 import { displaced, kick, preview, spread, steady } from "../../shared/handling.ts";
 import { advance, angleDelta, movement, spawn, staminaLimit } from "../../shared/movement.ts";
 import type { Command, Frame, Intent, Member, Run, SessionView } from "../../shared/protocol.ts";
 import { soundtrack } from "../audio/events.ts";
 import type { Mixer } from "../audio/mixer.ts";
+import { gpuTimer, hardware } from "../developer/hardware.ts";
 import { landscape } from "../rendering/arena.ts";
 import { combatView } from "../rendering/combat.ts";
 import { flashlight } from "../rendering/flashlight.ts";
@@ -48,7 +50,14 @@ export function startGame(
   const renderer = new T.WebGLRenderer({ stencil: true, antialias: settings.graphics === "high" });
   renderer.shadowMap.enabled = !!quality[settings.graphics].shadow;
   const canvas = renderer.domElement;
+  let priorAim: { yaw: number; pitch: number } | undefined;
   let benchmarking = false;
+  let callbackMs = 0,
+    actorMs = 0,
+    submitMs = 0;
+  let timer: ReturnType<typeof gpuTimer> | undefined;
+  const disposal: { before?: typeof renderer.info.memory; after?: typeof renderer.info.memory } =
+    {};
   const inspection: {
     live: boolean;
     frame?: (now: number) => void;
@@ -68,6 +77,7 @@ export function startGame(
     pendingTick = 0;
   function hideMetrics() {
     perf.reset();
+    timer?.reset();
     nextDisplay = 0;
     if (readout.textContent) readout.textContent = "";
     ping.hidden = settings.performance;
@@ -255,6 +265,7 @@ export function startGame(
       calls: renderer.info.render.calls,
       triangles: renderer.info.render.triangles,
       ...renderer.info.memory,
+      disposal,
       disposed,
     }),
   });
@@ -302,6 +313,7 @@ export function startGame(
   }
   function draw(dt: number) {
     if (!player || defeat) return;
+    const actorsStart = inspection.live ? performance.now() : 0;
     const root = player.root;
     actors.animate(performance.now(), dt);
     const state = actors.pose(local) ?? prediction.state;
@@ -353,7 +365,20 @@ export function startGame(
     }
     actors.draw(camera, paused);
     combat.draw(camera, dt);
-    renderer.render(scene, camera);
+    if (!inspection.live || paused) {
+      renderer.render(scene, camera);
+      return;
+    }
+    actorMs = performance.now() - actorsStart;
+    timer ??= gpuTimer(renderer.getContext() as WebGL2RenderingContext);
+    timer.begin();
+    const submit = performance.now();
+    try {
+      renderer.render(scene, camera);
+    } finally {
+      timer.end();
+    }
+    submitMs = performance.now() - submit;
   }
   function frameLoop(time: number) {
     if (paused || disposed) return;
@@ -363,6 +388,7 @@ export function startGame(
     last = time;
     remainder = advance(remainder, dt, tick);
     draw(dt);
+    if (inspection.live) callbackMs = performance.now() - start;
     inspection.frame?.(start);
   }
   function resize() {
@@ -481,6 +507,11 @@ export function startGame(
   }
   function sync(view: SessionView, id: string) {
     benchmarking = view.development?.stage !== undefined;
+    if (benchmarking) priorAim ??= { yaw: input.yaw, pitch: keys.pitch };
+    else if (priorAim) {
+      keys.resetAim(priorAim.yaw, priorAim.pitch);
+      priorAim = undefined;
+    }
     const time = view.development?.time;
     skyTime =
       time === "day" ? 150 * config.targetHz : time === "night" ? 600 * config.targetHz : undefined;
@@ -534,7 +565,7 @@ export function startGame(
     confirmed = sample.state;
     const now = performance.now();
     if ((diagnostic || inspection.live) && !document.hidden)
-      perf.snapshot(now, frame.tickIntervalMs);
+      perf.snapshot(now, frame.tickIntervalMs, inspection.live ? frame : undefined);
     if (ui.watching || sample.stun) prediction.reset(sample);
     else if (alive) {
       const old = prediction.state;
@@ -555,11 +586,13 @@ export function startGame(
     if (deathFrame !== undefined) cancelAnimationFrame(deathFrame);
     events.abort();
     release();
+    disposal.before = { ...renderer.info.memory };
     shop.dispose();
     light.dispose();
     world.dispose();
     combat.dispose();
     actors.dispose();
+    disposal.after = { ...renderer.info.memory };
     renderer.dispose();
     renderer.forceContextLoss();
     canvas.remove();
@@ -726,6 +759,10 @@ export function startGame(
       loaded: combat.loaded,
       configure,
       inspection,
+      disposal,
+      hardware: () => hardware(renderer),
+      resources: combat.resources,
+      resetMetrics: hideMetrics,
       inspect: () => ({
         ...perf.report(latest, settings.graphics, canvas),
         ...combat.workload(),
@@ -733,7 +770,12 @@ export function startGame(
         calls: renderer.info.render.calls,
         triangles: renderer.info.render.triangles,
         pingMs: ui.ping() ?? null,
-        failed: combat.diagnostics().failed,
+        species: composition(latest?.enemies ?? []),
+        sky: skyTime === undefined ? "cycle" : skyTime === 150 * config.targetHz ? "day" : "night",
+        callbackMs: callbackMs || null,
+        actorMs: actorMs || null,
+        submitMs: submitMs || null,
+        gpuMs: timer?.read() ?? null,
         fov: camera.fov,
         yaw: input.yaw,
         pitch: keys.pitch,

@@ -33,6 +33,14 @@ export class EnemyAssets<Model extends { dispose(): void }> {
   private models = new Map<Variant, Model>();
   readonly failed = new Set<Variant>();
 
+  textureBytes() {
+    let bytes = 0;
+    for (const t of this.textures.values()) {
+      const image = t.image as { width: number; height: number };
+      bytes += image.width * image.height * 4;
+    }
+    return bytes;
+  }
   get(key: Variant) {
     return this.models.get(key);
   }

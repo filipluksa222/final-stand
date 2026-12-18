@@ -9,6 +9,7 @@ import {
 import { composition } from "../../shared/developer.ts";
 import type { ClientEvents, ServerEvents, SessionView } from "../../shared/protocol.ts";
 import type { Preferences } from "../ui/settings.ts";
+import { metadata } from "./export.ts";
 import { StageSamples } from "./statistics.ts";
 
 export type Game = ReturnType<typeof import("../game/session.ts").startGame>;
@@ -22,7 +23,11 @@ type Result = ReturnType<StageSamples["finish"]> & {
   initial: { x: number; z: number; wave: number; difficulty: string; players: number };
   diagnostics: Diagnostic[];
 };
-export interface RunReport {
+export interface RunReport extends ReturnType<typeof metadata> {
+  hardware: ReturnType<Game["hardware"]>;
+  resources: ReturnType<Game["resources"]>;
+  disposal: Game["disposal"];
+  labels: Record<string, string>;
   timestamp: string;
   plan: Plan;
   results: Result[];
@@ -35,12 +40,18 @@ export function runBenchmark(
   settings: Preferences,
   plan: Plan,
   initial: SessionView,
+  labels: Record<string, string>,
   done: (report: RunReport) => void,
 ) {
   const list = stages(plan),
     original = settings.graphics,
     live = game.inspection.live;
   const report: RunReport = {
+    ...metadata(),
+    labels,
+    hardware: game.hardware(),
+    resources: game.resources(),
+    disposal: game.disposal,
     plan,
     timestamp: new Date().toISOString(),
     results: [],
@@ -129,28 +140,33 @@ export function runBenchmark(
   game.inspection.lost = () => finish("WebGL context lost");
   game.inspection.frame = (now) => {
     if (waiting || !partial || finished) return;
-    if (last && now - last > 10000) {
-      samples.push(now, partial.stage.warmup, partial.stage.measure);
-      finish("Prolonged frame stall");
-      return;
-    }
-    if (!check(now)) return;
+    if (document.hidden) return finish("Background tab · interrupted");
+    const stalled = last && now - last > 10000;
+    if (!stalled && !check(now)) return;
     const fps = last ? 1000 / (now - last) : null;
     last = now;
     const { stage } = partial;
+    const warming = samples.phase === "warm-up";
     try {
       samples.push(now, stage.warmup, stage.measure);
     } catch {
       finish("Frame sample limit");
       return;
     }
-    if (samples.phase !== "warm-up" && (now >= sampleAt || samples.phase === "complete")) {
+    if (stalled) return finish("Prolonged frame stall");
+    const boundary = warming && samples.phase === "measurement";
+    if (boundary) game.resetMetrics();
+    if (
+      !boundary &&
+      samples.phase !== "warm-up" &&
+      (now >= sampleAt || samples.phase === "complete")
+    ) {
       const reading = game.inspect();
       if (reading.enemies !== stage.count) {
         finish("Active count changed");
         return;
       }
-      partial.diagnostics.push(reading);
+      if (partial.diagnostics.length < 160) partial.diagnostics.push(reading);
       sampleAt = now + 500;
     }
     if (now >= display) {
@@ -221,9 +237,10 @@ export function runBenchmark(
         game.configure();
       }
       partial.graphicsMs = performance.now() - before;
+      report.resources = game.resources();
       const ready = game.inspect();
       if (
-        ready.failed.length ||
+        report.resources.failed.length ||
         ready.enemies !== stage.count ||
         ready.graphics !== stage.graphics ||
         ready.submitted + ready.culled !== stage.count
