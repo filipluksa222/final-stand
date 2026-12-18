@@ -177,7 +177,21 @@ export function walkers(
   const actors = new Map<number, ReturnType<typeof create>>();
   const fallen: { pose: Pose; age: number; speed: number }[] = [];
   let targets: Enemy[] = [];
+  let round = -1,
+    tick = -1,
+    session = "";
+
   function apply(frame: Frame, reset: boolean) {
+    const same = round === frame.round && session === frame.sessionId;
+    const resume = reset && same && tick === frame.tick;
+    if (!same || (reset && !resume)) {
+      for (const a of actors.values()) a.label.remove();
+      actors.clear();
+      fallen.length = 0;
+    }
+    round = frame.round;
+    tick = frame.tick;
+    session = frame.sessionId;
     ground.apply(frame, reset);
     highlighted = finalEnemy(frame)?.[0];
     if (highlighted === undefined) outline.hide();
@@ -205,14 +219,16 @@ export function walkers(
     for (const e of targets) {
       const a = actors.get(e.id) ?? create(e.id);
       actors.set(e.id, a);
-      if (reset) {
-        a.buffer = new RemoteBuffer<Pose>();
-        a.pose = undefined;
-        a.recent = 0;
-        a.motion = new EnemyMotion(e.id);
-      }
-      a.buffer.push({ ...e, tick: frame.tick }, performance.now());
-      if (a.pose && e.health < a.meter.value) a.recent = 1.6;
+      if (reset) a.buffer = new RemoteBuffer<Pose>();
+      const sample = { ...e, tick: frame.tick };
+      a.buffer.push(sample, performance.now());
+      if (
+        e.type === "boss"
+          ? !reset && a.pose && e.health < a.meter.value
+          : a.motion.observe(e, frame.tick, reset)
+      )
+        a.recent = 1.6;
+      a.pose ??= sample;
       if (a.meter.value !== e.health || reset) {
         a.meter.max = enemyHealth(e.type, frame.run.wave, frame.run.difficulty);
         a.meter.value = e.health;
@@ -295,7 +311,8 @@ export function walkers(
     for (const [id, a] of actors) {
       const p = a.buffer.sample(now);
       if (!p) continue;
-      if (p.type !== "boss") a.motion.advance(p.type, a.pose, p, dt);
+      if (p.type !== "boss")
+        a.motion.advance(p.type, a.pose, p, dt, models?.assets.get(p.type)?.clips);
       a.pose = p;
       a.phase += dt * styles[p.type].tempo;
       a.recent = Math.max(0, a.recent - dt);
@@ -337,8 +354,7 @@ export function walkers(
   }
   function clear() {
     outline.hide();
-    fallen.length = 0;
-    for (const a of actors.values()) a.recent = 0;
+    // The session stops drawing while paused. Keep this tick frozen for resume.
   }
   function dispose() {
     models?.dispose();
@@ -346,6 +362,7 @@ export function walkers(
     ground.dispose();
     for (const a of actors.values()) a.label.remove();
     actors.clear();
+    fallen.length = 0;
     targets = [];
     for (const part of parts) {
       scene.remove(part);
