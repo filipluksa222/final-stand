@@ -2,6 +2,10 @@
 
 **0.9.5 Enemy Evolution visual review.** Elite Walker V2 is the approved reference. Elite Runner, Brute and Toxic await owner visual approval. These standalone prototypes leave the 0.9.4.1 game unchanged.
 
+[**Review all four faces in low light**](eyes.webp) · [Walker portrait](../walker-motion/elite-face.webp) · [Walker full body](../walker-motion/elite-full.webp) · [Walker at 5 and 10 m](../walker-motion/elite-night.webp)
+
+The owner requested bright crimson, subtly emissive eyes on all four Elites. Only the eye treatment changed. Walker retains its dedicated Ember material. The other three use one additional group each to separate the eyes from enamel on the teeth and clothing. No new texture or light is required. The GLBs emit red directly. The stills and showcase add a small [review-only halo](../elite-tools/glow.js) around saturated red highlights. The individual motion reels and GIFs remain pre-revision movement references. Use the showcase and face studies for eye approval.
+
 [All eight at matched scale](all.webp) · [Four Elites](elite.webp) · [Low light](night.webp) · [Seven-action showcase](showcase.mp4) · [Mixed instances](mixed.png)
 
 ![All eight variants, Ordinary on the left of each pair](all.webp)
@@ -10,10 +14,10 @@ The [studio](lineup.js) loads the eight animated GLBs at their authored scale. T
 
 | Species                              | Ordinary vs Elite                       | Animated Elite                    | Motion                                                                   | Triangles | Joints | Groups | GLB bytes |
 | ------------------------------------ | --------------------------------------- | --------------------------------- | ------------------------------------------------------------------------ | --------: | -----: | -----: | --------: |
-| [Walker](../walker-motion/README.md) | [Pair](walker.webp)                     | [GLB](../walker-motion/elite.glb) | [Reel](../walker-motion/motion.mp4) · [GIF](../walker-motion/motion.gif) |     5,892 |     19 |      8 | 2,600,356 |
-| [Runner](../elite-runner/README.md)  | [Pair](../elite-runner/comparison.webp) | [GLB](../elite-runner/elite.glb)  | [Reel](../elite-runner/motion.mp4) · [GIF](../elite-runner/motion.gif)   |     5,810 |     20 |      6 | 2,797,420 |
-| [Brute](../elite-brute/README.md)    | [Pair](../elite-brute/comparison.webp)  | [GLB](../elite-brute/elite.glb)   | [Reel](../elite-brute/motion.mp4) · [GIF](../elite-brute/motion.gif)     |     5,998 |     20 |      6 | 2,898,832 |
-| [Toxic](../elite-toxic/README.md)    | [Pair](../elite-toxic/comparison.webp)  | [GLB](../elite-toxic/elite.glb)   | [Reel](../elite-toxic/motion.mp4) · [GIF](../elite-toxic/motion.gif)     |     5,960 |     21 |      6 | 2,836,608 |
+| [Walker](../walker-motion/README.md) | [Pair](walker.webp)                     | [GLB](../walker-motion/elite.glb) | [Reel](../walker-motion/motion.mp4) · [GIF](../walker-motion/motion.gif) |     5,892 |     19 |      8 | 2,600,372 |
+| [Runner](../elite-runner/README.md)  | [Pair](../elite-runner/comparison.webp) | [GLB](../elite-runner/elite.glb)  | [Reel](../elite-runner/motion.mp4) · [GIF](../elite-runner/motion.gif)   |     5,810 |     20 |      7 | 2,799,020 |
+| [Brute](../elite-brute/README.md)    | [Pair](../elite-brute/comparison.webp)  | [GLB](../elite-brute/elite.glb)   | [Reel](../elite-brute/motion.mp4) · [GIF](../elite-brute/motion.gif)     |     5,998 |     20 |      7 | 2,900,432 |
+| [Toxic](../elite-toxic/README.md)    | [Pair](../elite-toxic/comparison.webp)  | [GLB](../elite-toxic/elite.glb)   | [Reel](../elite-toxic/motion.mp4) · [GIF](../elite-toxic/motion.gif)     |     5,960 |     21 |      7 | 2,838,208 |
 
 ## What to inspect
 
@@ -26,15 +30,16 @@ The new [Runner](../elite-runner/bite.mp4), [Brute](../elite-brute/bite.mp4) and
 
 ## Mixed rendering check
 
-The [smoke test](mixed.js) used Chromium 156 and ANGLE SwiftShader at Low with four instances of each Elite. The [existing crowd helper](../walker-motion/crowd.js) built one pose texture per variant. All seven sampled actions submitted 26 draws and 94,640 triangles per frame. WebGL reported no errors or context loss. The [recorded counts](mixed.json) went from 0 geometries and 1 renderer texture to 26 geometries and 21 textures, then returned to baseline on release.
+The [smoke test](mixed.js) used Chromium 156 and ANGLE SwiftShader at Low with four instances of each Elite. The [existing crowd helper](../walker-motion/crowd.js) built one pose texture per variant. All seven sampled actions submitted 29 draws and 94,640 triangles per frame. WebGL reported no errors or context loss. The [recorded counts](mixed.json) went from 0 geometries and 1 renderer texture to 29 geometries and 21 textures, then returned to baseline on release.
 
 The check samples each action once across staggered instances. It does not measure full-capacity gameplay, hardware FPS or one-shot state management. Physical GPU and LAN validation remain pending until December 19, 2026.
 
 ## Reproduce
 
-From this directory use Node 24, the installed repository lockfile, Chromium and FFmpeg with libx264. Override the Chromium path with `CHROMIUM`. The [capture script](capture.mjs) starts a temporary loopback Vite server and writes only the review outputs here. The lab adapter exposes the original Walker graphics and disposal helpers in memory. All source GLBs are read-only inputs.
+From this directory use Node 24, the installed repository lockfile, Chromium and FFmpeg with libx264. Override the Chromium path with `CHROMIUM`. To reapply the material in an existing animated Elite directory, back up hand edits and run `blender -b elite.blend --python-exit-code 1 -P ../elite-tools/eyes.py` there. This saves the scene and re-exports its GLB without rebaking actions. The [capture script](capture.mjs) starts a temporary loopback Vite server and writes the collection studies here and the Walker portrait set under `walker-motion`. The lab adapter exposes the original Walker graphics and disposal helpers in memory. All source GLBs are read-only inputs.
 
 ```sh
+node capture.mjs portrait
 node capture.mjs stills
 node capture.mjs reel
 node capture.mjs mixed

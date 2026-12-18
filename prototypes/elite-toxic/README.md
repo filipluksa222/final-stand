@@ -12,6 +12,8 @@ Two catches interrupt Idle. Walk lists to one side. Run uses a shorter cycle at 
 
 ## Visual review
 
+The owner requested bright red eyes that glow subtly in darkness. A dedicated emissive material isolates them from the teeth and clothing. No other visual redesign was made. Review the [dark portraits](../elite-collection/eyes.webp), facial motion below and [updated showcase](../elite-collection/showcase.mp4). The individual movement reel and GIF predate the eye revision.
+
 [Full body](full.webp) · [Front](front.webp) · [Side](side.webp) · [Rear](rear.webp) · [Three-quarter](three-quarter.webp) · [Face](face.webp) · [Low light](night.webp) · [Instanced Run](instance.png)
 
 The lips follow the edges of an opening cut through the face. The recessed walls darken behind short, uneven teeth. A separate jaw carries the chin and lower row. The [three-angle study](bite.mp4) samples Idle and Attack at 8 fps with the impact frame included. The lower row shows the same poses about five metres away with a 65° vertical field of view.
@@ -39,16 +41,16 @@ Measure stance against backward belt travel at 2.2 m/s for both gaits, using the
 
 ## Geometry and Chromium checks
 
-One skinned mesh, 5,960 triangles, 21 joints, 6 material groups and 2,836,608 GLB bytes. Four packed 512² maps reuse the project's skin and cotton color and normal pairs. Vertex colors carry local pigmentation.
+One skinned mesh, 5,960 triangles, 21 joints, 7 material groups and 2,838,208 GLB bytes. Four packed 512² maps reuse the project's skin and cotton color and normal pairs. Vertex colors carry local pigmentation.
 
 [Walker lab measurements](measurements.json) used Chromium 156.0.8078.79 with ANGLE SwiftShader, eight warmups and eight timed samples per case. Synchronized time includes blocking readback. Payload estimates include attributes, mipmaps and the pose palette, excluding driver overhead.
 
 | Preset | Actors | Buffer    | Draws | Triangles | Buffer bytes | Texture bytes | Mean submission / sync (ms) |
 | ------ | -----: | --------- | ----: | --------: | -----------: | ------------: | --------------------------: |
-| High   |      1 | 960 × 540 |     6 |     5,960 |      462,568 |     5,949,904 |               0.337 / 13.60 |
-| Low    |     16 | 691 × 388 |     6 |    95,360 |      468,388 |     5,949,904 |               0.500 / 58.19 |
+| High   |      1 | 960 × 540 |     7 |     5,960 |      462,632 |     5,949,904 |               0.437 / 11.70 |
+| Low    |     16 | 691 × 388 |     7 |    95,360 |      469,412 |     5,949,904 |               0.475 / 61.57 |
 
-Both passed WebGL error and context checks. Geometries/textures went from 0/1 to 6/6 and back to 0/1 after disposal. The remaining lookup belongs to the renderer. Software measurements cannot establish hardware FPS. Physical GPU and LAN validation remain pending until December 19, 2026.
+Both passed WebGL error and context checks. Geometries/textures went from 0/1 to 7/6 and back to 0/1 after disposal. The remaining lookup belongs to the renderer. Software measurements cannot establish hardware FPS. Physical GPU and LAN validation remain pending until December 19, 2026.
 
 ## Reproduce
 

@@ -252,6 +252,8 @@ def bake(directory,rig,body,stride):
     scene.frame_set(1)
     scene.frame_end = motion.LENGTH['Idle']
     scene.render.filepath = '//elite-render.png'
+    from eyes import assign
+    assign(body)
     # Show pigment in Blender. Restore the original node links on export,
     # since glTF already multiplies the base color by COLOR_0.
     for mat in body.data.materials:
@@ -273,28 +275,5 @@ def bake(directory,rig,body,stride):
         tree.links.new(mix.outputs[0],base)
     bpy.ops.wm.save_as_mainfile(filepath=str(directory/'elite.blend'),compress=True)
 
-    rig = body.find_armature()
-    bpy.ops.object.select_all(action='DESELECT')
-    body.select_set(True)
-    rig.select_set(True)
-    bpy.context.view_layer.objects.active = rig
-
-    # glTF already applies COLOR_0. Bypass the Blender preview multiply
-    # without changing the saved file. Preserve the underlying map or tint.
-    for mat in body.data.materials:
-        tree = mat.node_tree
-        base = tree.nodes['Principled BSDF'].inputs['Base Color']
-        mix = base.links[0].from_node
-        assert mix.type == 'MIX_RGB' and mix.blend_type == 'MULTIPLY'
-        tree.links.remove(base.links[0])
-        if mix.inputs[1].links:
-            tree.links.new(mix.inputs[1].links[0].from_socket,base)
-        else:
-            base.default_value = mix.inputs[1].default_value
-    # Blender actions start on frame 1. Three.js measures duration from zero.
-    bpy.ops.export_scene.gltf(
-        filepath=str(directory/'elite.glb'), use_selection=True,
-        export_vertex_color='ACTIVE', export_all_vertex_colors=True,
-        export_animation_mode='ACTIONS', export_anim_slide_to_zero=True,
-        export_frame_range=False, export_force_sampling=True, export_animations=True,
-        export_optimize_animation_size=True, export_skins=True)
+    from eyes import export
+    export(body, directory)

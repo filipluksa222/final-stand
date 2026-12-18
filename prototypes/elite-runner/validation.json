@@ -2,12 +2,12 @@
   "source_reopened": true,
   "finite_geometry": true,
   "triangles": 5810,
-  "materials": 6,
+  "materials": 7,
   "joints": 20,
   "fps": 96,
   "files": {
-    "elite.glb": 2797420,
-    "elite.blend": 3026583
+    "elite.glb": 2799020,
+    "elite.blend": 3024353
   },
   "images": {
     "cloth": [512, 512],

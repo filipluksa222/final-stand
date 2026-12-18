@@ -128,6 +128,10 @@ def build(variant):
     rig = skeleton()
     body.parent = rig
     body.modifiers.new('Skin','ARMATURE').object = rig
+    if variant == 'elite':
+        sys.path.insert(0, str(HERE.parent/'elite-tools'))
+        from eyes import assign
+        assign(body)
     animate(rig,body)
     scene.frame_set(1)
     bpy.ops.wm.save_as_mainfile(filepath=str(HERE/(variant+'.blend')),compress=True)

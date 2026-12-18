@@ -65,7 +65,7 @@ export async function capture(url, kind, impact) {
           [preset, "elite", count, 8],
         );
         if (
-          r.calls !== 6 ||
+          r.calls !== 7 ||
           r.triangles !== JSON.parse(readFileSync("validation.json", "utf8")).triangles * count ||
           r.end.geometries !== r.start.geometries ||
           r.end.textures !== r.start.textures
@@ -105,7 +105,7 @@ export async function capture(url, kind, impact) {
             "face",
             "front",
             "side",
-            "rear",
+            ...(mode === "eyes" ? [] : ["rear"]),
             "night",
           ])
             writeFileSync(`${view}.webp`, await shot(view));

@@ -43,7 +43,13 @@ try {
     if (m.type() === "error") errors.push(m.text());
   });
   await page.goto(`${server.resolvedUrls.local[0]}prototypes/elite-collection/?${mode}`);
-  if (mode === "mixed") {
+  if (mode === "portrait") {
+    await page.waitForFunction(() => window.shot !== undefined);
+    for (const view of ["face", "full", "night"]) {
+      const data = await page.evaluate((v) => window.shot(v), view);
+      writeFileSync(`../walker-motion/elite-${view}.webp`, Buffer.from(data, "base64"));
+    }
+  } else if (mode === "mixed") {
     await page.waitForFunction(() => window.mixed !== undefined);
     const { image, ...data } = await page.evaluate(() => window.mixed());
     const stats = ["runner", "brute", "toxic"].map((k) =>
@@ -108,7 +114,9 @@ try {
         rmSync(dir, { recursive: true });
       }
     } else {
-      for (const view of mode === "all" ? ["all"] : ["all", "elite", "walker", "night"])
+      for (const view of ["all", "eyes"].includes(mode)
+        ? [mode]
+        : ["all", "elite", "walker", "night", "eyes"])
         writeFileSync(`${view}.webp`, await capture(view));
     }
   }

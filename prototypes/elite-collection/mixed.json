@@ -7,37 +7,37 @@
   "frames": [
     {
       "clip": "Idle",
-      "calls": 26,
+      "calls": 29,
       "triangles": 94640
     },
     {
       "clip": "Walk",
-      "calls": 26,
+      "calls": 29,
       "triangles": 94640
     },
     {
       "clip": "Run",
-      "calls": 26,
+      "calls": 29,
       "triangles": 94640
     },
     {
       "clip": "Attack",
-      "calls": 26,
+      "calls": 29,
       "triangles": 94640
     },
     {
       "clip": "Hit",
-      "calls": 26,
+      "calls": 29,
       "triangles": 94640
     },
     {
       "clip": "Stunned",
-      "calls": 26,
+      "calls": 29,
       "triangles": 94640
     },
     {
       "clip": "Death",
-      "calls": 26,
+      "calls": 29,
       "triangles": 94640
     }
   ],
@@ -46,7 +46,7 @@
     "textures": 1
   },
   "active": {
-    "geometries": 26,
+    "geometries": 29,
     "textures": 21
   },
   "end": {

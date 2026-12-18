@@ -60,7 +60,7 @@ def validate(HERE,kind,impact_frame,cooldown,roll,max_height,sac=False):
     assert {a['name'] for a in asset['animations']}==set(LENGTH)
     assert len(asset['meshes'])==len(asset['buffers'])==1
     assert all('bufferView' in img for img in asset['images'])
-    assert len(asset['materials'])==len(asset['meshes'][0]['primitives'])==6
+    assert len(asset['materials'])==len(asset['meshes'][0]['primitives'])==7
     for part in asset['meshes'][0]['primitives']:
         assert {'POSITION','NORMAL','TEXCOORD_0','WEIGHTS_0','JOINTS_0','COLOR_0'} <= part['attributes'].keys()
     for animation in asset['animations']:

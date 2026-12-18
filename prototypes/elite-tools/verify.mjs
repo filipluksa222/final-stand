@@ -23,8 +23,14 @@ const asset = JSON.parse(bytes.toString("utf8", 20, 20 + bytes.readUInt32LE(12))
 assert.equal(bytes.length, bytes.readUInt32LE(8));
 for (const material of asset.materials) {
   assert.equal(material.alphaMode ?? "OPAQUE", "OPAQUE");
-  assert.ok(!material.emissiveTexture && !material.emissiveFactor?.some(Boolean));
+  assert.ok(!material.emissiveTexture);
+  if (material.name === "Ember") {
+    const [red, green, blue] = material.emissiveFactor;
+    assert.ok(red === 1 && green < 0.005 && blue < 0.005);
+    assert.equal(material.extensions.KHR_materials_emissive_strength.emissiveStrength, 8);
+  } else assert.ok(!material.emissiveFactor?.some(Boolean));
 }
+assert.equal(asset.materials.filter((m) => m.name === "Ember").length, 1);
 const parts = asset.meshes[0].primitives;
 assert.equal(parts.length, report.materials);
 assert.equal(asset.skins[0].joints.length, report.joints);

@@ -3,6 +3,8 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import "@fontsource/barlow-condensed/600.css";
 import "@fontsource/barlow-condensed/800.css";
 
+import { glow } from "./glow.js";
+
 const detail = location.search === "?bite";
 const renderer = new T.WebGLRenderer({ antialias: !detail && location.search !== "?reel" });
 renderer.shadowMap.enabled = true;
@@ -75,11 +77,14 @@ async function actor(url) {
     return asset.scene.getObjectByName("Head").getWorldPosition(new T.Vector3());
   };
 }
-const kind = location.pathname.split("/").at(-2).slice(6);
+const walker = location.search === "?portrait";
+const kind = walker ? "walker" : location.pathname.split("/").at(-2).slice(6);
 const label = `ELITE ${kind.toUpperCase()}`;
-const { clips } = await (await fetch("./validation.json")).json();
-const main = await actor("./elite.glb");
-const other = await actor("./elite.glb");
+const { clips } = walker
+  ? { clips: { Idle: {} } }
+  : await (await fetch("./validation.json")).json();
+const main = await actor(walker ? "../walker-motion/elite.glb" : "./elite.glb");
+const other = await actor(walker ? "../walker-motion/elite.glb" : "./elite.glb");
 const ordinary = location.search ? () => {} : await actor(`../${kind}/${kind}.glb`);
 const tall = kind === "brute";
 await Promise.all([600, 800].map((w) => document.fonts.load(`${w} 24px "Barlow Condensed"`)));
@@ -148,7 +153,7 @@ if (!detail)
       -Math.cos(0.24) * grid.position.x,
     );
     if (night) {
-      // Diagnostic low light at fixed camera distances. No bloom or emissive pass.
+      // Diagnostic low light at fixed camera distances. Eye scatter is applied after rendering.
       main("Idle", 0, -1.25, 0.28);
       other("Walk", 6, 2.4, -0.52, -5);
       const lens = new T.PerspectiveCamera(65, w / h, 0.04, 40);
@@ -168,6 +173,7 @@ if (!detail)
       });
     } else renderer.render(scene, camera);
     ctx.drawImage(renderer.domElement, 0, 0);
+    if (!video) glow(ctx, night ? 1.35 : face ? (mouth ? 11 : 7) : 2);
     {
       const k = w / (compare ? 1080 : video ? 960 : 850);
       ctx.save();
@@ -231,7 +237,7 @@ if (!detail)
 
 // Synchronized facial motion and scale reference at five metres, 65° vertical field.
 if (detail) {
-  const actors = [main, other, await actor("./elite.glb")];
+  const actors = [main, other, await actor(walker ? "../walker-motion/elite.glb" : "./elite.glb")];
   const lens = new T.PerspectiveCamera(65, 3, 0.04, 40);
   renderer.shadowMap.enabled = false;
   renderer.setSize(960, 320);

@@ -3,6 +3,8 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import "@fontsource/barlow-condensed/600.css";
 import "@fontsource/barlow-condensed/800.css";
 
+import { glow } from "../elite-tools/glow.js";
+
 const video = location.search === "?reel";
 const renderer = new T.WebGLRenderer({ antialias: !video });
 renderer.shadowMap.enabled = true;
@@ -63,6 +65,7 @@ async function actor(url) {
     wrapper.rotation.y = angle;
     wrapper.position.set(x, 0, z);
     wrapper.updateMatrixWorld(true);
+    return asset.scene.getObjectByName("Head").getWorldPosition(new T.Vector3());
   };
 }
 const species = ["Walker", "Runner", "Brute", "Toxic"];
@@ -82,7 +85,37 @@ for (const [i, name] of species.entries()) {
 }
 await Promise.all([600, 800].map((w) => document.fonts.load(`${w} 24px "Barlow Condensed"`)));
 const lights = scene.children.filter((o) => o.isLight).map((lamp) => [lamp, lamp.intensity]);
+// Side-by-side inspection at the same light levels as the night lineup.
+function portraits() {
+  const size = 560;
+  renderer.setSize(size, size);
+  canvas.width = 4 * size;
+  canvas.height = size;
+  lights.forEach(([l, p], i) => {
+    l.intensity = p * (i === 2 ? 0.51 : 0.19);
+  });
+  const elites = models.filter((m) => m.elite);
+  elites.forEach((m, i) => {
+    for (const model of models) model.pose(null);
+    const head = m.pose("Idle", 0, 0, 0.22);
+    const r = [0.195, 0.19, 0.246, 0.21][i];
+    Object.assign(camera, { left: -r, right: r, top: r, bottom: -r });
+    camera.updateProjectionMatrix();
+    camera.position.set(head.x + 0.02, head.y + 0.105, 6);
+    camera.lookAt(head.x + 0.02, head.y + 0.061, 0);
+    renderer.render(scene, camera);
+    ctx.drawImage(renderer.domElement, i * size, 0);
+  });
+  glow(ctx, 6);
+  elites.forEach((m, i) => {
+    ctx.fillStyle = "#ff996d";
+    ctx.font = '600 25px "Barlow Condensed"';
+    ctx.fillText(`ELITE  /  ${m.name.toUpperCase()}`, size * i + 24, size - 25);
+  });
+  return canvas.toDataURL("image/webp", 0.96).split(",")[1];
+}
 window.lineup = (view, clip = "Idle", frame = 0) => {
+  if (view === "eyes") return portraits();
   const all = view === "all",
     pair = view === "walker",
     night = view === "night";
@@ -119,6 +152,7 @@ window.lineup = (view, clip = "Idle", frame = 0) => {
   });
   renderer.render(scene, camera);
   ctx.drawImage(renderer.domElement, 0, 0);
+  glow(ctx, video ? 1 : night ? 2.1 : 1.75);
   const k = h / 1000;
   ctx.save();
   ctx.scale(k, k);
