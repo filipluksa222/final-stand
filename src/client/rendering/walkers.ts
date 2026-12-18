@@ -177,19 +177,20 @@ export function walkers(
   const actors = new Map<number, ReturnType<typeof create>>();
   const fallen: { pose: Pose; age: number; speed: number }[] = [];
   let targets: Enemy[] = [];
-  let round = -1,
+  let wave = -1,
     tick = -1,
     session = "";
 
   function apply(frame: Frame, reset: boolean) {
-    const same = round === frame.round && session === frame.sessionId;
+    // Simulation.start increments round on resume while retaining the same tick.
+    const same = session === frame.sessionId && wave === frame.run.wave;
     const resume = reset && same && tick === frame.tick;
     if (!same || (reset && !resume)) {
       for (const a of actors.values()) a.label.remove();
       actors.clear();
       fallen.length = 0;
     }
-    round = frame.round;
+    wave = frame.run.wave;
     tick = frame.tick;
     session = frame.sessionId;
     ground.apply(frame, reset);
@@ -217,6 +218,11 @@ export function walkers(
       actors.delete(id);
     }
     for (const e of targets) {
+      const current = actors.get(e.id);
+      if (current?.pose && current.pose.type !== e.type) {
+        current.label.remove();
+        actors.delete(e.id);
+      }
       const a = actors.get(e.id) ?? create(e.id);
       actors.set(e.id, a);
       if (reset) a.buffer = new RemoteBuffer<Pose>();

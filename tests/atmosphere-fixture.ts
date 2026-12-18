@@ -20,7 +20,14 @@ export async function render(graphics: Graphics, base: Frame) {
   renderer.setSize(800, 450);
   const land = landscape(scene, graphics),
     lamp = flashlight(scene);
-  const actors = walkers(scene, document.createElement("div"), { ...preferences(), graphics });
+  const actors = walkers(
+    scene,
+    document.createElement("div"),
+    { ...preferences(), graphics },
+    renderer,
+  );
+  await actors.loaded;
+  if (actors.diagnostics().loaded.length !== 4) throw Error("Incomplete Ordinary model set");
   actors.apply(base, true);
   camera.position.set(0, 2.1, 21);
   camera.lookAt(0, 1, 8);
@@ -67,9 +74,16 @@ export async function render(graphics: Graphics, base: Frame) {
   actors.dispose();
   land.dispose();
   lamp.dispose();
+  // Three retains one PBR lookup texture until renderer disposal.
+  if (
+    scene.children.length ||
+    renderer.info.memory.geometries ||
+    renderer.info.memory.textures !== 1
+  )
+    throw Error(JSON.stringify(renderer.info.memory));
+  renderer.dispose();
   if (scene.children.length || renderer.info.memory.geometries || renderer.info.memory.textures)
     throw Error(JSON.stringify({ children: scene.children.length, ...renderer.info.memory }));
-  renderer.dispose();
   renderer.forceContextLoss();
   return rows;
 }

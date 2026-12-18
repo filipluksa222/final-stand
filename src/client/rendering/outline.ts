@@ -35,7 +35,7 @@ export function silhouette(
     fragmentShader: "void main(){gl_FragColor=vec4(1.,0.38,0.16,1.);}",
   });
   if (pose) {
-    const prefix = pose.skin + "uniform float poseRow;\n";
+    const prefix = `${pose.skin}uniform float poseRow;\n`;
     mask.onBeforeCompile = (shader) => {
       shader.uniforms.poseTable = { value: pose.palette };
       shader.uniforms.poseRow = pose.row;

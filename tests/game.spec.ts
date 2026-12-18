@@ -366,6 +366,14 @@ test.describe("Cooperative combat", () => {
         both.map((client) => expect(client.locator("#count")).toHaveText(/^[321]$/)),
       );
       await Promise.all(both.map(running));
+      for (const client of both) {
+        const models = await client
+          .locator("#game canvas")
+          .evaluate((el) => Reflect.get(el, "metrics").enemies);
+        expect(models.loaded).toEqual(["walker", "runner", "brute", "toxic"]);
+        expect(models.failed).toEqual([]);
+        expect(models.actors[0]?.[1]).toBe("walker");
+      }
       await expect(page.locator(".marker")).toHaveText("Ivan");
       await expect(page.locator("#ping")).toHaveText(/^\d+ ms$/);
       const original = await snapshot(guest);

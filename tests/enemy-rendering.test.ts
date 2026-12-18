@@ -15,6 +15,7 @@ import { EnemyMotion } from "../src/client/rendering/enemyMotion.ts";
 import { walkers } from "../src/client/rendering/walkers.ts";
 import { preferences } from "../src/client/ui/settings.ts";
 import { Simulation } from "../src/server/simulation.ts";
+import { advanceWalkers, createWalker } from "../src/server/walkers.ts";
 import type { Enemy } from "../src/shared/enemies.ts";
 
 afterEach(() => {
@@ -221,6 +222,7 @@ test("burst deaths leave twelve bodies, pause freezes them, round and reconnect 
   expect(h.fallenCount()).toBe(12);
   expect(h.diagnostics().actors).toHaveLength(0);
   h.clear();
+  frame.round++;
   h.apply(frame, true);
   h.draw(camera, 0);
   expect(h.fallenCount()).toBe(12);
@@ -240,4 +242,24 @@ test("burst deaths leave twelve bodies, pause freezes them, round and reconnect 
   expect(h.fallenCount()).toBe(0);
   h.dispose();
   expect(scene.children).toHaveLength(0);
+});
+
+test("Brute strike pose cannot extend the server boundary on the damage tick", () => {
+  const sim = new Simulation();
+  sim.start(["a"], 0);
+  const sample = sim.snapshot("session").players.a;
+  const player = sample && { state: sample.state, combat: { state: sample.combat } };
+  if (!player) throw Error("Missing player");
+  const players = new Map([["a", player]]);
+  const e = createWalker(1, { x: player.state.x, z: player.state.z - 1.54 }, 0, "brute");
+  const hp = player.combat.state.health;
+  for (let tick = 0; tick < 23; tick++) advanceWalkers([e], players, tick, 1);
+  expect(e.windup).toBe(1);
+  const inside = { ...e };
+  e.z = player.state.z - 1.56;
+  advanceWalkers([e], players, 23, 1);
+  expect(player.combat.state.health).toBe(hp);
+  expect(e.windup).toBe(0);
+  advanceWalkers([inside], players, 23, 1);
+  expect(player.combat.state.health).toBeLessThan(hp);
 });
