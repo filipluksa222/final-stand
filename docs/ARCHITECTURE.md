@@ -1,5 +1,11 @@
 # Architecture · 0.9.4.1
 
+## Local Developer Tools
+
+[Task 007D.4.1.1](DEV_TOOLS_007D411.md) reuses the direct local Admin Area gate. The optional protocol 13 events `develop`, `developmentResult` and `benchmark` and development-only view data require matched builds for testing. Ordinary runs keep existing caps, payloads and storage schemas. Server-side validation binds mutations to the current paused socket, role, session and round. A per-socket burst of ten refills at six requests per second. The existing session exclusion flag is set before effects and survives reconnect. Pending writes block entry.
+
+Shared `developer.ts` and `benchmark.ts` define closed operations and bounded stage lists. Server sessions own one expiring benchmark. Its only transitions are start prepared stage, advance after budget and stop. Server scenario placement and simulation use existing enemy and combat paths. Rendering expands instance and contact storage only for development. The client developer modules separate the dialog, plan form, diagnostics, real-time runner, statistics and exports. Stage samples are independent of the rolling performance monitor. Reports remain in page memory and local downloads.
+
 ## Process and transport
 
 Node 24 runs one HTTP server per application instance. In development Vite is middleware with HMR. In production sirv serves dist/client. GET /health reports availability, application version and protocol. Socket.IO shares the origin, rejects mismatched browser origins and limits incoming messages to 8192 bytes. Nonbrowser clients may omit Origin. Protocol **13** requires a numeric match at handshake and a compatible welcome. A client times a Socket.IO acknowledgement every three seconds and clears the displayed RTT on timeout or disconnect.

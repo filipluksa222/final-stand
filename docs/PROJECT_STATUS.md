@@ -1,4 +1,10 @@
-# FINAL STAND 0.9.4.1 · Task 007D.4.1 in review
+# FINAL STAND 0.9.4.1 · Review status
+
+## Task 007D.4.1.1 · Developer Tools
+
+`feat/developer-tools-benchmark` stacks on `feat/enemy-rendering-animation` at `e6bcd6d` (PR #28). [Owner guide, software evidence and report files](DEV_TOOLS_007D411.md) cover local-only disposable scenarios up to 240 enemies, diagnostics and automatic benchmarks. Ordinary caps remain 80/120. Physical Windows GPU and LAN review remain pending. No new dependencies, version bump, Elite gameplay or deployment.
+
+## Task 007D.4.1 · Enemy rendering in review
 
 Branch `feat/enemy-rendering-animation` from `a7f2240`. The [integration report](ENEMY_RENDERING_007D41.md) covers eight frozen assets, animated Ordinary presentation, a development-only Elite studio, bounded corpses and the unchanged procedural Boss. [Owner checks](HANDOVER.md#007d41-windows-gpu-and-lan) remain pending. No new dependencies, protocol or save changes, version bump, Elite gameplay, merge or deployment.
 

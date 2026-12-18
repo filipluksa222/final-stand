@@ -1,4 +1,10 @@
-# Tasks 007D.1, 007D.2, 007D.2.1, 007D.3, 007D.3.1 and 007D.4.1 · Cumulative owner acceptance
+# FINAL STAND · Cumulative owner acceptance
+
+## 007D.4.1.1 Developer Tools and benchmarks
+
+Filip, use the [local checklist](DEV_TOOLS_007D411.md) with a fresh browser session and separate save directory. Confirm a 240-enemy crowd and four Bosses in separate scenarios, then collect Standard and Extended JSON, CSV and text on the Windows GPU. Check Stop, settings restoration, save exclusion and LAN guest restrictions. Compare the same camera, resolution and power settings. The cloud [review footage](visuals/developer/demo.mp4) uses SwiftShader. Physical GPU, two-device LAN and owner acceptance remain pending.
+
+The tooling branch stacks on PR #28. Review both changes separately. Neither merge nor deployment is authorized.
 
 Use [project status](PROJECT_STATUS.md) for verified scope and [supply comparison](ECONOMY_007D1.md) for the model. The owner deferred physical checks. All hardware checklists remain pending. No deployment approval.
 
