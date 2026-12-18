@@ -2,6 +2,12 @@ import { randomInt } from "node:crypto";
 import { chainBonus, chainWindow } from "../shared/chains.ts";
 import { effective, maximum, openingReserve, slots, tickEffects } from "../shared/combat.ts";
 import { config } from "../shared/config.ts";
+import {
+  type DevelopmentResult,
+  type Operation,
+  testCapacity,
+  testDefaults,
+} from "../shared/developer.ts";
 import { economy, inShop, type Receipt } from "../shared/economy.ts";
 import { activeCaps, pack } from "../shared/enemies.ts";
 import { grenades, selfRevive } from "../shared/equipment.ts";
@@ -23,6 +29,7 @@ import type { Wallet } from "./economy.ts";
 import { reward, transact } from "./economy.ts";
 import { Field } from "./field.ts";
 import { distance, grid, visible } from "./navigation.ts";
+import { spawnTest } from "./scenario.ts";
 import type { Walker } from "./walkers.ts";
 import { type Rules, Waves } from "./waves.ts";
 
@@ -340,6 +347,67 @@ export class Simulation {
       this.waves.run.phase,
     );
   }
+  private parked = 0;
+  develop(host: string, op: Operation): DevelopmentResult {
+    const w = this.waves,
+      r = w.run;
+    w.development ??= testDefaults();
+    const d = w.development;
+    delete d.deaths;
+    const origin = this.bodies.get(host)?.state;
+    if (!origin) throw Error("Missing host");
+    if (r.phase === "intermission") {
+      r.phase = "active";
+      r.intermission = 0;
+      r.ready = [];
+      delete r.restarting;
+      delete r.shopping;
+      r.killed = r.total = 0;
+    }
+    let result: DevelopmentResult = { ok: true, message: "Applied." };
+    switch (op.type) {
+      case "time":
+        d.time = op.value;
+        break;
+      case "automatic":
+      case "attacks":
+      case "frozen":
+        d[op.type] = op.value;
+        break;
+      case "spawn":
+        result = spawnTest(w, [...this.bodies.values()], origin, w.rules, op);
+        break;
+      case "kill":
+        for (const e of w.active) e.health = 0;
+        w.removeDead();
+        d.deaths = true;
+        break;
+      case "reset":
+      case "clear":
+        w.active = [];
+        w.hazards = [];
+        r.killed = 0;
+        d.revision++;
+        if (op.type === "reset") {
+          Object.assign(d, testDefaults(), { revision: d.revision });
+          delete d.time;
+          this.field.clearCombat();
+          this.field.clearLoot();
+          this.clearInput();
+        }
+        break;
+    }
+    if (!d.automatic) {
+      this.parked += r.pending;
+      r.pending = 0;
+    } else {
+      r.pending += this.parked;
+      this.parked = 0;
+    }
+    r.total = r.killed + r.pending + w.active.length;
+    r.bossWave = w.active.some((e) => e.type === "boss");
+    return result;
+  }
   modify(command: AdminCommand) {
     if (
       !command ||
@@ -375,6 +443,8 @@ export class Simulation {
             p.combat.state.health = maximum(p.combat.state.levels).health;
           }
         }
+        this.parked = 0;
+        if (this.waves.development) this.waves.development.automatic = true;
         this.waves.jump(this.bodies, wave);
         break;
       }
@@ -455,7 +525,8 @@ export class Simulation {
     if (owner) {
       const streak =
         owner.life === "dead" ? 1 : owner.chain.record(this.tick, sniper, owner.combat.wallet);
-      if (this.eliminations.length >= activeCaps.coop) this.eliminations.shift();
+      if (this.eliminations.length >= (this.waves.development ? testCapacity : activeCaps.coop))
+        this.eliminations.shift();
       this.eliminations.push({
         id: enemy.id,
         owner: id,

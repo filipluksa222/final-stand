@@ -1561,3 +1561,87 @@ body.observing :is(#shopHint, #skip, #keyGuide, #crosshair) {
   pointer-events: none;
   letter-spacing: 1.5px;
 }
+#developer {
+  width: min(870px, 96vw);
+  max-height: 94dvh;
+  font-size: 17px;
+  padding: clamp(12px, 2vw, 24px);
+}
+#developer h2 {
+  font-size: 34px;
+  margin-bottom: 8px;
+}
+#developer h3 {
+  color: var(--gold);
+  margin: 0 0 12px;
+}
+#developer fieldset {
+  border: 0;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+}
+#developer section {
+  padding: 16px;
+  background: #0a1a22cc;
+  border: 1px solid #354952;
+  min-width: 0;
+}
+#developer :is(label) {
+  margin: 0 0 8px;
+  gap: 6px;
+}
+#developer :is(select, input) {
+  width: 60%;
+  min-width: 0;
+  margin: 0;
+  padding: 5px 8px;
+  font: inherit;
+  color: inherit;
+  background: #203440;
+  border: 1px solid #45565e;
+}
+#developer :is(button) {
+  font-size: 16px;
+  justify-content: center;
+  padding: 9px 5px;
+  margin: 6px 0 0;
+  letter-spacing: 0.6px;
+}
+#developer button.primary,
+#developerEntry {
+  background: var(--gold);
+  color: #121e27;
+}
+#developer button.primary:hover,
+#developerEntry:hover {
+  background: #ffcb86;
+}
+#developer #amounts {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 3px;
+}
+#developer #amounts button {
+  border: 0;
+}
+#devStatus {
+  color: var(--gold);
+  margin: 6px 0;
+  text-transform: none;
+}
+#testCount {
+  margin: 12px 0;
+  white-space: pre-wrap;
+}
+.devGrid,
+.devPair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+@media (max-width: 680px) {
+  .devGrid {
+    grid-template-columns: 1fr;
+  }
+}

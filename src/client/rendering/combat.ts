@@ -104,7 +104,12 @@ export function combatView(
   function setText(el: HTMLElement, value: string) {
     if (el.textContent !== value) el.textContent = value;
   }
-  function apply(frame: Frame, local: string, reset = false) {
+  function apply(
+    frame: Frame,
+    local: string,
+    reset = false,
+    development?: import("../../shared/developer.ts").TestState,
+  ) {
     const state = frame.players[local]?.combat;
     if (!state) return;
     const vitals = maximum(state.levels);
@@ -151,7 +156,7 @@ export function combatView(
     if (element("empty").hidden !== hasAmmo) element("empty").hidden = hasAmmo;
     loot.apply(frame, local, reset);
     alerts.apply(frame, local, reset);
-    horde.apply(frame, reset);
+    horde.apply(frame, reset, development);
     for (const shot of frame.shots ?? []) {
       const range =
         weapons[shot.weapon ?? frame.players[shot.shooter]?.combat.weapon ?? "pistol"].range;
@@ -256,6 +261,7 @@ export function combatView(
     };
   }
   return {
+    workload: horde.workload,
     loaded: horde.loaded,
     diagnostics: horde.diagnostics,
     metrics,

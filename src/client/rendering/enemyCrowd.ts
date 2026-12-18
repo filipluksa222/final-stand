@@ -5,7 +5,14 @@ import { type Action, EnemyAssets, type Part, type Variant } from "./enemyAssets
 import { silhouette } from "./outline.ts";
 
 export const corpseLimit = 12;
-const capacity = activeCaps.coop + corpseLimit;
+// Release Three's old WebGL binding before replacing a fixed-size attribute.
+export function grow(mesh: T.InstancedMesh, capacity: number) {
+  mesh.dispose();
+  mesh.instanceMatrix = new T.InstancedBufferAttribute(
+    new Float32Array(capacity * 16),
+    16,
+  ).setUsage(mesh.instanceMatrix.usage);
+}
 
 type Range = { offset: number; frames: number; duration: number };
 export function sampleRow(range: Range, seconds: number, loop: boolean) {
@@ -83,13 +90,13 @@ const skin = `
   }
 `;
 
-function batch(scene: T.Scene, asset: GLTF, parts: Part[], limit: number) {
+function batch(scene: T.Scene, asset: GLTF, parts: Part[], limit: number, capacity: number) {
   const first = parts[0];
   if (!first) throw Error("Missing enemy geometry");
   asset.scene.updateMatrixWorld(true);
   const base = first.matrixWorld.clone();
   const { clips, palette } = bake(asset, first, limit);
-  const poses = new T.InstancedBufferAttribute(new Float32Array(2 * capacity), 2).setUsage(
+  let poses = new T.InstancedBufferAttribute(new Float32Array(2 * capacity), 2).setUsage(
     T.DynamicDrawUsage,
   );
   const groups = parts.map(({ geometry, material }) => {
@@ -140,6 +147,20 @@ function batch(scene: T.Scene, asset: GLTF, parts: Part[], limit: number) {
   return {
     clips,
     palette,
+    expand(size: number) {
+      if (size <= capacity) return;
+      capacity = size;
+      poses = new T.InstancedBufferAttribute(new Float32Array(2 * size), 2).setUsage(
+        T.DynamicDrawUsage,
+      );
+      for (const group of groups) {
+        grow(group, size);
+        group.geometry.dispose();
+        group.geometry.setAttribute("poseFlash", poses);
+      }
+    },
+    count: () => count,
+    capacity: () => capacity,
     begin() {
       count = 0;
       outline?.hide();
@@ -194,6 +215,7 @@ function batch(scene: T.Scene, asset: GLTF, parts: Part[], limit: number) {
 }
 
 export function crowd(scene: T.Scene, renderer: T.WebGLRenderer, keys: readonly Variant[]) {
+  let capacity = activeCaps.coop + corpseLimit;
   const assets = new EnemyAssets<ReturnType<typeof batch>>();
   const { maxTextureSize, maxVertexTextures, maxAttributes } = renderer.capabilities;
   const supported = maxTextureSize >= 512 && maxVertexTextures > 0 && maxAttributes >= 12;
@@ -201,13 +223,17 @@ export function crowd(scene: T.Scene, renderer: T.WebGLRenderer, keys: readonly 
     keys.map((key) =>
       assets.load(key, (asset, parts) => {
         if (!supported) throw Error("Insufficient WebGL resources");
-        return batch(scene, asset, parts, maxTextureSize);
+        return batch(scene, asset, parts, maxTextureSize, capacity);
       }),
     ),
   );
   return {
     ready,
     assets,
+    expand(size: number) {
+      capacity = size;
+      for (const key of keys) assets.get(key)?.expand(size);
+    },
     begin() {
       for (const key of keys) assets.get(key)?.begin();
     },

@@ -309,9 +309,7 @@ export class SessionManager {
     s.cheated = true;
     s.reset("paused");
     this.changed = true;
-    const state = (s.simulation.waves.development ??= {});
-    state.time = request.operation.value;
-    return { ok: true, message: "World time updated." };
+    return s.simulation.develop(s.host, request.operation);
   }
   save(socket: string): SaveStatus | undefined {
     const s = this.current;

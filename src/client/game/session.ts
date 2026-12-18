@@ -123,7 +123,12 @@ export function startGame(
     };
     renderFall(start);
   }
-  function apply(frame: Frame, reset = false, joining = false) {
+  function apply(
+    frame: Frame,
+    reset = false,
+    joining = false,
+    development?: SessionView["development"],
+  ) {
     const sample = frame.players[local];
     if (!sample) return;
     if (sample.alive !== alive) rebase();
@@ -152,7 +157,7 @@ export function startGame(
     }
     if (!sample.canRevive) reviveHeld = sentHold = false;
     if (sample.stun) resetInput();
-    combat.apply(frame, local, reset);
+    combat.apply(frame, local, reset, development);
     if (!ui.watching) shop.update(frame, local, members);
     if (run.phase === "over" && !paused) {
       paused = true;
@@ -236,6 +241,7 @@ export function startGame(
   Object.defineProperty(canvas, "metrics", {
     get: () => ({
       ...(diagnostic ? perf.report(latest, settings.graphics, canvas) : {}),
+      workload: combat.workload(),
       enemies: combat.diagnostics(),
       effects: combat.metrics(),
       audio: { ...ui.mixer.counts(), ...ui.mixer.resources() },
@@ -481,7 +487,7 @@ export function startGame(
     }
     round = frame.round;
     members = view.members;
-    apply(frame, true, ui.joining && !ui.watching && view.phase === "running");
+    apply(frame, true, ui.joining && !ui.watching && view.phase === "running", view.development);
     if (defeat) return;
     player = actors.sync(view.members, id, frame);
     const sample = frame.players[id] ?? { state: spawn(), ack: 0 };
