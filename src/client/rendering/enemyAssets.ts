@@ -1,4 +1,4 @@
-import * as T from "three";
+import type * as T from "three";
 import { type GLTF, GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
 export const ordinary = ["walker", "runner", "brute", "toxic"] as const;
@@ -19,7 +19,8 @@ export function validateClips(clips: T.AnimationClip[]) {
 
 function release(texture: T.Texture) {
   texture.dispose();
-  texture.image?.close?.();
+  if (typeof ImageBitmap !== "undefined" && texture.image instanceof ImageBitmap)
+    texture.image.close();
 }
 
 // Only for the frozen collection. Integrity tests verify identical embedded images
@@ -55,7 +56,7 @@ export class EnemyAssets<Model extends { dispose(): void }> {
     const asset = await this.loader.parseAsync(await response.arrayBuffer(), "");
     const parts: Part[] = [];
     asset.scene.traverse((node) => {
-      if (node instanceof T.SkinnedMesh) parts.push(node);
+      if ((node as Part).isSkinnedMesh) parts.push(node as Part);
     });
     const unused = new Set<T.Texture>();
     try {
@@ -67,7 +68,7 @@ export class EnemyAssets<Model extends { dispose(): void }> {
             unused.add(texture);
             continue;
           }
-          const id = slot + ":" + texture.name;
+          const id = `${slot}:${texture.name}`;
           const shared = this.textures.get(id);
           if (shared && shared !== texture) {
             material[slot] = shared;

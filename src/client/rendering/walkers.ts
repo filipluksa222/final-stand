@@ -121,7 +121,7 @@ export function walkers(scene: T.Scene, container: HTMLElement, settings: Prefer
     },
     legs = instances(limb(false), 2),
     arms = instances(limb(true), 2);
-  const outline = silhouette(scene, bodies.walker.geometry, legs.geometry, arms.geometry);
+  const outline = silhouette(scene, [bodies.walker, legs, arms]);
   let highlighted: number | undefined;
   const shadows = new T.InstancedMesh(
     new T.CircleGeometry(1, 10).rotateX(-Math.PI / 2),
@@ -276,7 +276,7 @@ export function walkers(scene: T.Scene, container: HTMLElement, settings: Prefer
       }
       pose(p, a.phase + id, Math.max(0, (a.recent - 1.42) / 0.18), 0);
 
-      if (id === highlighted) outline.show(bodies[p.type], legs, arms);
+      if (id === highlighted) outline.show([bodies[p.type], legs, arms]);
       let visible = !!a.recent || aimed?.id === id;
       if (visible) {
         point.set(p.x, 1.35, p.z);
