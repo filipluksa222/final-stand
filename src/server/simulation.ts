@@ -322,6 +322,17 @@ export class Simulation {
       command.round !== this.round
     )
       return false;
+    if (
+      this.savedPlayers &&
+      (command.forward ||
+        command.right ||
+        command.aim ||
+        command.sprint ||
+        command.crouch ||
+        command.dodge ||
+        Math.abs(command.yaw - Math.PI / 2) > 1e-6)
+    )
+      return false;
     return this.bodies.get(id)?.accept(command, now) ?? false;
   }
   combat(id: string, value: unknown, sessionId: string, now: number) {
@@ -346,6 +357,36 @@ export class Simulation {
       this.waves.run.wave,
       this.waves.run.phase,
     );
+  }
+  private savedPlayers?: Map<string, Body>;
+  stage(host: string, stage: import("../shared/benchmark.ts").Stage) {
+    this.savedPlayers ??= this.bodies;
+    const ids = [...this.savedPlayers.keys()];
+    this.bodies = new Map(
+      ids.map((id, i) => {
+        const body = new Body();
+        body.god = true;
+        body.state.x += (i - (ids.length - 1) / 2) * 1.6;
+        body.state.yaw = Math.PI / 2;
+        body.state.tick = this.tick;
+        return [id, body];
+      }),
+    );
+    this.develop(host, { type: "reset" });
+    this.develop(host, { type: "time", value: stage.time });
+    this.develop(host, { type: "attacks", value: stage.ai === "attacking" });
+    this.develop(host, { type: "frozen", value: stage.ai === "frozen" });
+    const { placement, seed, bosses, species, count } = stage;
+    if (bosses)
+      this.develop(host, { type: "spawn", species: "boss", count: bosses, placement, seed });
+    if (count > bosses)
+      this.develop(host, { type: "spawn", species, count: count - bosses, placement, seed });
+  }
+  endStages(host: string) {
+    if (this.savedPlayers) this.bodies = this.savedPlayers;
+    this.savedPlayers = undefined;
+    for (const body of this.bodies.values()) body.state.tick = this.tick;
+    this.develop(host, { type: "reset" });
   }
   private parked = 0;
   develop(host: string, op: Operation): DevelopmentResult {

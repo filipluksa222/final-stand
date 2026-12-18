@@ -59,6 +59,11 @@ export function adminGate(sessions: SessionManager, secure: boolean) {
         flush();
         socket.emit("developmentResult", result);
       });
+      socket.on("benchmark", (request) => {
+        if (!socket.connected || !localOwner(socket.request)) return;
+        sessions.transition(socket.id, request);
+        flush();
+      });
       socket.on("admin", (command) => {
         // No grant survives a session, role, connection or pause change.
         if (!socket.connected || !sessions.adminSession(socket.id)) return;

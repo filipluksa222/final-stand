@@ -291,7 +291,7 @@ const { socket, close } = connect(
   },
 );
 
-const resetAdmin = adminMenu(socket, paused, settings);
+const resetAdmin = adminMenu(socket, paused, settings, () => session);
 function renderProfile() {
   const language = settings.language,
     t = translate(language),
@@ -368,6 +368,10 @@ function renderSession() {
     return;
   }
   room.close();
+  if (view.development?.stage !== undefined) {
+    paused.close();
+    return;
+  }
   if (status !== "online" || restoring || phase === "paused" || phase === "reconnecting") {
     count.hidden = true;
     const offline = status !== "online" || restoring;

@@ -180,6 +180,7 @@ export type AdminCommand = {
 };
 export interface ClientEvents {
   authenticate: (password: string) => void;
+  benchmark: (request: import("./benchmark.ts").Transition) => void;
   develop: (request: DevelopmentRequest) => void;
   admin: (command: AdminCommand) => void;
   save: () => void;

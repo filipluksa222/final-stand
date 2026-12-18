@@ -1,14 +1,22 @@
 import type { Socket } from "socket.io-client";
-import type { Operation } from "../../shared/developer.ts";
+import type { DevelopmentRequest } from "../../shared/developer.ts";
 import type { ClientEvents, ServerEvents, SessionView } from "../../shared/protocol.ts";
+import type { Preferences } from "../ui/settings.ts";
+import { planForm, planMarkup } from "./plan.ts";
+import { type Game, runBenchmark } from "./runner.ts";
 import { spawner, spawnerMarkup } from "./spawner.ts";
 
-export function developerPanel(socket: Socket<ServerEvents, ClientEvents>) {
+export function developerPanel(
+  socket: Socket<ServerEvents, ClientEvents>,
+  settings: Preferences,
+  game: () => Game | undefined,
+) {
   const panel = document.createElement("dialog");
   panel.id = "developer";
   panel.innerHTML = `<h2>Developer Tools</h2>
   <p id="devStatus" role="status"></p>
-  <fieldset>${spawnerMarkup}</fieldset>`;
+  <nav class="devPair"><button data-page="manual">Enemy Spawner</button><button data-page="plan">Auto Benchmark</button></nav>
+  <fieldset><div id="manual">${spawnerMarkup}</div>${planMarkup}</fieldset>`;
   const button = document.createElement("button");
   button.textContent = "Developer Tools";
   button.id = "developerEntry";
@@ -22,9 +30,32 @@ export function developerPanel(socket: Socket<ServerEvents, ClientEvents>) {
   let view: SessionView | undefined;
   const warning =
     "Development Session — progress, saves, statistics and leaderboard results from this test session will not be recorded.";
-  function send(operation: Operation) {
+  let runner: ReturnType<typeof runBenchmark> | undefined;
+  const tabs = panel.querySelectorAll<HTMLButtonElement>("[data-page]");
+  function select(name: string) {
+    tabs.forEach((tab) => {
+      const active = tab.dataset.page === name;
+      tab.setAttribute("aria-pressed", String(active));
+      get(tab.dataset.page ?? "").hidden = !active;
+    });
+  }
+  tabs.forEach((tab) => {
+    tab.onclick = () => select(tab.dataset.page ?? "");
+  });
+  select("manual");
+  planForm(panel, (plan) => send({ type: "benchmark", plan }));
+  function send(operation: DevelopmentRequest["operation"]) {
     if (!socket.connected || field.disabled || view?.phase !== "paused") return;
     if (!view.development && !confirm(warning)) return;
+    if (operation.type === "benchmark") {
+      const active = game();
+      if (!active) return;
+      runner = runBenchmark(socket, active, settings, operation.plan, view, (report) => {
+        runner = undefined;
+        status.textContent = report.error ?? "Benchmark completed.";
+        if (view?.phase === "paused") button.click();
+      });
+    }
     field.disabled = true;
     status.textContent = "Waiting for server…";
     const { sessionId, round } = view.snapshot;
@@ -34,13 +65,15 @@ export function developerPanel(socket: Socket<ServerEvents, ClientEvents>) {
   socket.on("developmentResult", (result) => {
     field.disabled = false;
     status.textContent = result.message;
+    if (!result.ok) runner?.finish(result.message);
   });
   socket.on("session", (next) => {
     view = next;
     if (panel.open) refresh(next);
     if (next.cheated && next.phase !== "ended") document.body.append(indicator);
     else indicator.remove();
-    if (next.phase !== "paused") panel.close();
+    if (next.phase !== "paused" || next.development?.stage !== undefined) panel.close();
+    if (runner) queueMicrotask(() => void runner?.sync(next));
   });
   button.onclick = () => {
     if (view) refresh(view);
@@ -61,6 +94,7 @@ export function developerPanel(socket: Socket<ServerEvents, ClientEvents>) {
     field.disabled = false;
     status.textContent = "";
     view = undefined;
+    runner?.finish("Disconnected or session ended");
   }
   return { button, reset };
 }

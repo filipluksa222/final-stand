@@ -8,6 +8,7 @@ export function adminMenu(
   socket: Socket<ServerEvents, ClientEvents>,
   paused: HTMLDialogElement,
   settings: Preferences,
+  game: () => ReturnType<typeof import("../game/session.ts").startGame> | undefined,
 ) {
   const button = document.createElement("button");
   button.id = "adminEntry";
@@ -23,7 +24,7 @@ export function adminMenu(
   dialog.onclose = () => {
     info.textContent = "";
   };
-  const developer = developerPanel(socket);
+  const developer = developerPanel(socket, settings, game);
   dialog.append(title, controls, info, developer.button, back);
   button.onclick = () => dialog.showModal();
   let view: SessionView | undefined;
@@ -39,7 +40,7 @@ export function adminMenu(
   }
   socket.on("disconnect", reset);
   socket.on("session", (next) => {
-    if (next.phase !== "paused") {
+    if (next.phase !== "paused" || next.development?.stage !== undefined) {
       dialog.close();
       button.remove();
       dialog.remove();

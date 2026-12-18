@@ -1,3 +1,4 @@
+import { type Plan, stages } from "./benchmark.ts";
 import type { Enemy, EnemySample } from "./enemies.ts";
 export const testCapacity = 240,
   bossLimit = 8;
@@ -18,6 +19,7 @@ export interface TestState {
   automatic: boolean;
   revision: number;
   deaths?: boolean;
+  stage?: number;
 }
 export function testDefaults(): TestState {
   return { frozen: false, attacks: true, automatic: false, revision: 0 };
@@ -37,7 +39,7 @@ export type Operation =
 export interface DevelopmentRequest {
   sessionId: string;
   round: number;
-  operation: Operation;
+  operation: Operation | { type: "benchmark"; plan: Plan };
 }
 export interface DevelopmentResult {
   ok: boolean;
@@ -65,6 +67,8 @@ export function validRequest(request: DevelopmentRequest, session: string, round
   if (!op) return false;
   const length = Object.keys(op).length;
   switch (op.type) {
+    case "benchmark":
+      return length === 2 && stages(op.plan).length > 0;
     case "clear":
     case "kill":
     case "reset":
