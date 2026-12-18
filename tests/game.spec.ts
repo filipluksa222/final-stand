@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { io } from "socket.io-client";
+import { balance } from "../src/server/waves.ts";
 import type { CombatState } from "../src/shared/combat.ts";
 import { config } from "../src/shared/config.ts";
 import type { EnemySample } from "../src/shared/enemies.ts";
@@ -252,7 +253,12 @@ test.describe("Live combat", () => {
     await expect(play).toBeEnabled();
   });
 });
-test("Croatian and camera preferences persist across reload", async ({ page }) => {
+
+// Keep the normal Easy wave size but put the first Walker in view for texture uploads.
+const preferencesTest = test.extend({
+  rules: { ...balance, locations: encounter.locations, safeDistance: encounter.safeDistance },
+});
+preferencesTest("Croatian and camera preferences persist across reload", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Settings" }).click();
   await page.locator("#volume-master").fill("0");
@@ -300,14 +306,33 @@ test("Croatian and camera preferences persist across reload", async ({ page }) =
   await page.locator("#openSettings").click();
   await expect(page.locator("#shakeLevel")).toHaveValue("0");
   await expect(page.locator("#locale")).toBeHidden();
-  await page.locator("#quality").selectOption("high");
-  await expect(surface).toHaveJSProperty("width", 720);
-  expect(await surface.evaluate((el) => Reflect.get(el, "metrics").textures)).toBeGreaterThan(0);
-  await page.locator("#quality").selectOption("low");
-  await expect(surface).toHaveJSProperty("width", 518);
-  expect(await surface.evaluate((el) => Reflect.get(el, "metrics").textures)).toBe(0);
+  const canvas = await surface.elementHandle();
+  const medium = await surface.evaluate((el) => Reflect.get(el, "metrics").textures);
+  const textures = async (preset: "low" | "high") => {
+    await page.locator("#quality").selectOption(preset);
+    await expect(surface).toHaveJSProperty("width", preset === "high" ? 720 : 518);
+    expect((await snapshot(page)).renderedEnemies).toBeGreaterThan(0);
+    const metrics = await surface.evaluate((el) => Reflect.get(el, "metrics"));
+    expect(metrics.enemies.loaded).toContain("walker");
+    expect(metrics.enemies.failed).toEqual([]);
+    return metrics.textures as number;
+  };
+  // Uploaded maps, palettes and Three's PBR lookup survive landscape replacement.
+  const low = await textures("low");
+  expect(low).toBeGreaterThan(0);
+  const environmentTextures = 3; // Shadow color and depth attachments, plus the lamp halo.
+  expect(medium).toBe(low + environmentTextures);
+  for (let cycle = 0; cycle < 2; cycle++) {
+    expect(await textures("high")).toBe(low + environmentTextures);
+    expect(await textures("low")).toBe(low);
+  }
   await page.locator("#back").click();
   await exit(page);
+  expect(await canvas?.evaluate((el) => Reflect.get(el, "metrics"))).toMatchObject({
+    disposed: true,
+    geometries: 0,
+    textures: 0,
+  });
   await expect(page.locator("html")).toHaveAttribute("lang", "hr");
   await expect(page.locator("#menu")).toContainText("Postavke");
 });

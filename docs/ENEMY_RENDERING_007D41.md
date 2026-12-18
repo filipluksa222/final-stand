@@ -122,6 +122,27 @@ Each benchmark teardown removed every child and geometry. Three retains one rend
 
 The recovered Linux logs cover the application and suite at `4ce6d17`. TypeScript and Biome passed. Vitest passed 399/399 in 23 files in 14.63 s. The production build passed in 1.22 s with the existing chunk warning. Chromium passed 29/29 in 4m27s, preserving all 25 baseline scenarios. The four additions cover compiled asset delivery, ordinary loading and attack, isolated Walker failure and Elite emission and teardown. Two-browser CO-OP loading, pause and seat recovery, solo checkpoint restart, team continuation, observer and fresh-run paths passed on loopback. Native Windows storage coverage remains in place. CI was not monitored.
 
-The only subsequent code edits were to two standalone review tools in `12d2998`. Both outline modes passed with exact geometry and draw assertions. The studio smoke check selected Elite Toxic, Death, night and beam, then replayed and paused without page, console or WebGL errors. No application, suite, asset, dependency or server changes followed the full runs. Checks also cover delayed parse completion, scene ownership, one-shot clamping, interrupted attacks, hit isolation, stale snapshots, gait and the corpse cap. The tested paths exposed no severe outstanding lifecycle defect. Extended native play remains pending.
+The initial closeout in `12d2998` updated two standalone review tools. Both outline modes passed with exact geometry and draw assertions. The studio smoke check selected Elite Toxic, Death, night and beam, then replayed and paused without page, console or WebGL errors. The application and suite were unchanged through `1147f4e`. Checks also cover delayed parse completion, scene ownership, one-shot clamping, interrupted attacks, hit isolation, stale snapshots, gait and the corpse cap. The tested paths exposed no severe outstanding lifecycle defect. Extended native play remains pending.
+
+### Paused preset regression
+
+[PR #28 verification at `1147f4e`](https://github.com/filipluksa222/final-stand/actions/runs/50305459037/job/155169952907) passed 28 of 29 Chromium scenarios. The Croatian preferences test expected zero textures after switching from High to Low and observed six. It assumed every texture belonged to the landscape. The game loads the four Ordinary assets before admission, but Three uploads each visible variant's resources when it draws. A random perimeter spawn can leave the first Walker outside the frustum.
+
+A local WebGL allocation and deletion trace on Chrome Headless Shell 160.0.8195.19 used the compiled game and controlled only the spawn location and safe distance. Both cases had all four models loaded. The original assertion passed with the Walker behind the camera and failed with the Walker in view.
+
+| Placement     | Medium | High | Low | High again | Low again | Exit |
+| ------------- | -----: | ---: | --: | ---------: | --------: | ---: |
+| Behind camera |      3 |    3 |   0 |          3 |         0 |    0 |
+| In view       |      9 |    9 |   6 |          9 |         6 |    0 |
+
+- The same six WebGL textures persisted across both visible cycles. The scene owned four 512 × 512 shared material maps and one 57 × 243 Walker pose palette. Three owned the 16 × 16 PBR lookup. Other visible variants can add their own palettes.
+- Medium and High added a 32 × 32 lamp halo and two shadow attachments (color and depth) at 1024² or 2048² respectively. Each replacement deleted the previous set. Low uploaded none of these. The woodland meshes added no textures.
+- Changing quality while paused disposes the landscape, recreates it and calls `draw(0)` via resize. The enemy bank survives and the renderer updates its counters during that draw. Exit released the tracked textures. No runtime disposal change was needed.
+
+The unmodified scenario also passed locally on the pinned shell with random placement. The earlier Chromium 156 run did not record spawn positions or texture identities. Visibility explains how both outcomes are possible on the same browser. The historical allocation sequence cannot be reconstructed.
+
+The [corrected scenario](../tests/game.spec.ts) fixes the Walker in view, keeps the normal Easy counts and measures Low with an uploaded model. Medium and each High must have exactly the three additional environment textures. Both returns to Low must reproduce the measured baseline. The detached canvas must report disposal and zero textures and geometries.
+
+Local correction verification on Linux with Node 24.22.3 and the pinned SwiftShader shell passed the Croatian scenario, all four enemy scenarios and 22 targeted Vitest cases. TypeScript, formatting, changed-file and repository lint passed. The full Vitest suite passed 399/399 in 23 files (14.08 s). The production build passed in 1.10 s with the existing chunk warning. The full Chromium run passed 29/29 in 4m45.55s wall time. All eight GLBs matched both frozen revisions and the rebuilt client. These are local results. The new GitHub run is unverified. Physical GPU and LAN acceptance remain open.
 
 See [QA](QA.md#007d41-enemy-rendering), [local results](PROJECT_STATUS.md) and [Windows and LAN checklist](HANDOVER.md#007d41-windows-gpu-and-lan). No version increment, Elite statistics, abilities, spawning, rewards, evolution or balance. Further v0.9.5 gameplay needs separate owner approval. Boss Evolution remains deferred.
