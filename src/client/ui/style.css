@@ -1548,3 +1548,16 @@ body.observing :is(#shopHint, #skip, #keyGuide, #crosshair) {
   font-size: clamp(12px, 1.6vw, 16px);
   transform: translate(-50%, -145%);
 }
+
+#devIndicator {
+  position: fixed;
+  z-index: 15;
+  top: 16%;
+  left: 50%;
+  transform: translateX(-50%);
+  color: #141414;
+  background: var(--gold);
+  padding: 3px 12px;
+  pointer-events: none;
+  letter-spacing: 1.5px;
+}

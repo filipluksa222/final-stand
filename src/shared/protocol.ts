@@ -2,6 +2,7 @@ import type { Hit, Point } from "./aim.ts";
 import type { ChainView } from "./chains.ts";
 import type { CombatState } from "./combat.ts";
 import { config } from "./config.ts";
+import type { DevelopmentRequest, DevelopmentResult, TestState } from "./developer.ts";
 import type { Receipt, Transaction } from "./economy.ts";
 import type { EnemySample, Hazard } from "./enemies.ts";
 import type { Grenade, Loot, Projectile, Timed } from "./equipment.ts";
@@ -147,6 +148,7 @@ export interface Member {
 }
 export interface SessionView {
   team?: { choiceId: string; save?: SavedGame; choice?: SoloChoice };
+  development?: TestState;
   cheated?: boolean;
   mode: Mode;
   phase: Phase;
@@ -178,6 +180,7 @@ export type AdminCommand = {
 };
 export interface ClientEvents {
   authenticate: (password: string) => void;
+  develop: (request: DevelopmentRequest) => void;
   admin: (command: AdminCommand) => void;
   save: () => void;
   transact: (request: Transaction) => void;
@@ -201,6 +204,7 @@ export type Failure =
   | "occupied"
   | "ended";
 export interface ServerEvents {
+  developmentResult: (result: DevelopmentResult) => void;
   adminAccess: (state: "locked" | "authorized" | "denied" | "invalid" | "applied") => void;
   blocked: () => void;
   observing: (sessionId: string, playerId: string) => void;

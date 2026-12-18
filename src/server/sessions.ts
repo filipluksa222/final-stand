@@ -1,5 +1,10 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { config } from "../shared/config.ts";
+import {
+  type DevelopmentRequest,
+  type DevelopmentResult,
+  validRequest,
+} from "../shared/developer.ts";
 import type { SaveStatus } from "../shared/protocol.ts";
 import {
   type Action,
@@ -125,6 +130,9 @@ class Session {
                 : undefined,
             },
           }
+        : {}),
+      ...(this.simulation.waves.development
+        ? { development: { ...this.simulation.waves.development } }
         : {}),
       ...(this.cheated ? { cheated: true } : {}),
       mode: this.mode,
@@ -291,6 +299,19 @@ export class SessionManager {
     s.reset("paused");
     this.changed = true;
     return true;
+  }
+  develop(socket: string, request: DevelopmentRequest): DevelopmentResult {
+    const s = this.current;
+    if (!s || !this.adminSession(socket) || !validRequest(request, s.id, s.simulation.round))
+      return { ok: false, message: "Invalid request or access expired." };
+    if (s.soloPending || s.team?.pending)
+      return { ok: false, message: "Save in progress. Try again when it finishes." };
+    s.cheated = true;
+    s.reset("paused");
+    this.changed = true;
+    const state = (s.simulation.waves.development ??= {});
+    state.time = request.operation.value;
+    return { ok: true, message: "World time updated." };
   }
   save(socket: string): SaveStatus | undefined {
     const s = this.current;

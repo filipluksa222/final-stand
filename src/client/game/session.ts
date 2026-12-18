@@ -83,11 +83,12 @@ export function startGame(
   const camera = new T.PerspectiveCamera(settings.fov, 1, 0.04, 100);
   const follow = followCamera(camera);
   let world = landscape(scene, settings.graphics);
+  let skyTime: number | undefined;
   function configure() {
     world.dispose();
     renderer.shadowMap.enabled = !!quality[settings.graphics].shadow;
     world = landscape(scene, settings.graphics);
-    world.update(run?.ticks ?? 0);
+    world.update(skyTime ?? run?.ticks ?? 0);
     resize();
   }
   const combat = combatView(scene, container, settings, renderer);
@@ -143,7 +144,7 @@ export function startGame(
       kick(recoil, sample.combat.weapon, prediction.state, pendingPitch, 0, sample.combat.levels);
     if (shop.open && frame.run.wave !== run?.wave) shop.hide();
     run = frame.run;
-    world.update(run.ticks);
+    world.update(skyTime ?? run.ticks);
     if (sample.alive !== alive) {
       alive = sample.alive;
       resetInput();
@@ -464,6 +465,9 @@ export function startGame(
     release();
   }
   function sync(view: SessionView, id: string) {
+    const time = view.development?.time;
+    skyTime =
+      time === "day" ? 150 * config.targetHz : time === "night" ? 600 * config.targetHz : undefined;
     const frame = view.snapshot;
     local = id;
     sessionId = frame.sessionId;

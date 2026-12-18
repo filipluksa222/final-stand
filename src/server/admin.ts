@@ -40,6 +40,25 @@ export function adminGate(sessions: SessionManager, secure: boolean) {
     },
     bind(socket: Client, flush: () => void) {
       if (!localOwner(socket.request)) return;
+      let windowStart = 0,
+        commands = 0;
+      socket.on("develop", (request) => {
+        if (!socket.connected || !localOwner(socket.request) || !sessions.adminSession(socket.id))
+          return;
+        const now = performance.now();
+        if (now - windowStart >= 1000) {
+          windowStart = now;
+          commands = 0;
+        }
+        if (++commands > 6)
+          return socket.emit("developmentResult", {
+            ok: false,
+            message: "Too many requests. Wait one second.",
+          });
+        const result = sessions.develop(socket.id, request);
+        flush();
+        socket.emit("developmentResult", result);
+      });
       socket.on("admin", (command) => {
         // No grant survives a session, role, connection or pause change.
         if (!socket.connected || !sessions.adminSession(socket.id)) return;

@@ -101,6 +101,7 @@ export function spawnPoint(
 }
 
 export class Waves {
+  development?: import("../shared/developer.ts").TestState;
   run: Run = {
     phase: "preparing",
     wave: 0,
