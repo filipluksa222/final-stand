@@ -4,6 +4,8 @@ Browser-based 3D third-person horde survival shooter with singleplayer and onlin
 
 **[v0.9.4.1 · HUD and loot performance](docs/PROJECT_STATUS.md)** reduces the CPU cost of tracking loot as the camera moves. See the [browser measurements](docs/HUD_007D31.md). The game retains 14 labeled drops, seven personal power-ups and nine WARLORD chain calls recorded by VoiceBosch. Owner hardware testing and production approval are pending. The forest measures 73.5 × 73.5 m. Fight through a two-door cabin with a central hall and two side rooms. Late waves can sustain 80 enemies solo or 120 in CO-OP, bosses included. One server hosts one run at a time.
 
+[Enemy rendering review · Task 007D.4.1](docs/ENEMY_RENDERING_007D41.md) covers the four animated Ordinary models, development-only Elite studio, videos and hardware checks for the next milestone.
+
 Choose English or Croatian for the main menu, lobby and **Changelog**. Gameplay uses English, including pause, shop, spectating and Admin Area. Returning to the menu restores your choice. Adjust Camera shake in Settings or set it to zero. Listen for changes near the end of a magazine, when armor breaks and at low health. The last enemy gets a silhouette outline visible through cover once spawning finishes.
 
 [Windows LAN setup and combined owner playtest](docs/PLAYTEST_007C2_007C3.md) · [Local performance and limitations](docs/PERFORMANCE_007C4.md) · [Hosting and backup prerequisites](docs/DEPLOYMENT.md)

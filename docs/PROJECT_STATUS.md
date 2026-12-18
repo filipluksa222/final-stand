@@ -1,4 +1,14 @@
-# FINAL STAND 0.9.4.1 · Task 007D.3.1
+# FINAL STAND 0.9.4.1 · Task 007D.4.1 in review
+
+Branch `feat/enemy-rendering-animation` from `a7f2240`. The [integration report](ENEMY_RENDERING_007D41.md) covers eight frozen assets, animated Ordinary presentation, a development-only Elite studio, bounded corpses and the unchanged procedural Boss. [Owner checks](HANDOVER.md#007d41-windows-gpu-and-lan) remain pending. No new dependencies, protocol or save changes, version bump, Elite gameplay, merge or deployment.
+
+Remote checkpoints cover GLBs and caching (`259e0f1`), instanced palettes and stencil (`1a6f085`), gameplay (`a3a3067`), authoritative transitions (`0be8878`) and regression and visual evidence (`4ce6d17`). See [review captures](ENEMY_RENDERING_007D41.md#review-captures).
+
+### Local verification for Task 007D.4.1
+
+Linux, Node 24.22.3 and Chromium 156 SwiftShader. Typecheck passed in 1.44 s and lint in 0.51 s. Vitest passed 399 tests in 23 files in 14.63 s. The production build passed in 1.22 s with the existing chunk warning at 596.89 kB. Chromium passed all 29 scenarios in 4m27s, including the original 25. The compiled server delivered all eight exact binaries. [Controlled measurements](ENEMY_RENDERING_007D41.md#measurements) show a substantial increase in software rendering time at 80 and 120 submissions. No physical GPU, native Windows or LAN acceptance yet. CI was not monitored.
+
+## Previous release 0.9.4.1 · Task 007D.3.1
 
 Based on main `5ecfae6` via `fix/hud-loot-performance`. The [HUD measurements](HUD_007D31.md) show that full-world cover traces dominated moving label work. Checking placement first and narrowing the candidate solids reduced Low moving HUD time from 1.371 to 0.204 ms. Overall callback work averaged 6.14 ms. SwiftShader results varied and the earlier 8.63 ms stationary sample did not reproduce consistently.
 

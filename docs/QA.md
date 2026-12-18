@@ -1,5 +1,16 @@
 # FINAL STAND 0.9.4.1 · Verification
 
+## 007D.4.1 enemy rendering
+
+Run the standard suite in AGENTS.md with Node 24 and the committed lockfile. Use `CHROMIUM_PATH` for a system Chromium. Production browser tests require the build.
+
+- `npm run test -- tests/enemy-rendering.test.ts tests/visuals.test.ts` checks GLB hashes against the [inventory](ENEMY_RENDERING_007D41.md), texture identity, emission, disposal, stale ticks, one-shots, gait, Brute contact, same-tick pause and the 12-body cap.
+- `npm run test:e2e -- tests/enemy.spec.ts` checks all eight compiled assets, a blocked Walker request, loaded keys, attack, pause, preset changes and the isolated studio. The full game suite adds two-browser model selection, disconnect, saves, observer, shooting, defeat and restart.
+- For local visual review, run `npm run dev` and open `/tests/enemies.html` on that local server. Choose any one of the eight models, either group or the full lineup. Compare actions, Replay, Pause, Night, Flashlight and presets. This page is outside the production entry graph and has no gameplay authority. Preset selection reloads this test page for a clean renderer.
+- Compare `node tests/visual-benchmark.ts --outline` with `node tests/visual-benchmark.ts --outline --fallback`. Each checks the precise draw and triangle increase for its model, constant geometry count and cleanup.
+- Run `node tests/enemy-benchmark.ts` with main commit `a7f2240` available locally. It loads the baseline renderer in memory using git show. Compare paired runs without concurrent CPU load. See the [method and results](ENEMY_RENDERING_007D41.md#measurements).
+- `node tests/enemy-probe.ts --movie` records in `test-results/enemies`. Omit the flag for stills and measurements. `node tests/enemy-capture.ts` uses the compiled client and the isolated server clock pattern from the visual benchmark. It writes to `test-results/gameplay`. Review captures before another Playwright run clears that directory. In either output directory, encode the numbered frames with `ffmpeg -framerate 10 -i %03d.jpg -c:v libx264 -pix_fmt yuv420p -crf 19 -movflags +faststart review.mp4`. The studio reel uses CRF 18.
+
 ## 007D.3.1 targeted checks
 
 Run `npm run test -- tests/loot-hud.test.ts` and, after building, `npm run test:e2e -- --grep "near drops|confirmed loot"`. Check the 720 × 480 reticle gap, nearby item priority, resize and doorway transitions. The [HUD probe](HUD_007D31.md) compares placement across full frame sequences.
