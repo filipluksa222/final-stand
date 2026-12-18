@@ -23,7 +23,7 @@
 | v0.9.3.1 — WARLORD announcer                            | Implemented, owner test pending | [Task 007D.2.1](PROJECT_STATUS.md)                                                    |
 | v0.9.4 — Loot, Power-ups & Kill Chains                  | Implemented, owner test pending | [Task 007D.3](PROJECT_STATUS.md) · [Economy and performance](PROBES_007D3.md)         |
 | v0.9.4.1 — HUD & Loot Performance                       | Implemented, owner test pending | [Task 007D.3.1](PROJECT_STATUS.md) · [HUD measurements](HUD_007D31.md)                |
-| v0.9.5 — Enemy Evolution                                | Planned                         | —                                                                                     |
+| v0.9.5 — Enemy Evolution                                | Rendering in review             | [007D.4.1](ENEMY_RENDERING_007D41.md) · Elite gameplay pending                        |
 | v0.9.6 — Boss Evolution                                 | Planned                         | —                                                                                     |
 | v0.9.7 — Dynamic Wave Experience                        | Planned                         | —                                                                                     |
 | v0.9.8 — Roguelite Progression                          | Planned                         | —                                                                                     |

@@ -10,11 +10,16 @@ import { feedback } from "./feedback.ts";
 import { lootHud } from "./loot.ts";
 import { quality } from "./quality.ts";
 import { walkers } from "./walkers.ts";
-export function combatView(scene: T.Scene, container: HTMLElement, settings: Preferences) {
+export function combatView(
+  scene: T.Scene,
+  container: HTMLElement,
+  settings: Preferences,
+  renderer?: T.WebGLRenderer,
+) {
   const loot = lootHud();
   const marker = element("hitmarker");
   const point = new T.Vector3();
-  const horde = walkers(scene, container, settings);
+  const horde = walkers(scene, container, settings, renderer);
   const cube = new T.BoxGeometry();
   const glow = new T.MeshBasicMaterial({ color: 0xffdf83 });
   const alerts = feedback(scene, settings);
@@ -250,5 +255,14 @@ export function combatView(scene: T.Scene, container: HTMLElement, settings: Pre
       numbers: effects.filter((fx) => !fx.text.hidden).length,
     };
   }
-  return { metrics, rendered: horde.rendered, apply, draw, clear, dispose };
+  return {
+    loaded: horde.loaded,
+    diagnostics: horde.diagnostics,
+    metrics,
+    rendered: horde.rendered,
+    apply,
+    draw,
+    clear,
+    dispose,
+  };
 }

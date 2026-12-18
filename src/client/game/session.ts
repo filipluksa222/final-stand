@@ -90,7 +90,7 @@ export function startGame(
     world.update(run?.ticks ?? 0);
     resize();
   }
-  const combat = combatView(scene, container, settings);
+  const combat = combatView(scene, container, settings, renderer);
   const actors = participants(scene, container, settings, ui.watching);
   let player: ReturnType<typeof actors.sync>;
   const prediction = new Prediction();
@@ -235,6 +235,7 @@ export function startGame(
   Object.defineProperty(canvas, "metrics", {
     get: () => ({
       ...(diagnostic ? perf.report(latest, settings.graphics, canvas) : {}),
+      enemies: combat.diagnostics(),
       effects: combat.metrics(),
       audio: { ...ui.mixer.counts(), ...ui.mixer.resources() },
       flashlight: light.enabled(),
@@ -689,6 +690,7 @@ export function startGame(
     container.append(canvas);
     resize();
     return {
+      loaded: combat.loaded,
       configure,
       lock,
       sync,

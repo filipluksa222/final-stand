@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>FINAL STAND · Enemy studio</title>
+    <link rel="icon" href="/src/client/ui/forest.svg">
+    <style>
+    body {
+      margin: 0 auto;
+      max-width: 1280px;
+      background: #101317;
+      color: #f5f0e2;
+      font: 16px system-ui;
+    }
+    header,
+    nav {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 1em;
+      margin: 1em;
+    }
+    strong {
+      color: #ffb354;
+    }
+    select,
+    button {
+      font: inherit;
+      color: inherit;
+      background: #23303a;
+      border: 1px solid #687481;
+      padding: 0.4em;
+    }
+    canvas {
+      width: 100%;
+      height: auto;
+    }
+    </style>
+  </head>
+  <body>
+    <header>
+      <strong>FINAL STAND</strong> Local rendering fixture · Elites are for visual review only
+    </header>
+    <nav>
+      <select aria-label="Models" id="models">
+        <option>All eight</option>
+        <option>Elites</option>
+        <option>Ordinary</option>
+      </select>
+      <select aria-label="Action" id="action"></select>
+      <select aria-label="Graphics" id="graphics">
+        <option>low</option>
+        <option>medium</option>
+        <option>high</option>
+      </select>
+      <label><input id="night" type="checkbox"> Night</label>
+      <label><input id="beam" type="checkbox"> Flashlight</label>
+      <button id="restart" type="button">Replay</button>
+      <button id="play" type="button">Pause</button>
+    </nav>
+    <script type="module" src="./enemy-viewer.ts"></script>
+  </body>
+</html>

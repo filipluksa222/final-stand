@@ -578,7 +578,11 @@ socket.on("session", (next) => {
   }
   if (ticket && !reportedLoaded && !view.members.find((m) => m.id === ticket?.playerId)?.loaded) {
     reportedLoaded = true;
-    action({ type: "loaded" });
+    const active = session;
+    const admitted = ticket;
+    void active?.loaded.then(() => {
+      if (active === session && admitted === ticket) action({ type: "loaded" });
+    });
   }
   renderSession();
   if (started) {
