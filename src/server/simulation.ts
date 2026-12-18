@@ -2,6 +2,12 @@ import { randomInt } from "node:crypto";
 import { chainBonus, chainWindow } from "../shared/chains.ts";
 import { effective, maximum, openingReserve, slots, tickEffects } from "../shared/combat.ts";
 import { config } from "../shared/config.ts";
+import {
+  type DevelopmentResult,
+  type Operation,
+  testCapacity,
+  testDefaults,
+} from "../shared/developer.ts";
 import { economy, inShop, type Receipt } from "../shared/economy.ts";
 import { activeCaps, pack } from "../shared/enemies.ts";
 import { grenades, selfRevive } from "../shared/equipment.ts";
@@ -23,6 +29,7 @@ import type { Wallet } from "./economy.ts";
 import { reward, transact } from "./economy.ts";
 import { Field } from "./field.ts";
 import { distance, grid, visible } from "./navigation.ts";
+import { spawnTest } from "./scenario.ts";
 import type { Walker } from "./walkers.ts";
 import { type Rules, Waves } from "./waves.ts";
 
@@ -155,6 +162,7 @@ export class Simulation {
   private combatRandom: () => number;
   private previousTick = 0;
   private tickIntervalMs = 0;
+  private timing = { steps: 0, elapsedMs: 0, stepMs: 0, catchUp: 0 };
   constructor(rules?: Rules, random = gameplayRandom()) {
     this.waves = new Waves(rules, random);
     this.random = random;
@@ -290,6 +298,7 @@ export class Simulation {
     this.round++;
     this.roundStart = this.tick;
     this.last = this.previousTick = now;
+    if (this.waves.development) this.timing = { steps: 0, elapsedMs: 0, stepMs: 0, catchUp: 0 };
     this.fraction = 0;
   }
   clearInput() {
@@ -313,6 +322,17 @@ export class Simulation {
       this.bodies.get(id)?.stun ||
       !valid(command) ||
       command.round !== this.round
+    )
+      return false;
+    if (
+      this.savedPlayers &&
+      (command.forward ||
+        command.right ||
+        command.aim ||
+        command.sprint ||
+        command.crouch ||
+        command.dodge ||
+        Math.abs(command.yaw - Math.PI / 2) > 1e-6)
     )
       return false;
     return this.bodies.get(id)?.accept(command, now) ?? false;
@@ -339,6 +359,97 @@ export class Simulation {
       this.waves.run.wave,
       this.waves.run.phase,
     );
+  }
+  private savedPlayers?: Map<string, Body>;
+  stage(host: string, stage: import("../shared/benchmark.ts").Stage) {
+    this.savedPlayers ??= this.bodies;
+    const ids = [...this.savedPlayers.keys()];
+    this.bodies = new Map(
+      ids.map((id, i) => {
+        const body = new Body();
+        body.god = true;
+        body.state.x += (i - (ids.length - 1) / 2) * 1.6;
+        body.state.yaw = Math.PI / 2;
+        body.state.tick = this.tick;
+        return [id, body];
+      }),
+    );
+    this.develop(host, { type: "reset" });
+    this.develop(host, { type: "time", value: stage.time });
+    this.develop(host, { type: "attacks", value: stage.ai === "attacking" });
+    this.develop(host, { type: "frozen", value: stage.ai === "frozen" });
+    const { placement, seed, bosses, species, count } = stage;
+    if (bosses)
+      this.develop(host, { type: "spawn", species: "boss", count: bosses, placement, seed });
+    if (count > bosses)
+      this.develop(host, { type: "spawn", species, count: count - bosses, placement, seed });
+  }
+  endStages(host: string) {
+    if (this.savedPlayers) this.bodies = this.savedPlayers;
+    this.savedPlayers = undefined;
+    for (const body of this.bodies.values()) body.state.tick = this.tick;
+    this.develop(host, { type: "reset" });
+  }
+  private parked = 0;
+  develop(host: string, op: Operation): DevelopmentResult {
+    const w = this.waves,
+      r = w.run;
+    w.development ??= testDefaults();
+    const d = w.development;
+    delete d.deaths;
+    const origin = this.bodies.get(host)?.state;
+    if (!origin) throw Error("Missing host");
+    if (r.phase === "intermission") {
+      r.phase = "active";
+      r.intermission = 0;
+      r.ready = [];
+      delete r.restarting;
+      delete r.shopping;
+      r.killed = r.total = 0;
+    }
+    let result: DevelopmentResult = { ok: true, message: "Applied." };
+    switch (op.type) {
+      case "time":
+        d.time = op.value;
+        break;
+      case "automatic":
+      case "attacks":
+      case "frozen":
+        d[op.type] = op.value;
+        break;
+      case "spawn":
+        result = spawnTest(w, [...this.bodies.values()], origin, w.rules, op);
+        break;
+      case "kill":
+        for (const e of w.active) e.health = 0;
+        w.removeDead();
+        d.deaths = true;
+        break;
+      case "reset":
+      case "clear":
+        w.active = [];
+        w.hazards = [];
+        r.killed = 0;
+        d.revision++;
+        if (op.type === "reset") {
+          Object.assign(d, testDefaults(), { revision: d.revision });
+          delete d.time;
+          this.field.clearCombat();
+          this.field.clearLoot();
+          this.clearInput();
+        }
+        break;
+    }
+    if (!d.automatic) {
+      this.parked += r.pending;
+      r.pending = 0;
+    } else {
+      r.pending += this.parked;
+      this.parked = 0;
+    }
+    r.total = r.killed + r.pending + w.active.length;
+    r.bossWave = w.active.some((e) => e.type === "boss");
+    return result;
   }
   modify(command: AdminCommand) {
     if (
@@ -375,6 +486,8 @@ export class Simulation {
             p.combat.state.health = maximum(p.combat.state.levels).health;
           }
         }
+        this.parked = 0;
+        if (this.waves.development) this.waves.development.automatic = true;
         this.waves.jump(this.bodies, wave);
         break;
       }
@@ -455,7 +568,8 @@ export class Simulation {
     if (owner) {
       const streak =
         owner.life === "dead" ? 1 : owner.chain.record(this.tick, sniper, owner.combat.wallet);
-      if (this.eliminations.length >= activeCaps.coop) this.eliminations.shift();
+      if (this.eliminations.length >= (this.waves.development ? testCapacity : activeCaps.coop))
+        this.eliminations.shift();
       this.eliminations.push({
         id: enemy.id,
         owner: id,
@@ -559,6 +673,7 @@ export class Simulation {
     const previous = this.tick;
     this.fraction = advance(this.fraction, elapsed, () => {
       if (this.over) return;
+      const start = this.waves.development ? performance.now() : 0;
       this.tick++;
       const phase = this.waves.run.phase;
       const difficulty = this.waves.run.difficulty;
@@ -662,9 +777,15 @@ export class Simulation {
         this.field.clearLoot();
       }
       this.resolveLives();
+      if (this.waves.development) this.timing.stepMs += performance.now() - start;
       if (phase === "active" && this.waves.run.shopping) this.validateShoppers();
     });
     if (this.tick !== previous) {
+      if (this.waves.development) {
+        this.timing.steps += this.tick - previous;
+        this.timing.elapsedMs += now - this.previousTick;
+        this.timing.catchUp += this.tick - previous - 1;
+      }
       this.tickIntervalMs = (now - this.previousTick) / (this.tick - previous);
       this.previousTick = now;
     }
@@ -728,6 +849,7 @@ export class Simulation {
         warning = enemy;
     return {
       sessionId,
+      ...(this.waves.development ? { timing: { ...this.timing } } : {}),
       tickIntervalMs: Math.round(this.tickIntervalMs * 100) / 100,
       round: this.round,
       tick: this.tick,

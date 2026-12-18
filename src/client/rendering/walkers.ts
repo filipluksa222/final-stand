@@ -1,5 +1,6 @@
 import * as T from "three";
 import { trace } from "../../shared/aim.ts";
+import { type TestState, testCapacity } from "../../shared/developer.ts";
 import { activeCaps, type Enemy, enemies, enemyHealth, unpack } from "../../shared/enemies.ts";
 import type { Frame } from "../../shared/protocol.ts";
 import { finalEnemy } from "../game/feedback.ts";
@@ -8,7 +9,7 @@ import { translate } from "../ui/language.ts";
 import type { Preferences } from "../ui/settings.ts";
 import { batch } from "./batch.ts";
 import { ordinary } from "./enemyAssets.ts";
-import { corpseLimit, crowd } from "./enemyCrowd.ts";
+import { corpseLimit, crowd, grow } from "./enemyCrowd.ts";
 import { EnemyMotion } from "./enemyMotion.ts";
 import { groundEffects } from "./groundEffects.ts";
 import { silhouette } from "./outline.ts";
@@ -145,7 +146,9 @@ export function walkers(
   scene.add(shadows);
   const contact = new T.Matrix4();
   const parts = [...Object.values(bodies), legs, arms, shadows];
-  let rendered = 0;
+  let rendered = 0,
+    submitted = 0,
+    revision = 0;
   shadows.onAfterRender = () => {
     rendered = shadows.count;
   };
@@ -181,7 +184,16 @@ export function walkers(
     tick = -1,
     session = "";
 
-  function apply(frame: Frame, reset: boolean) {
+  function apply(frame: Frame, reset: boolean, development?: TestState) {
+    if (development) {
+      if (shadows.instanceMatrix.count < testCapacity + corpseLimit) {
+        for (const part of parts)
+          grow(part, (testCapacity + corpseLimit) * (part === legs || part === arms ? 2 : 1));
+        models?.expand(testCapacity + corpseLimit);
+      }
+      if (revision !== development.revision) fallen.length = 0;
+      revision = development.revision;
+    }
     // Simulation.start increments round on resume while retaining the same tick.
     const same = session === frame.sessionId && wave === frame.run.wave;
     const resume = reset && same && tick === frame.tick;
@@ -200,7 +212,7 @@ export function walkers(
     const live = new Set(targets.map((e) => e.id));
     for (const [id, a] of actors) {
       if (live.has(id)) continue;
-      if (!reset && a.pose && frame.run.phase !== "over") {
+      if ((!reset || development?.deaths) && a.pose && frame.run.phase !== "over") {
         if (fallen.length === corpseLimit) fallen.shift();
         const event = frame.eliminations?.find((e) => e.id === id);
         const shot = frame.shots?.find(
@@ -344,6 +356,7 @@ export function walkers(
       a.label.style.left = `${(1 + point.x) * 50}%`;
       a.label.style.top = `${(1 - point.y) * 50}%`;
     }
+    submitted = shadows.count;
     for (const c of fallen) {
       c.age += dt;
       bounds.center.set(c.pose.x, 1, c.pose.z);
@@ -383,6 +396,49 @@ export function walkers(
     clear,
     dispose,
     loaded: models?.ready ?? Promise.resolve(),
+    resources() {
+      let geometryBytes = 0,
+        paletteBytes = 0,
+        instanceBytes = parts.reduce((n, p) => n + p.instanceMatrix.array.byteLength, 0);
+      for (const key of ordinary) {
+        const bytes = models?.assets.get(key)?.bytes();
+        if (bytes) {
+          geometryBytes += bytes.geometry;
+          paletteBytes += bytes.poses;
+          instanceBytes += bytes.instances;
+        }
+      }
+      const transfers = ordinary.map((key) => {
+        const url = new URL(`/enemies/${key}.glb`, location.origin);
+        const timing = performance.getEntriesByName(url.href, "resource").at(-1) as
+          | PerformanceResourceTiming
+          | undefined;
+        return {
+          key,
+          transferBytes: timing?.transferSize ?? null,
+          durationMs: timing?.duration ?? null,
+        };
+      });
+      return {
+        geometryBytes,
+        paletteBytes,
+        instanceBytes,
+        textureBytes: models?.assets.textureBytes() ?? 0,
+        transfers,
+        loaded: ordinary.filter((key) => models?.assets.get(key)),
+        failed: [...(models?.assets.failed ?? [])],
+        fallback: !!models?.assets.failed.size,
+      };
+    },
+    workload: () => ({
+      submitted,
+      culled: actors.size - submitted,
+      corpses: fallen.length,
+      contacts: shadows.count,
+      capacity: shadows.instanceMatrix.count,
+      procedural: Object.values(bodies).reduce((n, b) => n + b.count, 0),
+      animated: ordinary.reduce((n, key) => n + (models?.assets.get(key)?.count() ?? 0), 0),
+    }),
     diagnostics: () => ({
       loaded: ordinary.filter((key) => models?.assets.get(key)),
       failed: [...(models?.assets.failed ?? [])],

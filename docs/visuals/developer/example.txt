@@ -1,0 +1,19 @@
+FINAL STAND 0.9.4.1 · 80956d1e8e59ff7cfa2a2328578dcb2e5160afb3 · 2026-12-18T20:44:29.022Z
+Custom · Complete · 18.42 s
+Manual labels · {"Machine":"","CPU":"","GPU":"","RAM":"","Refresh Hz":"","Driver":""}
+Browser · {"browser":"Chrome/156.0.0.0","os":"Linux","logicalProcessors":3,"deviceMemoryHintGiB":8,"webgl":"WebGL 2.0 (OpenGL ES 3.0 Chromium)","renderer":"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)","maxTextureSize":8192,"maxVertexTextures":32,"maxAttributes":16,"antialias":false,"timerExtension":true,"gpuUtilization":null,"temperature":null,"vram":null}
+low · Complete · 4/4 active (0 Boss, mixed) · 4 submitted · 806×576 · moving, front, day, seed 301, wave 1, normal, 1 player(s) · 1+3 s
+13 intervals (limited) · FPS avg/min/max/1%/0.1% 3.84 / 1.99 / 153.85 / 1.99 / — · ms mean/P95/P99/max 260.28 / 503.1 / 503.1 / 503.1 · stalls >16.67ms 12, >33.33ms 11, >50ms 11, >100ms 11, >250ms 8
+49 calls · 87660 triangles · GPU 211.39 ms · server 30.18 Hz · step 0.15 ms · RTT 2.5 ms · snapshots 19.99 Hz / 50.02 ms · ack 48.88 ms
+medium · Complete · 4/4 active (0 Boss, mixed) · 4 submitted · 1008×720 · moving, front, day, seed 301, wave 1, normal, 1 player(s) · 1+3 s
+6 intervals (limited) · FPS avg/min/max/1%/0.1% 1.85 / 1.58 / 2.07 / 1.58 / — · ms mean/P95/P99/max 539.22 / 634.7 / 634.7 / 634.7 · stalls >16.67ms 6, >33.33ms 6, >50ms 6, >100ms 6, >250ms 6
+51 calls · 112402 triangles · GPU 540.77 ms · server 30 Hz · step 0.31 ms · RTT 3.5 ms · snapshots 18.95 Hz / 52.77 ms · ack 36.22 ms
+high · Complete · 4/4 active (0 Boss, mixed) · 4 submitted · 1120×800 · moving, front, day, seed 301, wave 1, normal, 1 player(s) · 1+3 s
+6 intervals (limited) · FPS avg/min/max/1%/0.1% 1.9 / 1.28 / 70.92 / 1.28 / — · ms mean/P95/P99/max 526.6 / 781.7 / 781.7 / 781.7 · stalls >16.67ms 5, >33.33ms 5, >50ms 5, >100ms 5, >250ms 5
+51 calls · 129023 triangles · GPU 554.45 ms · server 29.83 Hz · step 0.37 ms · RTT 1 ms · snapshots 20.05 Hz / 49.88 ms · ack 77.35 ms
+— or null means unavailable.
+Real-time movement and scheduling vary. Submitted counts use the camera frustum and can include occluded bodies.
+Below 100 samples tail metrics are limited. 0.1% Low requires 1,000 intervals.
+Snapshot bytes and bandwidth estimate JSON only. Buffer sizes estimate owned data. No total VRAM, utilization or temperature.
+Browser device memory and concurrency are hints. GPU queries are optional, delayed and may be unavailable. Actor work includes animation and HUD.
+Antialiasing is fixed when the game canvas starts. Live preset changes use the existing graphics path.

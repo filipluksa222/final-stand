@@ -608,6 +608,11 @@ test.for([
   s.emit("admin", { type: "money", target: seat.playerId, value: 500 });
   await barrier(s);
   expect(access).toEqual(header === "direct" ? ["authorized", "authorized", "applied"] : []);
+  const result = vi.fn();
+  s.on("developmentResult", result);
+  s.emit("develop", { sessionId: seat.sessionId, round: 1, operation: { type: "reset" } });
+  await barrier(s);
+  expect(result).toHaveBeenCalledTimes(header === "direct" ? 1 : 0);
   const resumed = phase(s, "running");
   s.emit("action", { type: "resume" });
   expect((await resumed).snapshot.players[seat.playerId]?.balance).toBe(
@@ -636,6 +641,7 @@ test("the production gate stays closed with both development settings present", 
   s.emit("action", { type: "pause" });
   await paused;
   s.emit("authenticate", secret);
+  s.emit("develop", { sessionId: seat.sessionId, round: 1, operation: { type: "reset" } });
   s.emit("admin", { type: "money", target: seat.playerId, value: 500 });
   await barrier(s);
   expect(access).not.toHaveBeenCalled();
@@ -664,4 +670,53 @@ test("local owner requires loopback peer, direct origin and the actual server po
   expect(request("::1", "localhost:3000", "http://other.example")).toBe(false);
   expect(request("::1", "[::1]:3000", "http://[::1]:3000")).toBe(true);
   expect(request("::ffff:127.0.0.1", "localhost:3000", "http://localhost:3000")).toBe(true);
+});
+
+test("the paused local host can stage a CO-OP test, guests cannot create or advance it", async (ctx) => {
+  const { url, connect, advance, storage } = await setup(ctx);
+  const a = (await connect(await cookie(url), { Origin: url })).s;
+  const b = (await connect(await cookie(url), { Origin: url })).s;
+  const host = await joinCoop(a);
+  await joinCoop(b);
+  await begin(a, b, advance);
+  const paused = phase(a, "paused");
+  a.emit("action", { type: "pause" });
+  const { snapshot } = await paused;
+  const command = {
+    sessionId: host.sessionId,
+    round: snapshot.round,
+    operation: { type: "benchmark", plan: { preset: "Standard" } },
+  };
+  const received = vi.fn();
+  b.on("developmentResult", received);
+  b.emit("develop", command);
+  await barrier(b);
+  expect(received).not.toHaveBeenCalled();
+  const changes = vi.spyOn(storage, "team");
+  const prepared = phase(b, "paused");
+  a.emit("develop", command);
+  expect((await prepared).development?.stage).toBe(0);
+  const go = { sessionId: host.sessionId, round: snapshot.round, index: 0, type: "go" };
+  const updates = vi.fn();
+  b.on("session", updates);
+  b.emit("benchmark", go);
+  await barrier(b);
+  expect(updates).not.toHaveBeenCalled();
+  const running = phase(b, "running");
+  a.emit("benchmark", go);
+  const view = await running;
+  expect(view.snapshot.enemies).toHaveLength(0);
+  expect(view.cheated).toBe(true);
+  const stop = { ...go, type: "stop", round: view.snapshot.round };
+  b.emit("benchmark", stop);
+  a.emit("develop", command);
+  await Promise.all([barrier(a), barrier(b)]);
+  expect(updates).toHaveBeenCalledTimes(1);
+  const ended = phase(b, "paused");
+  a.emit("benchmark", stop);
+  expect((await ended).development?.stage).toBeUndefined();
+  const status = receive(b, "persistence");
+  b.emit("save");
+  expect(await status).toBe("development");
+  expect(changes).not.toHaveBeenCalled();
 });

@@ -1,5 +1,14 @@
 # FINAL STAND 0.9.4.1 · Verification
 
+## 007D.4.1.1 Developer Tools
+
+With Node 24 and the committed lockfile, run `npm ci` on a fresh checkout, then `npm run typecheck`, `npm run lint`, `npm run test`, `npm run build` and `npm run test:e2e`. Use `npm run test:e2e -- tests/developer.spec.ts` after building for a focused browser check. Set `CHROMIUM_PATH` when using a system Chromium. For the [review recipe](DEV_TOOLS_007D411.md#software-rendered-review), point `DEV_EVIDENCE` at a new absolute scratch directory outside the client. This switches to DPR 1 and three measured seconds per stage, enables screenshots and retains downloads. Optional `DEV_MOVIE` points to a separate directory for up to 600 manual screencast frames.
+
+- Exercise malformed requests, wrong roles, stale rounds, hosting restrictions, interrupted plans and pending solo and pair writes. Compare legitimate save and record data after testing.
+- Check normal 80/120 caps, safe sites, Boss and 240 limits, single-species and mixed batches, contacts, 12 corpses and disposal. In Chromium, submitted plus culled must equal active. A spectator command must leave the session clean.
+- Verify plan ordering and deadlines independently of browser speed. Check percentile and low formulas, stalls, unavailable metrics, CSV formula protection and JSON sample counts. Run a shortened real-time Custom test across Low, Medium and High, download both formats, copy text, stop a second test and check graphics, arena cleanup and save exclusion.
+- Reserve full-duration and physical comparisons for the [owner checklist](HANDOVER.md). Keep native Windows storage coverage in CI.
+
 ## 007D.4.1 enemy rendering
 
 Run the standard suite in AGENTS.md with Node 24 and the committed lockfile. Use `CHROMIUM_PATH` for a system Chromium. Production browser tests require the build.

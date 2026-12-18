@@ -1548,3 +1548,211 @@ body.observing :is(#shopHint, #skip, #keyGuide, #crosshair) {
   font-size: clamp(12px, 1.6vw, 16px);
   transform: translate(-50%, -145%);
 }
+
+#devIndicator {
+  position: fixed;
+  z-index: 15;
+  top: 16%;
+  left: 50%;
+  transform: translateX(-50%);
+  color: #141414;
+  background: var(--gold);
+  padding: 3px 12px;
+  pointer-events: none;
+  letter-spacing: 1.5px;
+}
+#developer {
+  width: min(870px, 96vw);
+  max-height: 94dvh;
+  font-size: 17px;
+  padding: clamp(12px, 2vw, 24px);
+}
+#developer h2 {
+  font-size: 34px;
+  margin-bottom: 8px;
+}
+#developer h3 {
+  color: var(--gold);
+  margin: 0 0 12px;
+}
+#developer fieldset {
+  border: 0;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+}
+#developer section {
+  padding: 16px;
+  background: #0a1a22cc;
+  border: 1px solid #354952;
+  min-width: 0;
+}
+#developer :is(label) {
+  margin: 0 0 8px;
+  gap: 6px;
+}
+#developer :is(select, input) {
+  width: 60%;
+  min-width: 0;
+  margin: 0;
+  padding: 5px 8px;
+  font: inherit;
+  color: inherit;
+  background: #203440;
+  border: 1px solid #45565e;
+}
+#developer :is(button) {
+  font-size: 16px;
+  justify-content: center;
+  padding: 9px 5px;
+  margin: 6px 0 0;
+  letter-spacing: 0.6px;
+}
+#developer button.primary,
+#developerEntry {
+  background: var(--gold);
+  color: #121e27;
+}
+#developer button.primary:hover,
+#developerEntry:hover {
+  background: #ffcb86;
+}
+#developer #amounts {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 3px;
+}
+#developer #amounts button {
+  border: 0;
+}
+#devStatus {
+  color: var(--gold);
+  margin: 6px 0;
+  text-transform: none;
+}
+#testCount {
+  margin: 12px 0;
+  white-space: pre-wrap;
+}
+.devGrid,
+.devPair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+@media (max-width: 680px) {
+  .devGrid {
+    grid-template-columns: 1fr;
+  }
+}
+#developer nav {
+  margin: 0 0 12px;
+}
+#developer :is([aria-pressed="true"]) {
+  background: #496170;
+  color: white;
+}
+.checks {
+  display: flex;
+  gap: 14px;
+}
+#developer .checks input {
+  width: auto;
+}
+#benchmarkProgress {
+  position: fixed;
+  z-index: 25;
+  left: 50%;
+  bottom: 16%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  background: #06131ceb;
+  color: #fff4d5;
+  border-left: 3px solid var(--gold);
+  padding: 10px 16px;
+  font-size: 16px;
+  line-height: 1.4;
+  white-space: pre-line;
+  width: 580px;
+  justify-content: space-between;
+  max-width: 96vw;
+}
+#benchmarkProgress :is(button) {
+  flex-shrink: 0;
+  cursor: pointer;
+  background: #933b2f;
+  padding: 9px;
+}
+.devTabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+#developer :is(summary, a) {
+  color: var(--gold);
+  cursor: pointer;
+}
+#developer #enableLive {
+  width: auto;
+}
+#developer :is(p, pre),
+#readings,
+#liveMetrics {
+  text-transform: none;
+  letter-spacing: 0.3px;
+  line-height: 1.45;
+}
+#readings,
+#liveMetrics,
+#resources {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+#developer pre {
+  font-size: 13px;
+}
+#liveMetrics {
+  position: fixed;
+  left: 1%;
+  top: 24%;
+  background: #041118da;
+  pointer-events: none;
+  z-index: 18;
+  padding: 12px;
+  font-size: 14px;
+  max-width: 48vw;
+}
+.comparison {
+  max-height: 44vh;
+  overflow: auto;
+  margin-top: 12px;
+}
+#reports table {
+  font-size: 15px;
+  white-space: nowrap;
+  letter-spacing: 0;
+  border-collapse: collapse;
+  width: 100%;
+  text-align: right;
+}
+#reports :is(td, th) {
+  padding: 8px 7px;
+  border-bottom: 1px solid #364451;
+}
+#reports th {
+  position: sticky;
+  top: 0;
+  background: #243744;
+  color: var(--gold);
+}
+#reports textarea {
+  width: 100%;
+  height: 130px;
+}
+@media (max-width: 680px) {
+  .devTabs {
+    grid-template-columns: 1fr 1fr;
+  }
+}

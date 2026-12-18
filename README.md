@@ -1,5 +1,7 @@
 # FINAL STAND
 
+Local hosts can open **Pause → Admin Area → Developer Tools** for disposable enemy scenarios, live diagnostics and automatic benchmarks. Follow the [owner guide](docs/DEV_TOOLS_007D411.md) to protect existing saves, set up a private test and export results.
+
 Browser-based 3D third-person horde survival shooter with singleplayer and online co-op.
 
 **[v0.9.4.1 · HUD and loot performance](docs/PROJECT_STATUS.md)** reduces the CPU cost of tracking loot as the camera moves. See the [browser measurements](docs/HUD_007D31.md). The game retains 14 labeled drops, seven personal power-ups and nine WARLORD chain calls recorded by VoiceBosch. Owner hardware testing and production approval are pending. The forest measures 73.5 × 73.5 m. Fight through a two-door cabin with a central hall and two side rooms. Late waves can sustain 80 enemies solo or 120 in CO-OP, bosses included. One server hosts one run at a time.

@@ -1,5 +1,7 @@
 # Roadmap
 
+[Task 007D.4.1.1](DEV_TOOLS_007D411.md) adds permanent local testing and benchmark tools for review alongside enemy rendering. Full hardware runs and owner approval remain pending. This leaves v0.9.5 gameplay scope open.
+
 | Milestone                                               | Status                          | Focus                                                                                 |
 | ------------------------------------------------------- | ------------------------------- | ------------------------------------------------------------------------------------- |
 | v0.1.0 — Project Foundation                             | Merged into main                | Localized menu, cabin study, server handshake, tests and CI configuration             |

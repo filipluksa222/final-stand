@@ -1,0 +1,57 @@
+import type { Plan } from "./benchmark.ts";
+import type { Enemy, EnemySample } from "./enemies.ts";
+export const testCapacity = 240,
+  bossLimit = 8;
+export const ordinarySpecies = [
+  "walker",
+  "runner",
+  "brute",
+  "toxic",
+] as const satisfies readonly Enemy["type"][];
+export type Species = Enemy["type"] | "mixed";
+export const placements = ["front", "around", "normal"] as const;
+export type Placement = (typeof placements)[number];
+export type WorldTime = "day" | "night";
+export interface TestState {
+  time?: WorldTime;
+  frozen: boolean;
+  attacks: boolean;
+  automatic: boolean;
+  revision: number;
+  deaths?: boolean;
+  stage?: number;
+}
+export function testDefaults(): TestState {
+  return { frozen: false, attacks: true, automatic: false, revision: 0 };
+}
+export type Spawn = {
+  type: "spawn";
+  species: Species;
+  count: number;
+  placement: Placement;
+  seed: number;
+};
+export type Operation =
+  | { type: "time"; value: WorldTime }
+  | Spawn
+  | { type: "clear" | "kill" | "reset" }
+  | { type: "frozen" | "attacks" | "automatic"; value: boolean };
+export interface DevelopmentRequest {
+  sessionId: string;
+  round: number;
+  operation: Operation | { type: "benchmark"; plan: Plan };
+}
+export interface DevelopmentResult {
+  ok: boolean;
+  message: string;
+  spawned?: number;
+  requested?: number;
+}
+export function composition(enemies: EnemySample[]) {
+  const counts = { walker: 0, runner: 0, brute: 0, toxic: 0, boss: 0 };
+  for (const [, type] of enemies) counts[type]++;
+  return counts;
+}
+export function bounded(n: number, min: number, max: number) {
+  return Number.isSafeInteger(n) && n >= min && n <= max;
+}

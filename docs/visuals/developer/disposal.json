@@ -1,0 +1,14 @@
+{
+  "before": {
+    "geometries": 57,
+    "textures": 9
+  },
+  "sceneReleased": {
+    "geometries": 0,
+    "textures": 1
+  },
+  "after": {
+    "geometries": 0,
+    "textures": 0
+  }
+}

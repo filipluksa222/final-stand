@@ -1,5 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
+import { stages, type Transition } from "../shared/benchmark.ts";
 import { config } from "../shared/config.ts";
+import type { DevelopmentRequest, DevelopmentResult } from "../shared/developer.ts";
 import type { SaveStatus } from "../shared/protocol.ts";
 import {
   type Action,
@@ -14,7 +16,9 @@ import {
   type SessionView,
   type Ticket,
 } from "../shared/protocol.ts";
+import { Benchmark } from "./benchmark.ts";
 import type { Boundary, Checkpoint } from "./checkpoint.ts";
+import { validRequest } from "./development.ts";
 import { Simulation } from "./simulation.ts";
 import type { TeamRun } from "./team.ts";
 import type { Rules } from "./waves.ts";
@@ -41,6 +45,7 @@ class Session {
   saved?: Checkpoint;
   team?: TeamRun;
   cheated = false;
+  benchmark?: Benchmark;
   soloPending = 0;
   durableWave = 0;
   lastManual = -1;
@@ -65,6 +70,12 @@ class Session {
   }
   get host() {
     return this.players.keys().next().value ?? "";
+  }
+  stopBenchmark() {
+    if (!this.benchmark) return;
+    this.simulation.endStages(this.benchmark.host);
+    this.benchmark = undefined;
+    this.reset("paused");
   }
   reset(phase: Phase) {
     if (this.phase === "running") this.simulation.clearInput();
@@ -125,6 +136,9 @@ class Session {
                 : undefined,
             },
           }
+        : {}),
+      ...(this.simulation.waves.development
+        ? { development: { ...this.simulation.waves.development, stage: this.benchmark?.index } }
         : {}),
       ...(this.cheated ? { cheated: true } : {}),
       mode: this.mode,
@@ -282,7 +296,13 @@ export class SessionManager {
   }
   adminSession(socket: string) {
     const s = this.current;
-    if (s?.phase === "paused" && !s.simulation.over && s.member(socket)?.id === s.host) return s.id;
+    if (
+      s?.phase === "paused" &&
+      !s.benchmark &&
+      !s.simulation.over &&
+      s.member(socket)?.id === s.host
+    )
+      return s.id;
   }
   admin(socket: string, command: AdminCommand) {
     const s = this.current;
@@ -291,6 +311,45 @@ export class SessionManager {
     s.reset("paused");
     this.changed = true;
     return true;
+  }
+  develop(socket: string, request: DevelopmentRequest): DevelopmentResult {
+    const s = this.current;
+    if (!s || !this.adminSession(socket) || !validRequest(request, s.id, s.simulation.round))
+      return { ok: false, message: "Invalid request or access expired." };
+    if (s.soloPending || s.team?.pending)
+      return { ok: false, message: "Save in progress. Try again when it finishes." };
+    s.cheated = true;
+    s.reset("paused");
+    this.changed = true;
+    if (request.operation.type === "benchmark") {
+      s.benchmark = new Benchmark(
+        socket,
+        s.host,
+        stages(request.operation.plan),
+        s.simulation,
+        this.clock(),
+      );
+      return { ok: true, message: "Plan approved." };
+    }
+    return s.simulation.develop(s.host, request.operation);
+  }
+  transition(socket: string, request: Transition) {
+    const s = this.current,
+      b = s?.benchmark;
+    if (
+      !s ||
+      !b ||
+      b.owner !== socket ||
+      s.member(socket)?.id !== s.host ||
+      request?.sessionId !== s.id
+    )
+      return;
+    const now = this.clock();
+    const phase = b.expired(now) ? "end" : b.advance(request, now);
+    if (!phase) return;
+    if (phase === "end") s.stopBenchmark();
+    else s.reset(phase);
+    this.changed = true;
   }
   save(socket: string): SaveStatus | undefined {
     const s = this.current;
@@ -351,6 +410,11 @@ export class SessionManager {
       return;
     }
     if (!s || !p || !a || s.phase === "ended") return;
+    if (s.benchmark) {
+      if (a.type !== "leave" && a.type !== "pause") return;
+      s.stopBenchmark();
+      this.changed = true;
+    }
     const lobby = s.phase === "lobby" || s.phase === "countdown";
     switch (a.type) {
       case "leave":
@@ -459,6 +523,7 @@ export class SessionManager {
     }
     if (!s || !p || s.phase === "ended") return;
     if (!s.simulation.round) return this.action(socket, { type: "leave" });
+    s.stopBenchmark();
     if (blocked) p.token = randomBytes(32).toString("base64url");
     p.socket = undefined;
     p.loaded = false;
@@ -475,7 +540,7 @@ export class SessionManager {
   transact(socket: string, value: unknown) {
     const s = this.current;
     const player = s?.member(socket);
-    if (s?.phase !== "running" || !player) return "unavailable";
+    if (s?.phase !== "running" || s.benchmark || !player) return "unavailable";
     const receipt = s.simulation.transact(player.id, value, s.id);
     // Orders settle between ticks, including immediately after Continue or Resume.
     if (receipt === "bought" || receipt === "sent") (s.team ?? s).lastManual = -1;
@@ -483,6 +548,7 @@ export class SessionManager {
   }
   combat(socket: string, value: unknown) {
     const s = this.current;
+    if (s?.benchmark) return false;
     if (s?.phase !== "running") return false;
     const player = s.member(socket);
     return !!player && s.simulation.combat(player.id, value, s.id, this.clock());
@@ -491,6 +557,16 @@ export class SessionManager {
     const s = this.current;
     if (!s) return;
     const now = this.clock();
+    if (
+      s.benchmark &&
+      (s.benchmark.expired(now) ||
+        s.member(s.benchmark.owner)?.id !== s.host ||
+        !s.cheated ||
+        s.phase !== (s.benchmark.running ? "running" : "paused"))
+    ) {
+      s.stopBenchmark();
+      this.changed = true;
+    }
     if (s.phase === "reconnecting" && [...s.players.values()].some((p) => now >= p.expires)) {
       s.reset("ended");
       this.changed = true;
@@ -560,6 +636,7 @@ export class SessionManager {
     return { view, connections };
   }
   close() {
+    this.current?.stopBenchmark();
     this.current = undefined;
     this.changed = false;
     this.nextSnapshot = this.sentTick = 0;
