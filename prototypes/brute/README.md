@@ -1,5 +1,7 @@
 # FINAL STAND · Ordinary Brute
 
+[Collection freeze](../README.md#approved-asset-inventory) · December 18, 2026. Preserve this approved Ordinary variant, including its original eyes.
+
 **0.9.5 Enemy Evolution · visually approved by the owner.** The approval covers the model, mouth design and all seven animations at `f5052ae`. Standalone prototype on the 0.9.4.1 game tree. No gameplay or balance changes.
 
 [Full body](full.png) · [Front](front.png) · [Side](side.png) · [Rear](rear.png) · [Portrait](face.png) · [Instanced Run](instance.png)

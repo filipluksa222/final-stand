@@ -1,6 +1,6 @@
 # FINAL STAND · Elite Brute
 
-**0.9.5 Enemy Evolution · Pending owner visual approval.** Standalone prototype on the 0.9.4.1 game tree.
+**Visually approved and frozen on December 18, 2026 by Filip (LuXa).** The [collection freeze](../README.md#approved-asset-inventory) covers all eight animated variants and the final crimson Elite eyes at `d863cf4c233a0da43c2a90bc1830dcdc6a2b9f17`. Any visual change requires explicit owner authorization. Standalone prototype on the 0.9.4.1 game tree.
 
 [Editable Blender scene](elite.blend) · [Animated GLB](elite.glb) · [Synchronized reel](motion.mp4) · [GIF](motion.gif) · [Facial motion](bite.mp4)
 
@@ -12,7 +12,7 @@ A slow uneven inhalation raises the whole chest. Walk and Run share the ordinary
 
 ## Visual review
 
-The owner requested bright red eyes that glow subtly in darkness. A dedicated emissive material isolates them from the teeth and clothing. No other visual redesign was made. Review the [dark portraits](../elite-collection/eyes.webp), facial motion below and [updated showcase](../elite-collection/showcase.mp4). The individual movement reel and GIF predate the eye revision.
+The owner approved bright red eyes that glow subtly in darkness. A dedicated emissive material isolates them from the teeth and clothing. No other visual redesign was made. Review the [dark portraits](../elite-collection/eyes.webp), facial motion below and [updated showcase](../elite-collection/showcase.mp4). The individual movement reel and GIF predate the eye revision.
 
 [Full body](full.webp) · [Front](front.webp) · [Side](side.webp) · [Rear](rear.webp) · [Three-quarter](three-quarter.webp) · [Face](face.webp) · [Low light](night.webp) · [Instanced Run](instance.png)
 

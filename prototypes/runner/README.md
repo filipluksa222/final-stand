@@ -1,5 +1,7 @@
 # FINAL STAND · Ordinary Runner
 
+[Collection freeze](../README.md#approved-asset-inventory) · December 18, 2026. Preserve this approved Ordinary variant, including its original eyes.
+
 **0.9.5 Enemy Evolution · visually approved by the owner.** Isolated prototype on the 0.9.4.1 game tree.
 
 The owner approved the Ordinary Runner model and animation reel at `f0aba88`. The [shared visual guidance](../README.md) applies to future enemy models only. Physical GPU validation remains pending.

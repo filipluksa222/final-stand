@@ -1,5 +1,7 @@
 # Elite Walker · first visual review
 
+**Historical static first study.** The [approved animated Elite Walker](../walker-motion/APPROVAL.md) carries the final crimson eye treatment. The generation instructions below are archival.
+
 [Three-quarter](three-quarter.png) · [Front](front.png) · [Side](side.png)
 
 A torn high-visibility jacket leaves the infected chest exposed. A fan of bony growths lifts one shoulder above the other. The stance and hand positions are static.

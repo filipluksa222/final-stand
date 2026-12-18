@@ -1,5 +1,7 @@
 # Elite Walker V2 · visual review
 
+**Historical, owner-approved static V2 reference. Preserve the original study and its previews.** The [approved animated Elite Walker](../walker-motion/APPROVAL.md) carries the final crimson eye treatment. The generation instructions below are archival.
+
 [Full-body comparison, V1 left and V2 right](comparison.png) · [Face](face.png) · [Front](front.png) · [Side](side.png) · [Three-quarter](three-quarter.png) · [Distance](distance.png)
 
 The infected shoulder follows the trapezius into the arm. Torn charcoal cotton exposes the branching vessels and tendons. The skull uses sculpted cross sections around the orbits, cheeks and jaw. The full-body comparison matches framing and scale. V2 uses a dimmer key and fill.

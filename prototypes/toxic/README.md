@@ -1,5 +1,7 @@
 # FINAL STAND · Ordinary Toxic
 
+[Collection freeze](../README.md#approved-asset-inventory) · December 18, 2026. Preserve this approved Ordinary variant, including its original eyes.
+
 **0.9.5 Enemy Evolution · visually approved by the owner.** Approval covers the Ordinary Toxic model, mouth, materials and all seven animations as delivered at `fea32db17aac86e71ba4320252f80da54e25044a`. The owner accepts the minor visual imperfections and requests no corrections. This standalone prototype remains separate from the 0.9.4.1 game.
 
 [Full body](full.png) · [Front](front.png) · [Side](side.png) · [Rear](rear.png) · [Face](face.png) · [Low light](night.png) · [Instanced Run](instance.png)
