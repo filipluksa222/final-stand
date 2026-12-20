@@ -8,6 +8,21 @@ import type { Shot } from "../../shared/protocol.ts";
 import { ShotFacing } from "../game/sync.ts";
 import { batch } from "./batch.ts";
 
+// Signed angle from mid-stance, in [-π, π]. The planted ankle counters
+// root travel metre for metre. Round off toe-off, then recover with a
+// longer arc so the two legs never reverse together. Slopes match at joins.
+function footReach(angle: number, rate: number, plant: number, turn: number) {
+  const peak = (turn + plant) / 2;
+  const q = Math.abs(angle);
+  const reach =
+    q <= plant
+      ? q
+      : q < turn
+        ? peak - (turn - q) ** 2 / (2 * (turn - plant))
+        : peak * Math.cos(((Math.PI / 2) * (q - turn)) / (Math.PI - turn));
+  return (-Math.sign(angle) * reach) / rate;
+}
+
 export function character(scene: T.Scene, accent = 0) {
   const root = new T.Group();
   scene.add(root);
@@ -139,7 +154,7 @@ export function character(scene: T.Scene, accent = 0) {
     ankle.name = "ankle";
     part(ankle, boot, 0, 0, -0.035, 0.19, 0.2, 0.28);
     part(knee, leather, 0, -0.25, 0, 0.2, 0.05, 0.23);
-    return { side, arm, elbow, thigh, knee, ankle };
+    return { side, arm, elbow, thigh, knee, ankle, x: 0, z: 0, lift: 0 };
   });
   // One draw per articulated part, including only the equipped model.
   const meshes = Array.from(groups, ([parent, parts]) => {
@@ -246,17 +261,35 @@ export function character(scene: T.Scene, accent = 0) {
     bend = T.MathUtils.damp(bend, p.crouched ? 1 : 0, 20, dt);
     crouch = T.MathUtils.damp(crouch, bend, 20, dt);
     time += dt;
-    if (travel) phase += distance * (2.5 - 0.18 * run + 1.1 * crouch);
+    const rate = 2.5 - 0.18 * run + 1.1 * crouch;
+    if (travel) phase += distance * rate;
+    const cycle = phase % (2 * Math.PI);
     const weight = Math.min(1, Math.hypot(right, forward));
     const stride = Math.sin(phase);
-    const reach = stride * (0.27 + 0.055 * run - 0.09 * crouch);
+    // Lower the pelvis with extension, before either knee locks straight.
+    // Use a smooth envelope across both legs to avoid a hard hand-off.
+    let dropSquared = 0;
+    const contact = 0.5 - 0.28 * T.MathUtils.smoothstep(Math.abs(right), 0, 0.2);
+    for (const leg of limbs) {
+      const angle = leg.side > 0 ? cycle - Math.PI : cycle > Math.PI ? cycle - 2 * Math.PI : cycle;
+      // A narrower arc and wider stance keep side steps clear of the other boot.
+      const width = 0.12 * (1 - T.MathUtils.smoothstep(Math.abs(angle), 1.2, 2.5));
+      leg.x = right * footReach(angle, rate, 0.22, 0.46) + leg.side * width * Math.abs(right);
+      leg.z = forward * footReach(angle, rate, 0.5, 1.14);
+      const t = Math.max(0, Math.abs(angle) - contact) / (Math.PI - contact);
+      // Ease out of contact, keeping the passing boot low until mid-swing.
+      leg.lift =
+        t * t * (1 - t + t * t * (4 - 3 * t)) * weight * (0.105 + 0.05 * run - 0.04 * crouch);
+      const drop = Math.max(0, 0.77 * (leg.x ** 2 + leg.z ** 2) - leg.lift);
+      dropSquared += drop * drop;
+    }
     const roll = dodge ? 1 - (p.dodgeLeft + 1 - alpha) / movement.dodgeTicks : 0;
     const tuck = Math.sin(roll * Math.PI);
     hips.position.y =
       0.807 -
       movement.crouchDrop * crouch +
       0.005 * Math.sin(time * 3) -
-      reach * reach * weight * 0.78 -
+      Math.sqrt(dropSquared) -
       0.2 * tuck;
     hips.rotation.x = -2 * Math.PI * roll;
     chest.rotation.x = -0.065 - run * 0.245 - 0.18 * crouch - tuck * 0.78;
@@ -272,15 +305,10 @@ export function character(scene: T.Scene, accent = 0) {
     chest.rotation.x += hit * 0.13 + 0.013 * Math.sin(time * 2.8);
     head.rotation.y = -chest.rotation.y * 0.7;
     head.rotation.x = p.aiming ? pitch : 0;
-    for (const { side, arm, elbow, thigh, knee, ankle } of limbs) {
+    for (const { side, arm, elbow, thigh, knee, ankle, x, z, lift } of limbs) {
       const swing = side * stride * forward;
       // Two-link inverse kinematics. Tilt the leg plane for side steps,
       // alternate the planted boot, and keep both soles parallel to the floor.
-      const across = reach * right;
-      const x = side * across * (across < 0 ? 0.23 : 0.8);
-      const z = side * reach * forward;
-      const lift =
-        Math.max(0, side * Math.cos(phase)) ** 2 * weight * (0.105 + 0.05 * run - 0.04 * crouch);
       const y = hips.position.y - 0.1 - lift;
       const vertical = Math.hypot(y, x);
       const length = Math.min(0.73, Math.hypot(vertical, z));
