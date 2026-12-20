@@ -10,6 +10,7 @@ import type { Command, Frame, Intent, Member, Run, SessionView } from "../../sha
 import { soundtrack } from "../audio/events.ts";
 import type { Mixer } from "../audio/mixer.ts";
 import { gpuTimer, hardware } from "../developer/hardware.ts";
+import type { MovementObserver } from "../developer/movement.ts";
 import { landscape } from "../rendering/arena.ts";
 import { combatView } from "../rendering/combat.ts";
 import { flashlight } from "../rendering/flashlight.ts";
@@ -22,6 +23,7 @@ import type { Preferences } from "../ui/settings.ts";
 import { store } from "../ui/shop.ts";
 import { followCamera } from "./camera.ts";
 import { controls } from "./input.ts";
+import { FramePacer } from "./pacing.ts";
 import { monitor } from "./performance.ts";
 import { Prediction } from "./sync.ts";
 
@@ -60,6 +62,8 @@ export function startGame(
     { before: null, sceneReleased: null, after: null };
   const inspection: {
     live: boolean;
+    movement?: MovementObserver;
+    endMovement?: () => void;
     frame?: (now: number) => void;
     lost?: () => void;
   } = { live: false };
@@ -126,11 +130,14 @@ export function startGame(
     defeat = true;
     const animate = player.fall();
     const start = performance.now();
+    pacer.reset(start);
     const renderFall = (now: number) => {
       if (disposed) return;
       const elapsed = Math.max(0, now - start);
-      animate(elapsed / 1000);
-      renderer.render(scene, camera);
+      if (pacer.update(now, settings.fpsLimit) || elapsed >= 1750) {
+        animate(elapsed / 1000);
+        renderer.render(scene, camera);
+      }
       if (elapsed < 1750) deathFrame = requestAnimationFrame(renderFall);
       else {
         deathFrame = undefined;
@@ -243,8 +250,8 @@ export function startGame(
   const keys = controls();
   const { input } = keys;
   let awaitingLock = false;
+  const pacer = new FramePacer();
   let remainder = 0,
-    last = 0,
     paused = true,
     disposed = false,
     locked = false;
@@ -257,6 +264,7 @@ export function startGame(
   Object.defineProperty(canvas, "metrics", {
     get: () => ({
       ...(diagnostic ? perf.report(latest, settings.graphics, canvas) : {}),
+      fpsLimit: settings.fpsLimit,
       workload: combat.workload(),
       enemies: combat.diagnostics(),
       effects: combat.metrics(),
@@ -311,11 +319,11 @@ export function startGame(
     ui.send(command);
     input.dodge = false;
   }
-  function draw(dt: number) {
+  function draw(dt: number, render = true, elapsed = dt) {
     if (!player || defeat) return;
     const actorsStart = inspection.live ? performance.now() : 0;
     const root = player.root;
-    actors.animate(performance.now(), dt);
+    if (render) actors.animate(performance.now(), elapsed);
     const state = actors.pose(local) ?? prediction.state;
     const life = latest?.players[local]?.life;
     const shown = preview(recoil, ((performance.now() - recoilAt) * config.targetHz) / 1000);
@@ -326,7 +334,7 @@ export function startGame(
       const visual = prediction.visual(remainder, dt);
       root.position.set(visual.x, 0, visual.z);
       root.rotation.y = -visual.yaw;
-      player.pose(state, dt, aim.pitch, remainder, life === "downed");
+      if (render) player.pose(state, elapsed, aim.pitch, remainder, life === "downed");
     }
     const target =
       life === "dead" && latest
@@ -342,6 +350,8 @@ export function startGame(
       dt,
       (observer ?? state).crouched ? movement.crouchDrop : 0,
     );
+    ui.mixer.listen(camera.position, -camera.rotation.y);
+    if (!render) return;
     const weapon = latest?.players[local]?.combat.weapon;
     if (weapon && !ui.watching) {
       const cone = spread(weapon, state, shown, latest?.players[local]?.combat.levels);
@@ -353,7 +363,7 @@ export function startGame(
         crosshair.style.setProperty("--cone", `${gap}px`);
       }
     }
-    ui.mixer.listen(camera.position, -camera.rotation.y);
+
     root.visible = life !== "dead" && distance > 0.63;
     light.aim(camera, root.position, state.crouched ? movement.crouchDrop : 0);
     const value = Math.ceil(state.stamina);
@@ -364,7 +374,7 @@ export function startGame(
       ui.stamina(value, max);
     }
     actors.draw(camera, paused);
-    combat.draw(camera, dt);
+    combat.draw(camera, elapsed);
     if (!inspection.live || paused) {
       renderer.render(scene, camera);
       return;
@@ -383,11 +393,14 @@ export function startGame(
   function frameLoop(time: number) {
     if (paused || disposed) return;
     const start = inspection.live ? performance.now() : 0;
+    const render = pacer.update(time, settings.fpsLimit);
+    remainder = advance(remainder, pacer.dt, tick);
+    // Keep interpolation, camera collision and spatial audio on the input clock.
+    draw(pacer.dt, render, pacer.renderDt);
+    if (!render) return;
+    if (inspection.movement && player && latest && !benchmarking && !ui.watching && !defeat)
+      inspection.movement(time, pacer.renderDt, player, camera, prediction, input, latest, local);
     measure(time);
-    const dt = Math.max(0, Math.min(0.25, (time - last) / 1000));
-    last = time;
-    remainder = advance(remainder, dt, tick);
-    draw(dt);
     if (inspection.live) callbackMs = performance.now() - start;
     inspection.frame?.(start);
   }
@@ -465,6 +478,7 @@ export function startGame(
     recoil = steady();
   }
   function release(ending = false) {
+    inspection.endMovement?.();
     hideMetrics();
     rebase();
     if (!ending) ui.mixer.stop();
@@ -544,7 +558,7 @@ export function startGame(
       paused = false;
       sound.music(frame);
       if (reviveHeld) rescue(true);
-      last = performance.now();
+      pacer.reset(performance.now());
       ui.dragHint(!benchmarking && !locked && !awaitingLock);
       renderer.setAnimationLoop(frameLoop);
     } else if (round) suspend();
@@ -618,6 +632,7 @@ export function startGame(
     "visibilitychange",
     () => {
       hideMetrics();
+      pacer.reset(performance.now());
       if (document.hidden) {
         if (solo) pause();
         else resetInput();
@@ -769,6 +784,7 @@ export function startGame(
       },
       inspect: () => ({
         ...perf.report(latest, settings.graphics, canvas),
+        fpsLimit: settings.fpsLimit,
         ...combat.workload(),
         ...renderer.info.memory,
         calls: renderer.info.render.calls,

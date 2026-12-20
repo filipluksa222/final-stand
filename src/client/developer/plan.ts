@@ -25,7 +25,7 @@ export const planMarkup = `<section id="plan" hidden>
 <label>Warm-up (s)<input id="warm" type="number" min="1" max="15" value="5"></label>
 <label>Measure (s)<input id="duration" type="number" min="1" max="60" value="10"></label>
 </div></div></div>
-<p id="schedule"></p><p>Keep this tab visible. The test clears the arena and runs all players on God Mode. Stop returns to Pause.</p>
+<p id="schedule"></p><p>Benchmarks keep your FPS limit. Select Unlimited in Settings to measure throughput. Keep this tab visible. The test clears the arena and runs all players on God Mode. Stop returns to Pause.</p>
 <details id="machine"><summary>Optional machine labels</summary></details>
 <button id="startTest" class="primary">Start Benchmark</button>
 </section>`;

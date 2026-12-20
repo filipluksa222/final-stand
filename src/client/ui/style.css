@@ -318,8 +318,13 @@ dialog #resume:hover {
   color: #fbd489;
   font-size: clamp(12px, 1.9vh, 18px);
 }
-#chainBonus {
-  top: 57%;
+#hud:has(:is(#chainBonus, #chain):not([hidden])) :is(#transition, #count) {
+  top: max(29%, calc(23% + 36px));
+}
+@media (max-width: 1150px) {
+  #hud:has(#chainBonus:not([hidden])) #drag {
+    max-width: 31vw;
+  }
 }
 #chainBonus::first-line {
   font-size: 1.55em;
@@ -1521,8 +1526,12 @@ body.observing :is(#shopHint, #skip, #keyGuide, #crosshair) {
   letter-spacing: 1.5px;
   text-shadow: 0 2px 3px #010811;
 }
+#chainBonus,
 #chain {
-  top: 57%;
+  top: 23%;
+  transform: translate(-50%, -50%);
+}
+#chain {
   font-size: clamp(20px, 3.8vh, 38px);
   font-weight: 900;
   color: #ffcb6a;
@@ -1687,7 +1696,7 @@ body.observing :is(#shopHint, #skip, #keyGuide, #crosshair) {
 }
 .devTabs {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 6px;
 }
 #developer :is(summary, a) {
@@ -1755,4 +1764,48 @@ body.observing :is(#shopHint, #skip, #keyGuide, #crosshair) {
   .devTabs {
     grid-template-columns: 1fr 1fr;
   }
+}
+#developer #movement input {
+  width: auto;
+}
+.motionActions,
+.previewButtons {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.previewButtons {
+  grid-template-columns: repeat(4, 1fr);
+}
+#previewStage {
+  height: clamp(200px, 43vh, 480px);
+  margin: 8px 0 16px;
+}
+#previewStage canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+#movementMetrics {
+  position: fixed;
+  right: 1%;
+  top: 32%;
+  padding: 8px 10px;
+  z-index: 18;
+  background: #041118e6;
+  white-space: pre;
+  pointer-events: none;
+  color: #f5eede;
+  font: clamp(9px, 1vw, 14px) / 1.45 monospace;
+}
+#motionSummary {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+#developer #orbitLabel[hidden] {
+  display: none;
+}
+#developer #previewOrbit {
+  width: 75%;
 }

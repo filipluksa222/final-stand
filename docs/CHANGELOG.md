@@ -2,6 +2,17 @@
 
 For every release update the bilingual player history in `src/client/ui/releases.ts` alongside this technical log. Keep the latest version first, match package and shared versions, check both menu languages, include player-visible changes only and verify narrow-screen navigation.
 
+## 0.9.4.3 — Player locomotion and diagnostics
+
+- Rework swing, ankle pitch and pelvis travel while preserving movement rules and gait progression. Expand the replay to project the visible boot geometry and joints. Physical acceptance remains pending.
+- Add the [Player Movement Lab](MOVEMENT_007D413.md) to authorized local Developer Tools with live diagnostics, bounded sample exports and an isolated animation viewer. Correct the earlier movement table formatting.
+
+## 0.9.4.2 — Movement, frame pacing and visual polish
+
+- Stagger boot reversals and match planted travel to displayed displacement. Keep existing cadence, simulation and camera rules.
+- Add a persistent, localized FPS limit and include the request in benchmark reports. Unlimited is the default.
+- Center kill chains at 23% height and fade damage feedback over 500 ms. Preserve shared enemy geometry across presets. See [measurements and remaining checks](MOVEMENT_007D412.md).
+
 ## 0.9.4.1 — HUD and loot performance
 
 - Check label fit before tracing cover. Limit the exact trace to solids touching the sightline’s horizontal bounds. Preserve the 18 m range, near-first placement and three offsets.

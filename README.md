@@ -4,7 +4,7 @@ Local hosts can open **Pause → Admin Area → Developer Tools** for disposable
 
 Browser-based 3D third-person horde survival shooter with singleplayer and online co-op.
 
-**[v0.9.4.1 · HUD and loot performance](docs/PROJECT_STATUS.md)** reduces the CPU cost of tracking loot as the camera moves. See the [browser measurements](docs/HUD_007D31.md). The game retains 14 labeled drops, seven personal power-ups and nine WARLORD chain calls recorded by VoiceBosch. Owner hardware testing and production approval are pending. The forest measures 73.5 × 73.5 m. Fight through a two-door cabin with a central hall and two side rooms. Late waves can sustain 80 enemies solo or 120 in CO-OP, bosses included. One server hosts one run at a time.
+**[v0.9.4.3 · Player locomotion and Movement Lab](docs/MOVEMENT_007D413.md)** revises the stride and adds local recording and animation inspection. Physical walking acceptance remains open. See also [frame pacing and combat presentation](docs/MOVEMENT_007D412.md). The game retains 14 labeled drops, seven personal power-ups and nine WARLORD chain calls recorded by VoiceBosch. Owner hardware testing and production approval are pending. The forest measures 73.5 × 73.5 m. Fight through a two-door cabin with a central hall and two side rooms. Late waves can sustain 80 enemies solo or 120 in CO-OP, bosses included. One server hosts one run at a time.
 
 [Enemy rendering review · Task 007D.4.1](docs/ENEMY_RENDERING_007D41.md) covers the four animated Ordinary models, development-only Elite studio, videos and hardware checks for the next milestone.
 
@@ -44,13 +44,13 @@ Click or press a key to enable audio. Settings has six volume sliders, Mute all 
 
 Six firearms use two local takes each and mechanical reload stages. The Interface slider controls Start, First Blood, Headshot, all nine chain calls from Double Kill to Final Stand, Round Winner and Game Over. A rising impact warns of boss waves. First Blood counts your first personal kill across waves and saves. Headshot requires a confirmed kill and has an eight-second cooldown during active play. Higher-priority calls interrupt lower ones. The game uses procedural effects while samples load or if a file fails. Keep [audio credits](public/audio/NOTICE.txt) with redistributed builds.
 
-Enable **Performance display** in Settings for FPS, ping and mean frame time while playing. For the Windows setup, optional `?perf=1` measurements and V1 checks, see the [owner test guide](docs/QA.md).
+Choose **Settings → FPS limit** in the menu or during pause. Select 30, 60, 90, 120, 144, 165, 240 or Unlimited (default). The preference applies immediately and persists locally. The browser and display can limit actual FPS. Benchmarks keep this setting, so use Unlimited to compare throughput. Enable **Performance display** for rendered FPS, ping and mean frame time while playing. For the Windows setup, optional `?perf=1` measurements and V1 checks, see the [owner test guide](docs/QA.md).
 
 ## Lighting and graphics
 
 The forest cycles through five minutes of daylight, two of sunset, six of night and two of dawn. The shop break counts toward the cycle. Pausing and reconnecting freeze time. Continue restores the light at your last saved wave boundary. Spectators share the player's world time. Press F for a local forward beam at night. Look for the amber cabin lights to find the shop.
 
-Choose **Low** for reduced resolution, fewer plants and contact shadows, **Medium** for directional shadows or **High** for native resolution up to 2× and denser vegetation. Medium is the default. Presets retain enemy counts, solid cover, paths and warning circles. All game art is generated locally. If the optional menu illustration fails to load, play remains available with WebGL 2.
+Choose **Low** for reduced resolution, fewer plants and contact shadows, **Medium** for directional shadows or **High** for native resolution up to 2× and denser vegetation. Medium is the default. Presets retain enemy counts, solid cover, paths and warning circles. All use the same enemy models, animation quality and contact shadows. Live preset changes update the scene and render resolution. Antialiasing changes on re-entry. All game art is generated locally. If the optional menu illustration fails to load, play remains available with WebGL 2.
 
 ## Survive the forest
 

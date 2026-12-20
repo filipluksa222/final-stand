@@ -424,7 +424,7 @@ test("the HUD tracks the most imminent boss impact even if another boss spawned 
   expect(sim.snapshot("boss")).toMatchObject({ warningBoss: 11, bossWindup: 42 });
 });
 
-test.each([30, 60, 144, 240, 0])(
+test.each([30, 60, 90, 120, 144, 165, 240, 0])(
   "ground contact and continuous gait at %i Hz (0 = irregular)",
   (hz) => {
     for (const action of [
@@ -437,6 +437,7 @@ test.each([30, 60, 144, 240, 0])(
       "toggle",
       "hold",
       "diagonal",
+      "leftDiagonal",
       "combat",
     ]) {
       const { frames, ticks } = trace(
@@ -463,6 +464,51 @@ test.each([30, 60, 144, 240, 0])(
       }
       if (["ctrl", "hold", "toggle"].includes(action))
         expect(frames.some((f) => f.crouched)).toBe(true);
+    }
+  },
+);
+
+test.each([30, 60, 90, 120, 144, 165, 240, 0])(
+  "walking boots alternate without simultaneous dwell at %i Hz",
+  (hz) => {
+    const { frames, ticks } = trace("open", false, !hz, "fresh", hz, "walk", 10000);
+    const metrics = gaitReport(frames);
+    expect(metrics.contacts).toBeGreaterThan(30);
+    expect(metrics.plantedSpeed).toBeLessThan(0.001);
+    expect(metrics.slow).toBe(0);
+    expect(ticks.filter((t) => t.ms > 500).every((t) => t.mode === "walk" && t.dz > 0)).toBe(true);
+    let plant = 0;
+    for (const [i, f] of frames.entries()) {
+      const prev = frames[i - 1];
+      if (!prev || prev.ms < 500) continue;
+      if (
+        f.phase <= prev.phase ||
+        f.mode !== "walk" ||
+        f.camera >= prev.camera ||
+        f.rendered >= prev.rendered
+      )
+        throw Error(`Interrupted walk at ${f.ms} ms`);
+      if (Math.floor(f.phase / Math.PI) !== Math.floor(prev.phase / Math.PI)) {
+        if (plant && hz) expect(Math.abs(f.ms - plant - Math.PI * 100)).toBeLessThan(1000 / hz + 2);
+        plant = f.ms;
+      }
+    }
+  },
+);
+
+test.each(["corridor", "exhaust"])(
+  "30 seconds holding W through both doors and turns · %s",
+  (action) => {
+    const { frames, ticks } = trace("open", false, false, "fresh", 144, action, 30000);
+    expect(ticks.filter((t) => t.ms > 200).every((t) => t.forward === 1 && t.mode !== "idle")).toBe(
+      true,
+    );
+    expect(frames.every((f, i) => f.phase >= (frames[i - 1]?.phase ?? 0))).toBe(true);
+    expect(frames.some((f) => f.rendered < -6)).toBe(true);
+    expect(frames.at(-1)?.phase).toBeGreaterThan(290);
+    if (action === "exhaust") {
+      const modes = ticks.map((t) => t.mode).filter((m, i) => m !== ticks[i - 1]?.mode);
+      expect(modes.slice(1, 4)).toEqual(["sprint", "walk", "sprint"]);
     }
   },
 );

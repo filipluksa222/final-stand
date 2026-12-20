@@ -4,6 +4,10 @@ Permanent local tooling for the paused host. The server binds the extension only
 
 Start with a separate absolute DATA_DIR outside static files and a fresh browser profile. New Game in a normal profile can replace a checkpoint **before** the first pause. Never choose Replace to test tools on a valued save. Use Continue and pause immediately if inspecting an existing run. Changes cannot undo legitimate writes that finished before testing.
 
+From 0.9.4.2, choose **Settings → FPS limit → Unlimited** for throughput tests. The suite keeps your setting. Live diagnostics, progress and reports show the requested limit alongside rendered FPS. JSON and CSV include `fpsLimit`. Compare runs at the same limit and refresh rate. Browser callbacks can constrain even Unlimited. The older example files below predate this field.
+
+From 0.9.4.3 the [Player Movement Lab](MOVEMENT_007D413.md) tab records the local rendered character and offers an isolated preview. Neither action runs a server development command.
+
 ## Filip's local checklist
 
 Use Node 24, a clean local checkout and a new PowerShell window. Leave production and HTTPS deployments alone. Use a separate machine or checkout for testing if your server is hosted. On a fresh checkout, from the repository root, run

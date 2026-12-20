@@ -2,6 +2,7 @@ import { config } from "../../shared/config.ts";
 import type { RunReport } from "./runner.ts";
 
 export const limitations = [
+  "Rendered FPS reflects the selected limit, browser scheduling and display refresh. Use Unlimited for throughput comparisons.",
   "Real-time movement and scheduling vary. Submitted counts use the camera frustum and can include occluded bodies.",
   "Below 100 samples tail metrics are limited. 0.1% Low requires 1,000 intervals.",
   "Snapshot bytes and bandwidth estimate JSON only. Buffer sizes estimate owned data. No total VRAM, utilization or temperature.",
@@ -84,6 +85,7 @@ export function csv(report: RunReport) {
     build: report.build,
     timestamp: report.timestamp,
     preset: report.plan.preset,
+    fpsLimit: report.fpsLimit,
     runError: report.error,
     ...report.labels,
     ...row(r),
@@ -102,6 +104,7 @@ export function summaryText(report: RunReport) {
   return [
     `FINAL STAND ${report.gameVersion} · ${report.build ?? "unknown build"} · ${report.timestamp}`,
     `${report.plan.preset} · ${report.error ?? "Complete"} · ${fmt(report.elapsedMs / 1000)} s`,
+    `FPS limit · ${report.fpsLimit}`,
     `Manual labels · ${JSON.stringify(report.labels)}`,
     `Browser · ${JSON.stringify(report.hardware)}`,
     ...report.results.map((r) => {

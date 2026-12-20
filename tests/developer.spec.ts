@@ -14,15 +14,20 @@ async function capture(page: Page, name: string) {
   mkdirSync(evidence, { recursive: true });
   await page.screenshot({ path: `${evidence}/${name}.jpg`, quality: 82 });
 }
-async function open(page: Page, turn = false) {
+async function open(page: Page, turn = false, fpsLimit = 0) {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   page.on("console", (msg) => {
     if (/GL_INVALID|Shader Error|WebGL: INVALID/.test(msg.text())) errors.push(msg.text());
   });
   page.on("dialog", (dialog) => dialog.accept());
-  await page.addInitScript(() =>
-    localStorage.setItem("final-stand:preferences", JSON.stringify({ graphics: "low" })),
+  await page.addInitScript(
+    (limit) =>
+      localStorage.setItem(
+        "final-stand:preferences",
+        JSON.stringify({ graphics: "low", fpsLimit: limit }),
+      ),
+    fpsLimit,
   );
   await page.goto("/");
   await page.getByRole("button", { name: "Singleplayer" }).click();
@@ -178,7 +183,7 @@ test("real-time automatic stages, local exports and partial abort restore prefer
   page,
 }) => {
   test.setTimeout(120000);
-  const errors = await open(page);
+  const errors = await open(page, false, 30);
   await page.locator('[data-page="plan"]').click();
   await page.locator("#preset").selectOption("Custom");
   await page.locator("#totals").fill("4");
@@ -192,6 +197,7 @@ test("real-time automatic stages, local exports and partial abort restore prefer
   await capture(page, "results");
   const json = await download(page, "json");
   const report = JSON.parse(json) as RunReport;
+  expect(report.fpsLimit).toBe(30);
   expect(report.results.map((r) => r.stage.graphics)).toEqual(["low", "medium", "high"]);
   for (const r of report.results) {
     expect(r.summary.durationMs).toBeGreaterThanOrEqual(1000);
@@ -201,6 +207,7 @@ test("real-time automatic stages, local exports and partial abort restore prefer
   }
   expect(json).not.toMatch(/sessionId|profileId|token|password|playerId|127\.0\.0\.1/);
   const csv = await download(page, "csv");
+  expect(csv).toContain("fpsLimit");
   expect(csv.split("\r\n")).toHaveLength(4);
   await page.locator("#copyReport").click();
   const text = await page.locator("#reportText").inputValue();
@@ -214,6 +221,10 @@ test("real-time automatic stages, local exports and partial abort restore prefer
   await page.locator("#benchmarkProgress button").click();
   await expect(page.locator("#reportTitle")).toContainText("Stopped");
   await capture(page, "abort");
+  await expect(page.locator("#reportTitle")).toContainText("FPS limit 30");
+  expect(
+    await page.locator("#game canvas").evaluate((el) => Reflect.get(el, "metrics").fpsLimit),
+  ).toBe(30);
   await expect(page.locator("#saveGame")).toBeDisabled();
   await page.locator("#returnPause").click();
   await expect(page.locator("#game canvas")).toHaveAttribute(
@@ -227,5 +238,87 @@ test("real-time automatic stages, local exports and partial abort restore prefer
         .evaluate((el) => Reflect.get(el, "metrics").enemies.actors.length),
     )
     .toBe(0);
+  expect(errors).toEqual([]);
+});
+
+test("owner movement preview, live capture and local downloads preserve gameplay", async ({
+  page,
+  server,
+}) => {
+  test.setTimeout(90000);
+  const errors = await open(page, false, 60);
+  const click = (id: string) => page.locator(`#${id}`).click();
+  await page.locator('[data-page="movement"]').click();
+  await expect(page.locator("#motionDuration")).toHaveValue("30");
+  await click("motionStart");
+  await click("motionCancel");
+  await expect(page.locator("#motionStatus")).toHaveText("No sample");
+  await click("openPreview");
+  const surface = page.locator("#previewStage canvas");
+  await expect(surface).toBeVisible();
+  await click("previewPlay");
+  await click("previewReset");
+  const first = await surface.screenshot();
+  await click("previewStep");
+  expect(first.equals(await surface.screenshot())).toBe(false);
+  await click("previewReset");
+  expect(first.equals(await surface.screenshot())).toBe(true);
+  await page.selectOption("#previewView", "3");
+  expect(first.equals(await surface.screenshot())).toBe(false);
+  await page.locator("#previewMarkers").check();
+  for (const speed of ["0.25", "0.5", "2", "1"]) await page.selectOption("#previewSpeed", speed);
+  for (let mode = 0; mode < 9; mode++) {
+    await page.selectOption("#previewMode", String(mode));
+    await page.selectOption("#previewView", String(mode % 5));
+    await click("previewStep");
+  }
+  await click("previewPlay");
+  await expect(page.locator("#previewStep")).toBeDisabled();
+  await click("previewBack");
+  await expect(surface).toHaveCount(0);
+  await click("openPreview");
+  await page.locator('[data-page="manual"]').click();
+  await expect(surface).toHaveCount(0);
+  await page.locator('[data-page="movement"]').click();
+  await page.selectOption("#motionDuration", "10");
+  await click("motionStart");
+  await click("returnPause");
+  await click("resume");
+  await expect(page.locator("body")).toHaveAttribute("data-phase", "running");
+  await page.keyboard.down("w");
+  await expect(page.locator("#movementMetrics")).toContainText("REC");
+  await page.keyboard.press("F7");
+  await expect(page.locator("#movementMetrics")).toHaveCount(0);
+  await expect
+    .poll(() => page.locator("#game canvas").evaluate((el) => Reflect.get(el, "snapshot").phase))
+    .toBeGreaterThan(6);
+  await page.keyboard.press("F8");
+  await page.keyboard.up("w");
+  await page.keyboard.press("Escape");
+  await click("adminEntry");
+  await click("developerEntry");
+  await expect(page.locator("#motionSummary")).toContainText("Boot peak");
+  const file = async (ext: string) => {
+    const event = page.waitForEvent("download");
+    await click(`motion-${ext}`);
+    return readFileSync(await (await event).path(), "utf8");
+  };
+  const data = JSON.parse(await file("json"));
+  expect(data.gameVersion).toBe(config.version);
+  expect(data.summary.walkingM).toBeGreaterThan(0);
+  expect(
+    data.samples.some(
+      (s: { travel: string; forward: number }) => s.travel === "travel" && s.forward === 1,
+    ),
+  ).toBe(true);
+  expect(await file("txt")).toContain("Frame median");
+  expect(await file("csv")).toContain("leftKneeY");
+  await click("motionClear");
+  await expect(page.locator("#motionFiles")).toBeHidden();
+  await expect(page.locator("#saveGame")).toBeEnabled();
+  expect(server.simulation().waves.development).toBeUndefined();
+  await click("returnPause");
+  await click("returnMenu");
+  await expect(page.locator("#movement,#movementMetrics,#game canvas")).toHaveCount(0);
   expect(errors).toEqual([]);
 });

@@ -1,5 +1,22 @@
 # FINAL STAND · Cumulative owner acceptance
 
+## 007D.4.1.3 · Recheck walking on PR #30
+
+[Movement Lab and test procedure](MOVEMENT_007D413.md) · Review 0.9.4.3 against the owner-tested `8a3d4f3`. Keep #29 above #28 and review #30 against #29. Do not merge or deploy.
+
+- [ ] Repeat solo W on Windows Chrome, High, RTX 4060 Ti, 2560×1440 at 144 Hz. On 0.9.4.2 the owner saw catches at 30, 60, 90, 120 and Unlimited (~144 FPS), during active waves and intermission. Compare with the original videos and mark when each catch occurs.
+- [ ] Capture 30 s each for straight travel, both diagonals, backward and Shift transitions. Export TXT and JSON before exiting. Compare overlay hidden and diagnostics disabled. Check for knee snaps, toe clearance, silhouette overlap, body bounce and sliding from gameplay and both side views.
+- [ ] Repeat stops, turns, doorways, walls, crouch, exhaustion, aiming, firing and reload. Check pause, tab hiding, reconnect, preview teardown, ordinary saves and LAN guest exclusion. Retain all earlier hardware, gameplay, 42 skipped checks and benchmark items below.
+
+## 007D.4.1.2 · Windows movement and pacing review
+
+Compare `fix/movement-frame-pacing-polish` (0.9.4.2) with the owner-tested `1afa314` (0.9.4.1). PR #29 and its dependency #28 remain separate. Use the [isolated local setup](DEV_TOOLS_007D411.md) with a fresh private browser and data directory for each build. Preserve all prior unresolved checks, including the 42 skips. [The synthetic results](MOVEMENT_007D412.md) do not establish physical acceptance.
+
+- [ ] On the same Chrome, RTX 4060 Ti, 2560×1440, 144 Hz, High setup, hold W from spawn without Shift. Watch seconds 1–3 closely, then repeat through both doors with turns for at least 30 s. Compare with the original recording. Check for pauses, snapping, foot sliding and camera jolts.
+- [ ] Check diagonals, strafing, backing up, collisions, brief Shift, sprint exhaustion, crouch hold and toggle, ADS, firing, reload, pause, tab restore and reconnect. Repeat with a LAN peer.
+- [ ] Compare Unlimited with each target. Verify the saved selection after reload, the live display, benchmark exports and Stop. Repeat Standard on Unlimited under matched conditions. Collect Extended separately.
+- [ ] Confirm the chain and timer clear the character, wave and Boss HUD at normal and scaled sizes. Check isolated and repeated damage, armor and critical health. Change graphics during pause and check enemies remain readable in daylight and darkness.
+
 ## 007D.4.1.1 Developer Tools and benchmarks
 
 Filip, use the [local checklist](DEV_TOOLS_007D411.md) with a fresh browser session and separate save directory. Confirm a 240-enemy crowd and four Bosses in separate scenarios, then collect Standard and Extended JSON, CSV and text on the Windows GPU. Check Stop, settings restoration, save exclusion and LAN guest restrictions. Compare the same camera, resolution and power settings. The cloud [review footage](visuals/developer/demo.mp4) uses SwiftShader. Physical GPU, two-device LAN and owner acceptance remain pending.

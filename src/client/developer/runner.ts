@@ -26,6 +26,7 @@ type Result = ReturnType<StageSamples["finish"]> & {
   diagnostics: Diagnostic[];
 };
 export interface RunReport extends ReturnType<typeof metadata> {
+  fpsLimit: Preferences["fpsLimit"];
   hardware: ReturnType<Game["hardware"]>;
   resources: ReturnType<Game["resources"]>;
   disposal: Game["disposal"];
@@ -50,6 +51,7 @@ export function runBenchmark(
     live = game.inspection.live;
   const report: RunReport = {
     ...metadata(),
+    fpsLimit: settings.fpsLimit,
     labels,
     hardware: game.hardware(),
     resources: game.resources(),
@@ -177,7 +179,7 @@ export function runBenchmark(
     if (now >= display) {
       display = now + 300;
       const remaining = scheduledMs(list.slice(index)) - samples.warmupMs - samples.measuredMs;
-      text.textContent = `${plan.preset} · ${stage.graphics} · Stage ${index + 1}/${list.length} · ${index} done · ${samples.phase} \n${view.snapshot.enemies.length}/${stage.count} active · ${partial.actual.boss} Boss · ${fps?.toFixed(1) ?? "—"} FPS · ${Math.floor((now - start) / 1000)} s elapsed · ~${Math.max(0, Math.ceil(remaining / 1000))} s left`;
+      text.textContent = `${plan.preset} · ${stage.graphics} · Stage ${index + 1}/${list.length} · ${index} done · ${samples.phase} \n${view.snapshot.enemies.length}/${stage.count} active · ${partial.actual.boss} Boss · ${fps?.toFixed(1) ?? "—"} rendered FPS · limit ${report.fpsLimit} · ${Math.floor((now - start) / 1000)} s elapsed · ~${Math.max(0, Math.ceil(remaining / 1000))} s left`;
     }
     if (samples.phase === "complete") {
       record(null);
