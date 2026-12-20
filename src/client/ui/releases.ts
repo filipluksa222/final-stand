@@ -9,6 +9,13 @@ export const releases: readonly [
   hr: string,
 ][] = [
   [
+    "0.9.4.2",
+    "Movement and FPS limit",
+    "Walking uses new foot placement. Choose an FPS limit in Settings. Kill chains appear higher and the red damage flash fades over half a second.",
+    "Kretanje i ograničenje FPS-a",
+    "Poboljšan je položaj stopala pri hodu. U postavkama možeš ograničiti FPS. Nizovi ubojstava prikazuju se više na zaslonu, a crveni bljesak nakon pogotka blijedi pola sekunde.",
+  ],
+  [
     "0.9.4.1",
     "Loot label performance",
     "Loot labels take less work to position as you move or turn. Power-up timers and kill-chain rewards update more efficiently.",

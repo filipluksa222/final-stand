@@ -1,4 +1,16 @@
-# FINAL STAND 0.9.4.1 · Review status
+# FINAL STAND 0.9.4.2 · Review status
+
+## Task 007D.4.1.2 · Movement, frame pacing and visual polish
+
+`fix/movement-frame-pacing-polish` targets the open Developer Tools PR #29 at `1afa314`, stacked on PR #28 at `e6bcd6d`. [Replay results and limitations](MOVEMENT_007D412.md) document simultaneous boot reversals, planted drift and the revised foot path. The update also adds a persistent FPS limit, moves kill chains and extends the damage vignette. Protocol 13, profile v1, solo v3, team v2 and the enemy budgets are unchanged.
+
+Owner testing on the **base** recorded 50 passes, four reported issues and 42 skips. The new build still needs Windows, physical GPU and LAN review. The previous hardware and gameplay checklists remain open.
+
+### Local verification for 0.9.4.2
+
+Linux, Node 24.22.3 and Chromium 156 with SwiftShader. Command wall times were 0.92 s for format, 2.38 s for typecheck, 0.59 s for lint, 18.14 s for 450 passing Vitest tests in 27 files, 1.15 s for build and 358.23 s for all 32 passing Playwright scenarios. The existing 596.89 kB chunk warning remains. No remote CI monitoring.
+
+The chain and timer cleared the tested HUD elements at 1280×720, 1366×768, 1920×1080, 2560×1440, 3440×1440 and 1024×576 CSS pixels at device scale 0.5. The live quality test retained the loaded Walker through repeated preset changes and released textures and geometry on exit. Benchmark export and cancellation ran with a 30 FPS limit. These software tests do not establish physical display or GPU performance.
 
 ## Task 007D.4.1.1 · Developer Tools
 
