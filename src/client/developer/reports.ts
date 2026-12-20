@@ -34,7 +34,7 @@ export function reports(panel: HTMLElement) {
   });
   function show(report: RunReport) {
     get("reportTitle").textContent =
-      `${report.plan.preset} · ${report.error ?? "Complete"} · ${fmt(report.elapsedMs / 1000)} s`;
+      `${report.plan.preset} · ${report.error ?? "Complete"} · ${fmt(report.elapsedMs / 1000)} s · FPS limit ${report.fpsLimit}`;
     get("exports").hidden = false;
     get("jsonExport").onclick = () => download(report, "json");
     get("csvExport").onclick = () => download(report, "csv");
@@ -59,7 +59,7 @@ export function reports(panel: HTMLElement) {
       "Quality",
       "Active",
       "Boss",
-      "Avg FPS",
+      "Avg rendered FPS",
       "1% Low",
       "Min FPS",
       "P95 ms",

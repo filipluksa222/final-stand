@@ -8,7 +8,7 @@ import {
   bossStart,
   broken,
   criticalHealth,
-  damageFlash,
+  DamagePulse,
   finalEnemy,
 } from "../game/feedback.ts";
 import { element } from "../ui/element.ts";
@@ -48,8 +48,8 @@ export function feedback(scene: T.Scene, settings: Preferences) {
     vignette = element("wounded"),
     critical = element("critical");
   let previous: Frame | undefined, target: Enemy | undefined;
+  const flash = new DamagePulse();
   let pulse = 0,
-    flash = 0,
     shake = 0,
     danger = 0,
     chainTime = 0,
@@ -57,7 +57,7 @@ export function feedback(scene: T.Scene, settings: Preferences) {
   function apply(frame: Frame, id: string, reset: boolean) {
     const last = reset ? undefined : previous;
     if (reset) {
-      flash = 0;
+      flash.clear();
       vignette.style.opacity = "0";
     }
     previous = frame;
@@ -80,7 +80,9 @@ export function feedback(scene: T.Scene, settings: Preferences) {
       return;
     const loss = old.health + old.armor - state.health - state.armor;
     if (loss > 0) {
-      flash = Math.max(flash, damageFlash(loss));
+      const now = performance.now();
+      flash.hit(loss, now);
+      showDamage(now);
       if (loss >= 18) shake = Math.max(shake, Math.min(0.8, loss / 80));
     }
     if (broken(old, state)) {
@@ -131,15 +133,17 @@ export function feedback(scene: T.Scene, settings: Preferences) {
       if (e) stains.add(unpack(e), death.boss ? 0.97 : death.head ? 0.72 : 0.54, settings.graphics);
     }
   }
+  function showDamage(now: number) {
+    const opacity = Math.max(flash.opacity(now), danger * (0.65 + 0.08 * Math.sin(pulse * 6)));
+    if (opacity || vignette.style.opacity !== "0") vignette.style.opacity = String(opacity);
+  }
   function draw(camera: T.PerspectiveCamera, dt: number) {
     pulse += dt;
     // Roll around the viewing axis only. Never feed an offset into aim or the boom.
     if (shake > 0 && settings.shake)
       camera.rotateZ((Math.sin(pulse * 87) * shake * 0.015 * settings.shake) / 100);
     shake = Math.max(0, shake - dt * 4);
-    const opacity = Math.max(flash, danger * (0.65 + 0.08 * Math.sin(pulse * 6)));
-    if (opacity || vignette.style.opacity !== "0") vignette.style.opacity = String(opacity);
-    flash = Math.max(0, flash - dt * 2.7);
+    showDamage(performance.now());
     chainTime -= dt;
     armorTime -= dt;
     if (chainTime <= 0 && !notice.hidden) notice.hidden = true;
@@ -177,7 +181,8 @@ export function feedback(scene: T.Scene, settings: Preferences) {
   }
   function clear() {
     previous = target = undefined;
-    shake = flash = danger = chainTime = armorTime = blood.count = stains.spots.length = 0;
+    flash.clear();
+    shake = danger = chainTime = armorTime = blood.count = stains.spots.length = 0;
     locate.hidden = critical.hidden = armor.hidden = notice.hidden = true;
     vignette.style.opacity = "0";
   }

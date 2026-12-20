@@ -318,8 +318,13 @@ dialog #resume:hover {
   color: #fbd489;
   font-size: clamp(12px, 1.9vh, 18px);
 }
-#chainBonus {
-  top: 57%;
+#hud:has(:is(#chainBonus, #chain):not([hidden])) :is(#transition, #count) {
+  top: max(29%, calc(23% + 36px));
+}
+@media (max-width: 1150px) {
+  #hud:has(#chainBonus:not([hidden])) #drag {
+    max-width: 31vw;
+  }
 }
 #chainBonus::first-line {
   font-size: 1.55em;
@@ -1521,8 +1526,12 @@ body.observing :is(#shopHint, #skip, #keyGuide, #crosshair) {
   letter-spacing: 1.5px;
   text-shadow: 0 2px 3px #010811;
 }
+#chainBonus,
 #chain {
-  top: 57%;
+  top: 23%;
+  transform: translate(-50%, -50%);
+}
+#chain {
   font-size: clamp(20px, 3.8vh, 38px);
   font-weight: 900;
   color: #ffcb6a;

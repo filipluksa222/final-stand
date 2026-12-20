@@ -12,7 +12,7 @@ function lines(d: ReturnType<Game["inspect"]>) {
   const n = fmt;
   return [
     `${d.graphics} · ${d.width}×${d.height} · viewport ${d.viewport.join("×")} · DPR ${d.pixelRatio} · scale ${n(d.renderScale)}`,
-    `FPS ${n(d.currentFps)} · avg ${n(d.fps)} · frame ${n(d.meanMs)} ms · σ ${n(d.deviationMs)} ms`,
+    `Rendered FPS ${n(d.currentFps)} · limit ${d.fpsLimit} · avg ${n(d.fps)} · frame ${n(d.meanMs)} ms · σ ${n(d.deviationMs)} ms`,
     `P95 / P99 / max · ${[d.p95Ms, d.p99Ms, d.maxMs].map(n).join(" / ")} ms`,
     `Callback ${n(d.callbackMs)} · actors + HUD ${n(d.actorMs)} · submit ${n(d.submitMs)} · GPU ${n(d.gpuMs)} ms`,
     `${d.enemies} active · ${d.submitted} submitted · ${d.culled} culled · ${d.corpses} fallen`,

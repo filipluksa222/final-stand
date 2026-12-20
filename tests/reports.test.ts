@@ -62,6 +62,7 @@ test.each(["hidden", "context", "timeout", "disconnect", "authorization", "asset
     vi.stubGlobal("window", Object.assign(new EventTarget(), { setInterval }));
     const socket = { connected: true, emit: vi.fn() };
     const settings = preferences();
+    settings.fpsLimit = 60;
     const manager = new SessionManager(() => 0);
     const seat = manager.join("a", "singleplayer", "Ana");
     if (typeof seat === "string") throw Error();
@@ -121,11 +122,14 @@ test.each(["hidden", "context", "timeout", "disconnect", "authorization", "asset
     const report = done.mock.calls[0]?.[0];
     if (!report) throw Error();
     expect(report.error).toBeTruthy();
+    expect(settings.fpsLimit).toBe(60);
+    expect(report.fpsLimit).toBe(60);
     expect(report.results[0]?.intervalsMs).toEqual(cause === "assets" ? [] : [20]);
     expect(JSON.stringify(report)).not.toContain(sessionId);
     // An unavailable snapshot is valid in a partial stage.
     if (report.results[0]) report.results[0].diagnostics = [];
     expect(csv(report)).toContain('"\'=x"');
+    expect(summaryText(report)).toContain("FPS limit · 60");
     expect(summaryText(report)).toContain(report.error);
     expect(vi.getTimerCount()).toBe(0);
   },

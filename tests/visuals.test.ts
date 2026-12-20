@@ -227,6 +227,7 @@ test("outline shares animated geometry through cover and clears on cull, elimina
   }
 });
 test("red edges follow confirmed loss and never replay on restore or duplicate frames", () => {
+  const clock = vi.spyOn(performance, "now").mockReturnValue(0);
   const vignette = { style: { opacity: "0" } };
   vi.stubGlobal("document", {
     getElementById: (id: string) => (id === "wounded" ? vignette : { style: {} }),
@@ -252,12 +253,15 @@ test("red edges follow confirmed loss and never replay on restore or duplicate f
     expect(render(2, 120, 50)).toBe(0);
     const peak = render(3, 120, 40);
     expect(peak).toBeCloseTo(1.4 * (0.15 + 10 / 95));
-    expect(render(3, 120, 40)).toBeCloseTo(peak - 0.27);
+    clock.mockReturnValue(250);
+    expect(render(3, 120, 40)).toBeCloseTo(peak / 2);
+    clock.mockReturnValue(500);
     expect(render(4, 120, 40)).toBe(0);
     expect(render(5, 80, 0)).toBe(0.86);
     expect(render(6, 60, 0, true)).toBe(0);
     view.dispose();
   } finally {
+    clock.mockRestore();
     vi.unstubAllGlobals();
   }
 });
