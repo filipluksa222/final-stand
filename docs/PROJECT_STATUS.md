@@ -1,4 +1,8 @@
-# FINAL STAND 0.9.4.2 · Review status
+# FINAL STAND 0.9.4.3 · Review status
+
+## Task 007D.4.1.3 · Player locomotion and Movement Lab
+
+PR #30 continues on `fix/movement-frame-pacing-polish` from `8a3d4f3`, targeting PR #29 (`feat/developer-tools-benchmark`, `1afa314`) above #28 (`e6bcd6d`). The owner reproduced the hesitation on 0.9.4.2. [Projection results, limitations and recording instructions](MOVEMENT_007D413.md) cover the revised gait and the local host tools. Confirmation is pending, especially W+A and backing up. Protocol 13, profile 1, solo 3, team 2, game limits and approved assets remain unchanged. Preserve all earlier pending checks. Enemy Evolution gameplay remains pending.
 
 ## Task 007D.4.1.2 · Movement, frame pacing and visual polish
 

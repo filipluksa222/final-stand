@@ -6,6 +6,8 @@ Start with a separate absolute DATA_DIR outside static files and a fresh browser
 
 From 0.9.4.2, choose **Settings → FPS limit → Unlimited** for throughput tests. The suite keeps your setting. Live diagnostics, progress and reports show the requested limit alongside rendered FPS. JSON and CSV include `fpsLimit`. Compare runs at the same limit and refresh rate. Browser callbacks can constrain even Unlimited. The older example files below predate this field.
 
+From 0.9.4.3 the [Player Movement Lab](MOVEMENT_007D413.md) tab records the local rendered character and offers an isolated preview. Neither action runs a server development command.
+
 ## Filip's local checklist
 
 Use Node 24, a clean local checkout and a new PowerShell window. Leave production and HTTPS deployments alone. Use a separate machine or checkout for testing if your server is hosted. On a fresh checkout, from the repository root, run

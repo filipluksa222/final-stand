@@ -424,7 +424,7 @@ test("the HUD tracks the most imminent boss impact even if another boss spawned 
   expect(sim.snapshot("boss")).toMatchObject({ warningBoss: 11, bossWindup: 42 });
 });
 
-test.each([30, 60, 144, 240, 0])(
+test.each([30, 60, 90, 120, 144, 165, 240, 0])(
   "ground contact and continuous gait at %i Hz (0 = irregular)",
   (hz) => {
     for (const action of [

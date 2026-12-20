@@ -3,6 +3,7 @@ import type { DevelopmentRequest } from "../../shared/developer.ts";
 import type { ClientEvents, ServerEvents, SessionView } from "../../shared/protocol.ts";
 import type { Preferences } from "../ui/settings.ts";
 import { diagnostics, diagnosticsMarkup } from "./diagnostics.ts";
+import type { movementLab } from "./lab.ts";
 import { planForm, planMarkup } from "./plan.ts";
 import { reports, reportsMarkup } from "./reports.ts";
 import { type Game, runBenchmark } from "./runner.ts";
@@ -17,8 +18,8 @@ export function developerPanel(
   panel.id = "developer";
   panel.innerHTML = `<h2>Developer Tools</h2>
   <p id="devStatus" role="status"></p>
-  <nav class="devTabs"><button data-page="manual">Enemy Spawner</button><button data-page="diagnostics">Live Diagnostics</button><button data-page="plan">Auto Benchmark</button><button data-page="reports">Reports &amp; Export</button></nav>
-  <fieldset><div id="manual">${spawnerMarkup}</div>${planMarkup}${diagnosticsMarkup}${reportsMarkup}</fieldset>
+  <nav class="devTabs"><button data-page="manual">Enemy Spawner</button><button data-page="diagnostics">Live Diagnostics</button><button data-page="movement"></button><button data-page="plan">Auto Benchmark</button><button data-page="reports">Reports &amp; Export</button></nav>
+  <fieldset><div id="manual">${spawnerMarkup}</div><section id="movement" hidden></section>${planMarkup}${diagnosticsMarkup}${reportsMarkup}</fieldset>
   <div class="devPair"><button id="returnAdmin">Admin Area</button><button id="returnPause">Back to Pause</button></div>`;
   const button = document.createElement("button");
   button.textContent = "Developer Tools";
@@ -35,6 +36,16 @@ export function developerPanel(
     "Development Session — progress, saves, statistics and leaderboard results from this test session will not be recorded.";
   const output = reports(panel),
     live = diagnostics(panel, game);
+  let lab: ReturnType<typeof movementLab> | undefined;
+  let authorized = false;
+  async function loadLab() {
+    if (!lab) {
+      const { movementLab } = await import("./lab.ts");
+      if (!authorized || !panel.open || view?.phase !== "paused" || get("movement").hidden) return;
+      lab ??= movementLab(panel, settings, game);
+    }
+    lab.refresh();
+  }
   let pendingReport = false;
   get("returnAdmin").onclick = () => {
     panel.close();
@@ -47,6 +58,12 @@ export function developerPanel(
   let runner: ReturnType<typeof runBenchmark> | undefined;
   const tabs = panel.querySelectorAll<HTMLButtonElement>("[data-page]");
   function select(name: string) {
+    if (name === "movement")
+      void loadLab().catch(() => {
+        status.textContent =
+          settings.language === "hr" ? "Laboratorij nije dostupan" : "Movement Lab unavailable";
+      });
+    else lab?.closePreview();
     if (name === "diagnostics") live.refresh();
     tabs.forEach((tab) => {
       const active = tab.dataset.page === name;
@@ -98,7 +115,20 @@ export function developerPanel(
     if (!result.ok) runner?.finish(result.message);
   });
   socket.on("session", (next) => {
+    if (
+      view &&
+      (view.snapshot.sessionId !== next.snapshot.sessionId ||
+        view.host !== next.host ||
+        next.phase === "ended" ||
+        next.phase === "reconnecting")
+    ) {
+      lab?.reset();
+      authorized = false;
+    }
     view = next;
+    if (next.phase === "running" && authorized && !runner && next.development?.stage === undefined)
+      lab?.resume();
+    else lab?.suspend();
     if (panel.open) refresh(next);
     if (next.cheated && next.phase !== "ended") document.body.append(indicator);
     else indicator.remove();
@@ -108,6 +138,7 @@ export function developerPanel(
     if (runner) queueMicrotask(() => void runner?.sync(next));
   });
   socket.on("adminAccess", (access) => {
+    if (access === "authorized" && view?.phase === "paused") authorized = true;
     if (access === "authorized" && pendingReport && view?.phase === "paused" && !runner) {
       pendingReport = false;
       queueMicrotask(() => button.click());
@@ -115,6 +146,9 @@ export function developerPanel(
   });
   button.onclick = () => {
     if (view?.phase !== "paused" || view.development?.stage !== undefined) return;
+    if (!authorized) return;
+    const tab = panel.querySelector('[data-page="movement"]') as HTMLButtonElement;
+    tab.textContent = settings.language === "hr" ? "Laboratorij kretanja" : "Player Movement Lab";
     refresh(view);
     document.body.append(panel);
     if (!status.textContent)
@@ -122,6 +156,7 @@ export function developerPanel(
         ? "Development session"
         : "Read-only until first change · Test changes disable saves and records.";
     panel.showModal();
+    if (!get("movement").hidden) select("movement");
     if (!get("diagnostics").hidden) live.refresh();
   };
   get("playerTesting").onclick = () => get("returnAdmin").click();
@@ -137,6 +172,8 @@ export function developerPanel(
     get(value).onclick = () => send({ type: "time", value });
   function reset() {
     panel.close();
+    authorized = false;
+    lab?.reset();
     panel.remove();
     indicator.remove();
     field.disabled = false;

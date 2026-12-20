@@ -2,6 +2,11 @@
 
 For every release update the bilingual player history in `src/client/ui/releases.ts` alongside this technical log. Keep the latest version first, match package and shared versions, check both menu languages, include player-visible changes only and verify narrow-screen navigation.
 
+## 0.9.4.3 — Player locomotion and diagnostics
+
+- Rework swing, ankle pitch and pelvis travel while preserving movement rules and gait progression. Expand the replay to project the visible boot geometry and joints. Physical acceptance remains pending.
+- Add the [Player Movement Lab](MOVEMENT_007D413.md) to authorized local Developer Tools with live diagnostics, bounded sample exports and an isolated animation viewer. Correct the earlier movement table formatting.
+
 ## 0.9.4.2 — Movement, frame pacing and visual polish
 
 - Stagger boot reversals and match planted travel to displayed displacement. Keep existing cadence, simulation and camera rules.

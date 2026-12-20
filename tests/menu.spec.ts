@@ -5,7 +5,7 @@ test("development menu and language selection", async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveTitle("FINAL STAND");
   await expect(page.getByRole("heading")).toHaveText("FINAL STAND");
-  await expect(page.locator("#version")).toHaveText("v0.9.4.2");
+  await expect(page.locator("#version")).toHaveText("v0.9.4.3");
   const menu = page.locator("#menu button");
   await expect(menu).toHaveText([
     "Singleplayer",
@@ -158,15 +158,18 @@ test("bilingual player history fits narrow screens and returns to menu", async (
     await page.getByRole("button", { name: hr ? "Novosti" : "Changelog" }).click();
     const list = page.locator("#releases");
     await expect(list.locator("article").first()).toContainText(
-      hr ? "Kretanje i ograničenje FPS-a" : "Movement and FPS limit",
+      hr ? "Korak igrača" : "Player stride",
     );
     await expect(list.locator("article").nth(1)).toContainText(
-      hr ? "Prikaz oznaka plijena" : "Loot label performance",
+      hr ? "Kretanje i ograničenje FPS-a" : "Movement and FPS limit",
     );
     await expect(list.locator("article").nth(2)).toContainText(
-      hr ? "Plijen, pojačanja i nizovi ubojstava" : "Loot, power-ups and kill chains",
+      hr ? "Prikaz oznaka plijena" : "Loot label performance",
     );
     await expect(list.locator("article").nth(3)).toContainText(
+      hr ? "Plijen, pojačanja i nizovi ubojstava" : "Loot, power-ups and kill chains",
+    );
+    await expect(list.locator("article").nth(4)).toContainText(
       hr ? "Novi glas najavljivača" : "New announcer voice",
     );
     expect(
@@ -177,7 +180,7 @@ test("bilingual player history fits narrow screens and returns to menu", async (
         return faces.length > 0 && faces.every((face) => face.status === "loaded");
       }),
     ).toBe(true);
-    await expect(list.locator("b").first()).toHaveText("0.9.4.2");
+    await expect(list.locator("b").first()).toHaveText("0.9.4.3");
     await expect(list.locator("b").last()).toHaveText("0.1.0");
     expect(await list.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
     await expect(page.locator("#changeBack")).toBeInViewport({ ratio: 1 });

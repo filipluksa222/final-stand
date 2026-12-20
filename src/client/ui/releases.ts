@@ -9,6 +9,13 @@ export const releases: readonly [
   hr: string,
 ][] = [
   [
+    "0.9.4.3",
+    "Player stride",
+    "Walking now has a lower bounce, earlier foot lift and a rolling boot motion. Movement speed stays the same.",
+    "Korak igrača",
+    "Pri hodu se tijelo manje njiše, stopala se ranije podižu, a čizme se naginju tijekom koraka. Brzina kretanja ostaje ista.",
+  ],
+  [
     "0.9.4.2",
     "Movement and FPS limit",
     "Walking uses new foot placement. Choose an FPS limit in Settings. Kill chains appear higher and the red damage flash fades over half a second.",

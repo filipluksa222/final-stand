@@ -20,10 +20,10 @@ The replacement retains distance-based phase, the existing stride frequency, tur
 Run `node tests/walk-probe.ts --gait` on Node 24. For the baseline, use the same probe with `src/client/rendering/character.ts` from `1afa314` in an isolated checkout. The probe exercises actual controls, simulation, prediction, pose and camera. Each W trace lasts 10 s along the clear corridor. The separate 30 s tests keep W held and reverse heading every 4.6 s to stay inside the arena. They cover both doors, exhaustion and recovery.
 
 | Render schedule | Mean speed, both (m/s) | Peak offset, both (cm) | Slow intervals, before → after | Longest, before → after (ms) | Mean planted drift, before → after (m/s) | Half-cycle range, both (ms) |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 144 Hz | 4.000 | 0 | 129 → 0 | 35 → 0 | 2.250 → <0.001 | 312–320 |
-| 30 Hz | 3.990 | 9.50 | 27 → 0 | 34 → 0 | 2.118 → <0.001 | 300–334 |
-| Variable | 3.991 | 26.33 | 47 → 0 | 86 → 0 | 2.174 → <0.001 | 219–407 |
+| --------------- | ---------------------: | ---------------------: | -----------------------------: | ---------------------------: | ---------------------------------------: | --------------------------: |
+| 144 Hz          |                  4.000 |                      0 |                        129 → 0 |                       35 → 0 |                           2.250 → <0.001 |                     312–320 |
+| 30 Hz           |                  3.990 |                   9.50 |                         27 → 0 |                       34 → 0 |                           2.118 → <0.001 |                     300–334 |
+| Variable        |                  3.991 |                  26.33 |                         47 → 0 |                       86 → 0 |                           2.174 → <0.001 |                     219–407 |
 
 Speed and offset use samples from 180 ms. After 500 ms, count an interval as slow when **both** boots move below 0.5 m/s relative to the translating root. A single reversal is normal. Drift is the mean planar world speed of a boot at ground height at both ends of an interval. At 144 Hz that covers 1,337 contact pairs before and 402 after. The shorter stance is intentional. Half-cycle timings use the first sampled crossing of each multiple of π. Sampling and real displacement variation both affect the range. The variable schedule includes 15, 21 and 86 ms frames and delayed commands. Long frames still skip visible poses. The change leaves network corrections intact.
 

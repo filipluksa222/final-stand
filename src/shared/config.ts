@@ -1,5 +1,5 @@
 export const config = {
-  version: "0.9.4.2",
+  version: "0.9.4.3",
   protocol: 13,
   breakTicks: 1800,
   restartTicks: 90,

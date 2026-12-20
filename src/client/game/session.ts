@@ -10,6 +10,7 @@ import type { Command, Frame, Intent, Member, Run, SessionView } from "../../sha
 import { soundtrack } from "../audio/events.ts";
 import type { Mixer } from "../audio/mixer.ts";
 import { gpuTimer, hardware } from "../developer/hardware.ts";
+import type { MovementObserver } from "../developer/movement.ts";
 import { landscape } from "../rendering/arena.ts";
 import { combatView } from "../rendering/combat.ts";
 import { flashlight } from "../rendering/flashlight.ts";
@@ -61,6 +62,8 @@ export function startGame(
     { before: null, sceneReleased: null, after: null };
   const inspection: {
     live: boolean;
+    movement?: MovementObserver;
+    endMovement?: () => void;
     frame?: (now: number) => void;
     lost?: () => void;
   } = { live: false };
@@ -395,6 +398,8 @@ export function startGame(
     // Keep interpolation, camera collision and spatial audio on the input clock.
     draw(pacer.dt, render, pacer.renderDt);
     if (!render) return;
+    if (inspection.movement && player && latest && !benchmarking && !ui.watching && !defeat)
+      inspection.movement(time, pacer.renderDt, player, camera, prediction, input, latest, local);
     measure(time);
     if (inspection.live) callbackMs = performance.now() - start;
     inspection.frame?.(start);
@@ -473,6 +478,7 @@ export function startGame(
     recoil = steady();
   }
   function release(ending = false) {
+    inspection.endMovement?.();
     hideMetrics();
     rebase();
     if (!ending) ui.mixer.stop();

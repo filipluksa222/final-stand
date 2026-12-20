@@ -4,7 +4,7 @@ Local hosts can open **Pause → Admin Area → Developer Tools** for disposable
 
 Browser-based 3D third-person horde survival shooter with singleplayer and online co-op.
 
-**[v0.9.4.2 · Movement, frame pacing and visual polish](docs/MOVEMENT_007D412.md)** updates walking foot placement, raises kill chains and fades damage feedback over half a second. The game retains 14 labeled drops, seven personal power-ups and nine WARLORD chain calls recorded by VoiceBosch. Owner hardware testing and production approval are pending. The forest measures 73.5 × 73.5 m. Fight through a two-door cabin with a central hall and two side rooms. Late waves can sustain 80 enemies solo or 120 in CO-OP, bosses included. One server hosts one run at a time.
+**[v0.9.4.3 · Player locomotion and Movement Lab](docs/MOVEMENT_007D413.md)** revises the stride and adds local recording and animation inspection. Physical walking acceptance remains open. See also [frame pacing and combat presentation](docs/MOVEMENT_007D412.md). The game retains 14 labeled drops, seven personal power-ups and nine WARLORD chain calls recorded by VoiceBosch. Owner hardware testing and production approval are pending. The forest measures 73.5 × 73.5 m. Fight through a two-door cabin with a central hall and two side rooms. Late waves can sustain 80 enemies solo or 120 in CO-OP, bosses included. One server hosts one run at a time.
 
 [Enemy rendering review · Task 007D.4.1](docs/ENEMY_RENDERING_007D41.md) covers the four animated Ordinary models, development-only Elite studio, videos and hardware checks for the next milestone.
 

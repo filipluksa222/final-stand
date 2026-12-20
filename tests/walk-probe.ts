@@ -1,12 +1,12 @@
 // Fixed clocks for replaying the owner's sequence without GPU or network noise.
-import { PerspectiveCamera, Scene, Vector3 } from "three";
+import { Mesh, PerspectiveCamera, Scene, Vector3 } from "three";
 import { followCamera } from "../src/client/game/camera.ts";
 import { controls } from "../src/client/game/input.ts";
 import { Prediction } from "../src/client/game/sync.ts";
 import { character } from "../src/client/rendering/character.ts";
 import { Simulation } from "../src/server/simulation.ts";
 import { balance } from "../src/server/waves.ts";
-import { advance } from "../src/shared/movement.ts";
+import { advance, movement } from "../src/shared/movement.ts";
 import type { Command } from "../src/shared/protocol.ts";
 
 const paths = {
@@ -37,23 +37,47 @@ export function trace(
     sim.clearInput();
     sim.start(ids, 500);
   }
+  if (start === "break") sim.waves.restore(1, 0, "normal");
   const [x, z] = paths[path];
   Object.assign(body.state, { x, z });
   const keys = controls(),
     prediction = new Prediction(),
-    camera = new PerspectiveCamera(),
+    camera = new PerspectiveCamera(65, 16 / 9, 0.04, 100),
     follow = followCamera(camera),
     model = character(new Scene());
   const hips = model.root.children[0];
   if (!hips) throw Error();
   const legs = hips.children.filter((part) => Math.abs(part.position.x) === 0.119);
+  function project(p: Vector3) {
+    const v = p.clone().project(camera);
+    return v.set((v.x + 1) * 1280, (1 - v.y) * 720, 0);
+  }
   const feet = () =>
     legs.map((thigh) => {
       const knee = thigh.children[0];
       if (!knee) throw Error();
       const ankle = knee.getObjectByName("ankle");
-      const point = (ankle ?? knee).localToWorld(new Vector3(0, ankle ? 0 : -0.34, -0.035));
-      return { point, thigh: thigh.rotation.x, side: thigh.rotation.z, knee: knee.rotation.x };
+      const mesh = ankle?.children[0];
+      if (!(mesh instanceof Mesh)) throw Error("Missing boot mesh");
+      if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+      const bounds = mesh.geometry.boundingBox;
+      const center = bounds.getCenter(new Vector3()) as Vector3;
+      const point = mesh.localToWorld(center.clone());
+      const edge = (z: number) => mesh.localToWorld(new Vector3(center.x, bounds.min.y, z));
+      const toe = edge(bounds.min.z),
+        heel = edge(bounds.max.z);
+      const joint = knee.getWorldPosition(new Vector3());
+      return {
+        point,
+        screen: project(point),
+        toe: project(toe),
+        heel: project(heel),
+        sole: Math.min(toe.y, heel.y),
+        joint: project(joint),
+        thigh: thigh.rotation.x,
+        side: thigh.rotation.z,
+        knee: knee.rotation.x,
+      };
     });
   prediction.reset({ state: body.state, ack: body.ack });
   const queue: { at: number; cmd: Command }[] = [];
@@ -77,6 +101,14 @@ export function trace(
       if (action === "toggle") keys.key("KeyC", true);
       if (action === "hold") keys.key("ControlLeft", true);
       if (action === "combat") keys.input.aim = true;
+    }
+    if (action === "changes") {
+      if (ms === 500) keys.key("KeyW", false);
+      if (ms === 800) keys.key("KeyA", true);
+      if (ms === 1100 || ms === 1280) {
+        keys.key("KeyA", ms === 1280);
+        keys.key("KeyD", ms === 1100);
+      }
     }
     // Turn the camera at the ends of the clear corridor while keeping W held.
     if (action === "corridor" || action === "exhaust")
@@ -137,14 +169,25 @@ export function trace(
     const before = performance.now();
     model.pose(prediction.state, dt, keys.pitch, remainder);
     const poseUs = (performance.now() - before) * 1000;
-    follow(visual, keys.input.yaw, keys.pitch, false, 65, dt);
+    follow(
+      visual,
+      keys.input.yaw,
+      keys.pitch,
+      prediction.state.zoom,
+      65,
+      dt,
+      prediction.state.crouched ? movement.crouchDrop : 0,
+    );
+    camera.updateMatrixWorld();
     frames.push({
       ms,
       dt,
       poseUs,
+      gamePhase: sim.waves.run.phase,
       feet: feet(),
       x: visual.x,
       hip: hips.position.y,
+      pelvis: project(hips.getWorldPosition(new Vector3())),
       rotation: hips.rotation.x,
       crouched: prediction.state.crouched,
       reload: body.combat.state.reload,
@@ -257,7 +300,7 @@ if (import.meta.main && process.argv.includes("--gait")) {
         ),
       );
     }
-} else if (import.meta.main) {
+} else if (import.meta.main && !process.argv.includes("--screen")) {
   for (const path of Object.keys(paths) as (keyof typeof paths)[]) {
     for (const jitter of [false, true]) {
       const runs = [false, true].flatMap((coop) =>
@@ -298,5 +341,95 @@ if (import.meta.main && process.argv.includes("--gait")) {
         }),
       );
     }
+  }
+}
+
+// Compare successive velocities at their interval midpoints. Keep the camera
+// in the clear lane so a boom collision cannot masquerade as joint motion.
+export function presentation(frames: ReturnType<typeof trace>["frames"]) {
+  const valid = frames.filter((f) => f.ms >= 500 && f.ms <= 3000);
+  let minSeparation = Infinity,
+    low = Infinity,
+    high = -Infinity,
+    flex = Infinity,
+    stops = 0,
+    rejected = 0;
+  let minSpeed = Infinity,
+    maxSpeed = 0;
+  const peaks = { pelvis: 0, screen: 0, heel: 0, toe: 0, joint: 0 };
+  let angular = 0,
+    steps = 0,
+    reversals = 0,
+    slowMs = 0;
+  for (const [i, f] of valid.entries()) {
+    const prev = valid[i - 1],
+      before = valid[i - 2];
+    const [left, right] = f.feet;
+    if (!left || !right) throw Error();
+    minSeparation = Math.min(minSeparation, left.screen.distanceTo(right.screen));
+    low = Math.min(low, f.hip);
+    high = Math.max(high, f.hip);
+    if (!prev) continue;
+    const distance = Math.hypot(f.rendered - prev.rendered, f.x - prev.x);
+    minSpeed = Math.min(minSpeed, distance / f.dt);
+    maxSpeed = Math.max(maxSpeed, distance / f.dt);
+    if (f.phase === prev.phase) {
+      stops++;
+      if (distance > 0.00001) rejected++;
+    }
+    steps += Math.floor(f.phase / Math.PI) - Math.floor(prev.phase / Math.PI);
+    if (!before) continue;
+    const scale = 2 / (f.dt + prev.dt);
+    for (const [index, foot] of f.feet.entries()) {
+      const a = before.feet[index],
+        b = prev.feet[index];
+      if (!a || !b) throw Error();
+      flex = Math.min(flex, -foot.knee);
+      angular = Math.max(
+        angular,
+        Math.abs((foot.knee - b.knee) / f.dt - (b.knee - a.knee) / prev.dt) * scale,
+      );
+      for (const key of ["pelvis", "screen", "joint", "toe", "heel"] as const) {
+        const [p, q, r] =
+          key === "pelvis" ? [before.pelvis, prev.pelvis, f.pelvis] : [a[key], b[key], foot[key]];
+        const v = q.clone().sub(p).divideScalar(prev.dt),
+          w = r.clone().sub(q).divideScalar(f.dt);
+        peaks[key] = Math.max(peaks[key], v.distanceTo(w) * scale);
+        if (key === "screen" && Math.sign(v.y) !== Math.sign(w.y)) reversals++;
+      }
+    }
+    // One pixel per 144 Hz interval on the reference display. Report only,
+    // since the camera compresses depth and each boot must reverse direction.
+    if (
+      f.feet.every(
+        (foot, i) => foot.screen.distanceTo(prev.feet[i]?.screen ?? foot.screen) < 144 * f.dt,
+      )
+    )
+      slowMs += 1000 * f.dt;
+  }
+  return {
+    peaks,
+    angular,
+    hipRange: high - low,
+    minSeparation,
+    flex,
+    stops,
+    rejected,
+    minSpeed,
+    maxSpeed,
+    steps,
+    reversals,
+    slowMs,
+  };
+}
+if (import.meta.main && process.argv.includes("--screen")) {
+  for (const hz of [144, 30, 0]) {
+    const { frames } = trace("open", false, !hz, "fresh", hz, "walk", 10000);
+    console.log(
+      hz,
+      JSON.stringify({ gait: gaitReport(frames), screen: presentation(frames) }, (_, v) =>
+        typeof v === "number" ? +v.toFixed(5) : v,
+      ),
+    );
   }
 }
