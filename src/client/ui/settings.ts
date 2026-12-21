@@ -1,12 +1,14 @@
 import type { Language } from "../../shared/config.ts";
 import { displayName } from "../../shared/protocol.ts";
 import { type Levels, levels } from "../audio/mixer.ts";
+import { type FpsLimit, fpsLimit } from "../game/pacing.ts";
 import { type Graphics, preset } from "../rendering/quality.ts";
 export interface Preferences {
   shake: number;
   performance: boolean;
   audio: Levels;
   graphics: Graphics;
+  fpsLimit: FpsLimit;
   language: Language;
   name?: string;
   sensitivity: number;
@@ -20,6 +22,7 @@ export function preferences(): Preferences {
     performance: false,
     audio: levels(null),
     graphics: "medium",
+    fpsLimit: "unlimited",
     language: "en",
     sensitivity: 1,
     fov: 65,
@@ -30,6 +33,7 @@ export function preferences(): Preferences {
       defaults.shake = value.shake;
     defaults.performance = value.performance === true;
     defaults.audio = levels(value.audio);
+    defaults.fpsLimit = fpsLimit(value.fpsLimit);
     defaults.graphics = preset(value.graphics);
     defaults.name = displayName(value.name);
     if (value.language === "hr") defaults.language = "hr";

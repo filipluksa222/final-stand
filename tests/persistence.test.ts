@@ -856,3 +856,68 @@ test("a data directory alias into static files is rejected before writes or clea
     cwd.mockRestore();
   }
 });
+
+test("a disposable run on Continue preserves the stored checkpoint and excludes final results", async ({
+  onTestFinished,
+}) => {
+  const temp = temporary();
+  onTestFinished(temp.dispose);
+  const store = new JsonStorage(temp.directory);
+  await store.create(id);
+  const c = checkpoint();
+  await store.update(id, (p) => {
+    startRun(p, "singleplayer", c.runId);
+    return saveWave(p, c);
+  });
+  const prior = await store.read(id);
+  const persistence = new Persistence(store, () => {});
+  let now = 0;
+  const manager = new SessionManager(() => now, undefined, persistence);
+  const seat = manager.join("a", "singleplayer", "Ana", "hard", id, c);
+  assert(typeof seat !== "string");
+  manager.action("a", { type: "loaded" });
+  manager.action("a", { type: "pause" });
+  const request = { sessionId: seat.sessionId, round: 1, operation: { type: "reset" as const } };
+  expect(manager.develop("a", request).ok).toBe(true);
+  expect(
+    manager.develop("a", {
+      ...request,
+      operation: { type: "spawn", species: "boss", count: 8, placement: "around", seed: 301 },
+    }).spawned,
+  ).toBe(8);
+  expect(manager.save("a")).toBe("development");
+  manager.action("a", { type: "resume" });
+  let ended = false;
+  for (let i = 0; i < 600 && !ended; i++) {
+    now += 100;
+    ended = manager.update()?.run.phase === "over";
+  }
+  expect(ended).toBe(true);
+  await persistence.drain();
+  expect(await store.read(id)).toEqual(prior);
+});
+
+test("development cannot cross a pending legitimate solo checkpoint", () => {
+  let now = 0,
+    settle: ((saved: boolean) => void) | undefined;
+  const c = checkpoint();
+  const manager = new SessionManager(() => now, undefined, {
+    checkpoint: (_c, _manual, done) => {
+      settle = done;
+    },
+    complete: vi.fn(),
+  });
+  const seat = manager.join("a", "singleplayer", "Ana", "normal", id, c);
+  assert(typeof seat !== "string");
+  manager.action("a", { type: "loaded" });
+  now = 80;
+  manager.update();
+  manager.action("a", { type: "pause" });
+  manager.save("a");
+  expect(settle).toBeTypeOf("function");
+  const request = { sessionId: seat.sessionId, round: 1, operation: { type: "reset" as const } };
+  expect(manager.develop("a", request).ok).toBe(false);
+  expect(manager.takeChange()?.view.cheated).toBeUndefined();
+  settle?.(true);
+  expect(manager.develop("a", request).ok).toBe(true);
+});

@@ -10,7 +10,28 @@ export function criticalHealth(state: CombatState) {
     : 0;
 }
 export function damageFlash(loss: number) {
-  return loss > 0 ? Math.min(0.86, 1.4 * (0.15 + loss / 95)) : 0;
+  return Number.isFinite(loss) && loss > 0 ? Math.min(0.86, 1.4 * (0.15 + loss / 95)) : 0;
+}
+// A hit refreshes the pulse without stacking or shortening lighter hits.
+export class DamagePulse {
+  private start = 0;
+  private peak = 0;
+
+  opacity(now: number) {
+    const t = Math.min(1, Math.max(0, (now - this.start) / 500));
+    return this.peak * (1 - t * t * (3 - 2 * t));
+  }
+
+  hit(loss: number, now: number) {
+    const intensity = damageFlash(loss);
+    if (!intensity) return;
+    this.peak = Math.max(intensity, this.opacity(now));
+    this.start = now;
+  }
+
+  clear() {
+    this.peak = 0;
+  }
 }
 export function broken(before: CombatState, after: CombatState) {
   return before.armor > 0 && after.armor === 0;

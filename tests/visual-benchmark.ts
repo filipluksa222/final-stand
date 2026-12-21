@@ -19,6 +19,7 @@ import { cookie, temporary } from "./profiles.ts";
 const load = Number(process.env.ENEMIES ?? 60);
 const graphics = process.env.PRESET ?? "high";
 const outlineOnly = process.argv.includes("--outline");
+const fallback = outlineOnly && process.argv.includes("--fallback");
 const mixedOnly = process.argv.includes("--mixed");
 const lootLoad = process.argv.includes("--loot");
 const directory =
@@ -186,6 +187,7 @@ try {
       probe.hidden += records.length;
     }).observe(document, { subtree: true, attributes: true, attributeFilter: ["hidden"] });
   });
+  if (fallback) await page.route("**/enemies/walker.glb", (route) => route.abort());
   await page.goto(url);
   await page.waitForSelector("#scene canvas");
   await page.locator("#menu button:enabled").first().waitFor();
@@ -263,7 +265,15 @@ try {
         await shot(stage);
         const after = await metrics();
         console.log("Outline", before, after);
-        if (after.calls - before.calls !== 6 || after.geometries !== before.geometries)
+        // Two passes per source group. Each triangle is stamped once and offset eight times.
+        const groups = fallback ? 3 : 7;
+        const triangles = fallback ? 408 : 5072;
+        if (
+          before.enemies.failed.includes("walker") !== fallback ||
+          after.calls - before.calls !== 2 * groups ||
+          after.triangles - before.triangles !== 9 * triangles ||
+          after.geometries !== before.geometries
+        )
           throw Error("Unexpected outline cost");
         await page.evaluate(() =>
           window.dispatchEvent(new MouseEvent("mousemove", { buttons: 1, movementX: 1570 })),

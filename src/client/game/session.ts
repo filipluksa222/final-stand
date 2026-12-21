@@ -2,12 +2,15 @@ import * as T from "three";
 import { pitchLimits } from "../../shared/aim.ts";
 import { effective, weapons } from "../../shared/combat.ts";
 import { config } from "../../shared/config.ts";
+import { composition } from "../../shared/developer.ts";
 import type { Receipt, Transaction } from "../../shared/economy.ts";
 import { displaced, kick, preview, spread, steady } from "../../shared/handling.ts";
 import { advance, angleDelta, movement, spawn, staminaLimit } from "../../shared/movement.ts";
 import type { Command, Frame, Intent, Member, Run, SessionView } from "../../shared/protocol.ts";
 import { soundtrack } from "../audio/events.ts";
 import type { Mixer } from "../audio/mixer.ts";
+import { gpuTimer, hardware } from "../developer/hardware.ts";
+import type { MovementObserver } from "../developer/movement.ts";
 import { landscape } from "../rendering/arena.ts";
 import { combatView } from "../rendering/combat.ts";
 import { flashlight } from "../rendering/flashlight.ts";
@@ -20,6 +23,7 @@ import type { Preferences } from "../ui/settings.ts";
 import { store } from "../ui/shop.ts";
 import { followCamera } from "./camera.ts";
 import { controls } from "./input.ts";
+import { FramePacer } from "./pacing.ts";
 import { monitor } from "./performance.ts";
 import { Prediction } from "./sync.ts";
 
@@ -48,6 +52,21 @@ export function startGame(
   const renderer = new T.WebGLRenderer({ stencil: true, antialias: settings.graphics === "high" });
   renderer.shadowMap.enabled = !!quality[settings.graphics].shadow;
   const canvas = renderer.domElement;
+  let priorAim: { yaw: number; pitch: number } | undefined;
+  let benchmarking = false;
+  let callbackMs = 0,
+    actorMs = 0,
+    submitMs = 0;
+  let timer: ReturnType<typeof gpuTimer> | undefined;
+  const disposal: Record<"before" | "sceneReleased" | "after", typeof renderer.info.memory | null> =
+    { before: null, sceneReleased: null, after: null };
+  const inspection: {
+    live: boolean;
+    movement?: MovementObserver;
+    endMovement?: () => void;
+    frame?: (now: number) => void;
+    lost?: () => void;
+  } = { live: false };
   const diagnostic = new URLSearchParams(location.search).get("perf") === "1";
   const perf = monitor();
   const readout = element("performanceReadout"),
@@ -62,12 +81,13 @@ export function startGame(
     pendingTick = 0;
   function hideMetrics() {
     perf.reset();
+    timer?.reset();
     nextDisplay = 0;
     if (readout.textContent) readout.textContent = "";
     ping.hidden = settings.performance;
   }
   function measure(time: number) {
-    if (document.hidden || (!diagnostic && !settings.performance)) return;
+    if (document.hidden || (!diagnostic && !inspection.live && !settings.performance)) return;
     perf.record(time);
     if (!settings.performance || time < nextDisplay) return;
     const mean = perf.mean();
@@ -83,14 +103,15 @@ export function startGame(
   const camera = new T.PerspectiveCamera(settings.fov, 1, 0.04, 100);
   const follow = followCamera(camera);
   let world = landscape(scene, settings.graphics);
+  let skyTime: number | undefined;
   function configure() {
     world.dispose();
     renderer.shadowMap.enabled = !!quality[settings.graphics].shadow;
     world = landscape(scene, settings.graphics);
-    world.update(run?.ticks ?? 0);
+    world.update(skyTime ?? run?.ticks ?? 0);
     resize();
   }
-  const combat = combatView(scene, container, settings);
+  const combat = combatView(scene, container, settings, renderer);
   const actors = participants(scene, container, settings, ui.watching);
   let player: ReturnType<typeof actors.sync>;
   const prediction = new Prediction();
@@ -109,11 +130,14 @@ export function startGame(
     defeat = true;
     const animate = player.fall();
     const start = performance.now();
+    pacer.reset(start);
     const renderFall = (now: number) => {
       if (disposed) return;
       const elapsed = Math.max(0, now - start);
-      animate(elapsed / 1000);
-      renderer.render(scene, camera);
+      if (pacer.update(now, settings.fpsLimit) || elapsed >= 1750) {
+        animate(elapsed / 1000);
+        renderer.render(scene, camera);
+      }
       if (elapsed < 1750) deathFrame = requestAnimationFrame(renderFall);
       else {
         deathFrame = undefined;
@@ -122,7 +146,12 @@ export function startGame(
     };
     renderFall(start);
   }
-  function apply(frame: Frame, reset = false, joining = false) {
+  function apply(
+    frame: Frame,
+    reset = false,
+    joining = false,
+    development?: SessionView["development"],
+  ) {
     const sample = frame.players[local];
     if (!sample) return;
     if (sample.alive !== alive) rebase();
@@ -143,7 +172,7 @@ export function startGame(
       kick(recoil, sample.combat.weapon, prediction.state, pendingPitch, 0, sample.combat.levels);
     if (shop.open && frame.run.wave !== run?.wave) shop.hide();
     run = frame.run;
-    world.update(run.ticks);
+    world.update(skyTime ?? run.ticks);
     if (sample.alive !== alive) {
       alive = sample.alive;
       resetInput();
@@ -151,7 +180,7 @@ export function startGame(
     }
     if (!sample.canRevive) reviveHeld = sentHold = false;
     if (sample.stun) resetInput();
-    combat.apply(frame, local, reset);
+    combat.apply(frame, local, reset, development);
     if (!ui.watching) shop.update(frame, local, members);
     if (run.phase === "over" && !paused) {
       paused = true;
@@ -221,8 +250,8 @@ export function startGame(
   const keys = controls();
   const { input } = keys;
   let awaitingLock = false;
+  const pacer = new FramePacer();
   let remainder = 0,
-    last = 0,
     paused = true,
     disposed = false,
     locked = false;
@@ -235,12 +264,16 @@ export function startGame(
   Object.defineProperty(canvas, "metrics", {
     get: () => ({
       ...(diagnostic ? perf.report(latest, settings.graphics, canvas) : {}),
+      fpsLimit: settings.fpsLimit,
+      workload: combat.workload(),
+      enemies: combat.diagnostics(),
       effects: combat.metrics(),
       audio: { ...ui.mixer.counts(), ...ui.mixer.resources() },
       flashlight: light.enabled(),
       calls: renderer.info.render.calls,
       triangles: renderer.info.render.triangles,
       ...renderer.info.memory,
+      disposal,
       disposed,
     }),
   });
@@ -281,14 +314,16 @@ export function startGame(
     if (!alive || ui.watching || latest?.players[local]?.stun) return;
     if (reviveHeld && !sentHold) rescue(true);
     const command = prediction.predict(input, round);
-    if (diagnostic && !document.hidden) perf.input(command.seq, performance.now());
+    if ((diagnostic || inspection.live) && !document.hidden)
+      perf.input(command.seq, performance.now());
     ui.send(command);
     input.dodge = false;
   }
-  function draw(dt: number) {
+  function draw(dt: number, render = true, elapsed = dt) {
     if (!player || defeat) return;
+    const actorsStart = inspection.live ? performance.now() : 0;
     const root = player.root;
-    actors.animate(performance.now(), dt);
+    if (render) actors.animate(performance.now(), elapsed);
     const state = actors.pose(local) ?? prediction.state;
     const life = latest?.players[local]?.life;
     const shown = preview(recoil, ((performance.now() - recoilAt) * config.targetHz) / 1000);
@@ -299,7 +334,7 @@ export function startGame(
       const visual = prediction.visual(remainder, dt);
       root.position.set(visual.x, 0, visual.z);
       root.rotation.y = -visual.yaw;
-      player.pose(state, dt, aim.pitch, remainder, life === "downed");
+      if (render) player.pose(state, elapsed, aim.pitch, remainder, life === "downed");
     }
     const target =
       life === "dead" && latest
@@ -315,6 +350,8 @@ export function startGame(
       dt,
       (observer ?? state).crouched ? movement.crouchDrop : 0,
     );
+    ui.mixer.listen(camera.position, -camera.rotation.y);
+    if (!render) return;
     const weapon = latest?.players[local]?.combat.weapon;
     if (weapon && !ui.watching) {
       const cone = spread(weapon, state, shown, latest?.players[local]?.combat.levels);
@@ -326,7 +363,7 @@ export function startGame(
         crosshair.style.setProperty("--cone", `${gap}px`);
       }
     }
-    ui.mixer.listen(camera.position, -camera.rotation.y);
+
     root.visible = life !== "dead" && distance > 0.63;
     light.aim(camera, root.position, state.crouched ? movement.crouchDrop : 0);
     const value = Math.ceil(state.stamina);
@@ -337,16 +374,35 @@ export function startGame(
       ui.stamina(value, max);
     }
     actors.draw(camera, paused);
-    combat.draw(camera, dt);
-    renderer.render(scene, camera);
+    combat.draw(camera, elapsed);
+    if (!inspection.live || paused) {
+      renderer.render(scene, camera);
+      return;
+    }
+    actorMs = performance.now() - actorsStart;
+    timer ??= gpuTimer(renderer.getContext() as WebGL2RenderingContext);
+    timer.begin();
+    const submit = performance.now();
+    try {
+      renderer.render(scene, camera);
+    } finally {
+      timer.end();
+    }
+    submitMs = performance.now() - submit;
   }
   function frameLoop(time: number) {
     if (paused || disposed) return;
+    const start = inspection.live ? performance.now() : 0;
+    const render = pacer.update(time, settings.fpsLimit);
+    remainder = advance(remainder, pacer.dt, tick);
+    // Keep interpolation, camera collision and spatial audio on the input clock.
+    draw(pacer.dt, render, pacer.renderDt);
+    if (!render) return;
+    if (inspection.movement && player && latest && !benchmarking && !ui.watching && !defeat)
+      inspection.movement(time, pacer.renderDt, player, camera, prediction, input, latest, local);
     measure(time);
-    const dt = Math.max(0, Math.min(0.25, (time - last) / 1000));
-    last = time;
-    remainder = advance(remainder, dt, tick);
-    draw(dt);
+    if (inspection.live) callbackMs = performance.now() - start;
+    inspection.frame?.(start);
   }
   function resize() {
     hideMetrics();
@@ -422,6 +478,7 @@ export function startGame(
     recoil = steady();
   }
   function release(ending = false) {
+    inspection.endMovement?.();
     hideMetrics();
     rebase();
     if (!ending) ui.mixer.stop();
@@ -463,6 +520,15 @@ export function startGame(
     release();
   }
   function sync(view: SessionView, id: string) {
+    benchmarking = view.development?.stage !== undefined;
+    if (benchmarking) priorAim ??= { yaw: input.yaw, pitch: keys.pitch };
+    else if (priorAim) {
+      keys.resetAim(priorAim.yaw, priorAim.pitch);
+      priorAim = undefined;
+    }
+    const time = view.development?.time;
+    skyTime =
+      time === "day" ? 150 * config.targetHz : time === "night" ? 600 * config.targetHz : undefined;
     const frame = view.snapshot;
     local = id;
     sessionId = frame.sessionId;
@@ -474,9 +540,13 @@ export function startGame(
       nextHold = 0;
       orderSeq = combatSeq = 0;
     }
+    if (benchmarking) {
+      resetInput();
+      keys.resetAim(Math.PI / 2, -0.14);
+    }
     round = frame.round;
     members = view.members;
-    apply(frame, true, ui.joining && !ui.watching && view.phase === "running");
+    apply(frame, true, ui.joining && !ui.watching && view.phase === "running", view.development);
     if (defeat) return;
     player = actors.sync(view.members, id, frame);
     const sample = frame.players[id] ?? { state: spawn(), ack: 0 };
@@ -488,8 +558,8 @@ export function startGame(
       paused = false;
       sound.music(frame);
       if (reviveHeld) rescue(true);
-      last = performance.now();
-      ui.dragHint(!locked && !awaitingLock);
+      pacer.reset(performance.now());
+      ui.dragHint(!benchmarking && !locked && !awaitingLock);
       renderer.setAnimationLoop(frameLoop);
     } else if (round) suspend();
     draw(0);
@@ -508,12 +578,13 @@ export function startGame(
     apply(frame);
     confirmed = sample.state;
     const now = performance.now();
-    if (diagnostic && !document.hidden) perf.snapshot(now, frame.tickIntervalMs);
+    if ((diagnostic || inspection.live) && !document.hidden)
+      perf.snapshot(now, frame.tickIntervalMs, inspection.live ? frame : undefined);
     if (ui.watching || sample.stun) prediction.reset(sample);
     else if (alive) {
       const old = prediction.state;
       prediction.reconcile(sample);
-      if (diagnostic && !document.hidden)
+      if ((diagnostic || inspection.live) && !document.hidden)
         perf.reconcile(
           sample.ack,
           Math.hypot(old.x - prediction.state.x, old.z - prediction.state.z),
@@ -529,12 +600,15 @@ export function startGame(
     if (deathFrame !== undefined) cancelAnimationFrame(deathFrame);
     events.abort();
     release();
+    disposal.before = { ...renderer.info.memory };
     shop.dispose();
     light.dispose();
     world.dispose();
     combat.dispose();
     actors.dispose();
+    disposal.sceneReleased = { ...renderer.info.memory };
     renderer.dispose();
+    disposal.after = { ...renderer.info.memory };
     renderer.forceContextLoss();
     canvas.remove();
   }
@@ -558,6 +632,7 @@ export function startGame(
     "visibilitychange",
     () => {
       hideMetrics();
+      pacer.reset(performance.now());
       if (document.hidden) {
         if (solo) pause();
         else resetInput();
@@ -568,6 +643,7 @@ export function startGame(
   window.addEventListener(
     "keydown",
     (event) => {
+      if (benchmarking) return;
       if (ui.watching) {
         if (event.code === "Escape" && !event.repeat && !paused) ui.pause();
         return;
@@ -635,7 +711,7 @@ export function startGame(
   canvas.addEventListener(
     "click",
     () => {
-      if (ui.watching) return;
+      if (ui.watching || benchmarking) return;
       if (!paused && !shop.open && !pendingClick && !locked && latest) {
         const weapon = latest.players[local]?.combat.weapon;
         if (weapon && weapons[weapon].trigger === "auto") lock();
@@ -651,7 +727,7 @@ export function startGame(
   canvas.addEventListener(
     "mousedown",
     (event) => {
-      if (ui.watching || !alive || paused || shop.open) return;
+      if (benchmarking || ui.watching || !alive || paused || shop.open) return;
       if (event.button === 0) {
         const weapon = latest?.players[local]?.combat.weapon;
         pendingClick = !locked && (!weapon || weapons[weapon].trigger === "semi");
@@ -673,7 +749,7 @@ export function startGame(
     "mousemove",
     (event) => {
       if (event.buttons & 1) pendingClick = false;
-      if (!paused && !shop.open && (locked || event.buttons & 1))
+      if (!benchmarking && !paused && !shop.open && (locked || event.buttons & 1))
         keys.look(
           event.movementX,
           event.movementY,
@@ -684,12 +760,49 @@ export function startGame(
     options,
   );
   window.addEventListener("resize", resize, options);
-  canvas.addEventListener("webglcontextlost", ui.lost, options);
+  canvas.addEventListener(
+    "webglcontextlost",
+    () => {
+      inspection.lost?.();
+      ui.lost();
+    },
+    options,
+  );
   try {
     container.append(canvas);
     resize();
     return {
+      loaded: combat.loaded,
       configure,
+      inspection,
+      disposal,
+      hardware: () => hardware(renderer),
+      resources: combat.resources,
+      resetMetrics: () => {
+        hideMetrics();
+        perf.baseline(latest?.timing);
+      },
+      inspect: () => ({
+        ...perf.report(latest, settings.graphics, canvas),
+        fpsLimit: settings.fpsLimit,
+        ...combat.workload(),
+        ...renderer.info.memory,
+        calls: renderer.info.render.calls,
+        triangles: renderer.info.render.triangles,
+        pingMs: ui.ping() ?? null,
+        species: composition(latest?.enemies ?? []),
+        sky: skyTime === undefined ? "cycle" : skyTime === 150 * config.targetHz ? "day" : "night",
+        callbackMs: callbackMs || null,
+        actorMs: actorMs || null,
+        submitMs: submitMs || null,
+        gpuMs: timer?.read() ?? null,
+        fov: camera.fov,
+        yaw: input.yaw,
+        pitch: keys.pitch,
+        viewport: [innerWidth, innerHeight],
+        pixelRatio: devicePixelRatio,
+        renderScale: renderer.getPixelRatio(),
+      }),
       lock,
       sync,
       snapshot,

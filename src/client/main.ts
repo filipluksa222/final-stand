@@ -17,6 +17,7 @@ import {
   type SessionView,
   type SoloChoice,
 } from "../shared/protocol.ts";
+import { fpsLimit, fpsLimits } from "./game/pacing.ts";
 import { connect, remember, type Status, savedTicket } from "./network/status.ts";
 import { preset, quality } from "./rendering/quality.ts";
 import { element } from "./ui/element.ts";
@@ -98,6 +99,7 @@ const paused = element<HTMLDialogElement>("paused");
 const preferencesDialog = element<HTMLDialogElement>("preferences");
 const soloLevel = element<HTMLSelectElement>("soloLevel");
 const locale = element<HTMLSelectElement>("locale");
+const fpsSelect = element<HTMLSelectElement>("fpsLimit");
 const qualitySelect = element<HTMLSelectElement>("quality");
 let loaded = 0;
 let errorLabel: "fallback" | "loadError" | "previewError" = "fallback";
@@ -148,6 +150,7 @@ function render() {
     "displayName",
     "map",
     "graphics",
+    "fpsLabel",
     "performanceLabel",
     "bindings",
     "prototype",
@@ -173,6 +176,13 @@ function render() {
     ...Object.keys(quality).map((key) => new Option(labels[preset(key)], key)),
   );
   qualitySelect.value = settings.graphics;
+  fpsSelect.replaceChildren(
+    ...fpsLimits.map(
+      (limit) =>
+        new Option(limit === "unlimited" ? labels.unlimitedFps : `${limit} FPS`, String(limit)),
+    ),
+  );
+  fpsSelect.value = String(settings.fpsLimit);
   const selected = soloLevel.value || "normal";
   soloLevel.replaceChildren(...difficulties.map((d) => new Option(labels[d], d)));
   soloLevel.value = selected;
@@ -211,6 +221,10 @@ function render() {
 element("version").textContent = `v${config.version}`;
 locale.onchange = () => {
   settings.language = locale.value === "hr" ? "hr" : "en";
+  change();
+};
+fpsSelect.onchange = () => {
+  settings.fpsLimit = fpsLimit(Number(fpsSelect.value));
   change();
 };
 qualitySelect.onchange = () => {
@@ -291,7 +305,7 @@ const { socket, close } = connect(
   },
 );
 
-const resetAdmin = adminMenu(socket, paused, settings);
+const resetAdmin = adminMenu(socket, paused, settings, () => session);
 function renderProfile() {
   const language = settings.language,
     t = translate(language),
@@ -368,6 +382,10 @@ function renderSession() {
     return;
   }
   room.close();
+  if (view.development?.stage !== undefined) {
+    paused.close();
+    return;
+  }
   if (status !== "online" || restoring || phase === "paused" || phase === "reconnecting") {
     count.hidden = true;
     const offline = status !== "online" || restoring;
@@ -400,7 +418,7 @@ function menu() {
   mixer.mix(1, false, false, true);
   if (!preview || disposeMenu || failed) return;
   try {
-    disposeMenu = preview(element("scene"), () => fallback("previewError"), settings.graphics);
+    disposeMenu = preview(element("scene"), () => fallback("previewError"), settings);
   } catch (error) {
     console.warn(error);
     fallback();
@@ -578,7 +596,11 @@ socket.on("session", (next) => {
   }
   if (ticket && !reportedLoaded && !view.members.find((m) => m.id === ticket?.playerId)?.loaded) {
     reportedLoaded = true;
-    action({ type: "loaded" });
+    const active = session;
+    const admitted = ticket;
+    void active?.loaded.then(() => {
+      if (active === session && admitted === ticket) action({ type: "loaded" });
+    });
   }
   renderSession();
   if (started) {

@@ -117,6 +117,7 @@ export function advanceWalkers(
   scale: number,
   damageFactor = 1,
   bossDamageFactor = damageFactor,
+  attacks = true,
 ) {
   let budget = 2;
   // Survivors do not move during the horde step. Share even failed wall approaches.
@@ -139,6 +140,10 @@ export function advanceWalkers(
     const navigation = grid(e.type);
     if (e.cooldown) e.cooldown--;
     if (e.areaCooldown) e.areaCooldown--;
+    if (!attacks && (e.behavior === "area" || e.behavior === "attack")) {
+      e.behavior = "idle";
+      e.windup = 0;
+    }
     // A ground slam commits at the boss's feet. Recheck each survivor only at impact.
     const { area } = enemies.boss;
     if (e.behavior === "area") {
@@ -169,6 +174,7 @@ export function advanceWalkers(
     }
     const range = distance(e, p.state);
     if (
+      attacks &&
       e.type === "boss" &&
       !e.cooldown &&
       !e.areaCooldown &&
@@ -181,6 +187,10 @@ export function advanceWalkers(
     }
     if (range <= attack.reach && visible(e, p.state)) {
       e.yaw = Math.atan2(p.state.x - e.x, e.z - p.state.z);
+      if (!attacks) {
+        e.behavior = "idle";
+        continue;
+      }
       if (e.cooldown) {
         e.behavior = "recover";
         continue;

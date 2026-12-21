@@ -10,11 +10,16 @@ import { feedback } from "./feedback.ts";
 import { lootHud } from "./loot.ts";
 import { quality } from "./quality.ts";
 import { walkers } from "./walkers.ts";
-export function combatView(scene: T.Scene, container: HTMLElement, settings: Preferences) {
+export function combatView(
+  scene: T.Scene,
+  container: HTMLElement,
+  settings: Preferences,
+  renderer?: T.WebGLRenderer,
+) {
   const loot = lootHud();
   const marker = element("hitmarker");
   const point = new T.Vector3();
-  const horde = walkers(scene, container, settings);
+  const horde = walkers(scene, container, settings, renderer);
   const cube = new T.BoxGeometry();
   const glow = new T.MeshBasicMaterial({ color: 0xffdf83 });
   const alerts = feedback(scene, settings);
@@ -99,7 +104,12 @@ export function combatView(scene: T.Scene, container: HTMLElement, settings: Pre
   function setText(el: HTMLElement, value: string) {
     if (el.textContent !== value) el.textContent = value;
   }
-  function apply(frame: Frame, local: string, reset = false) {
+  function apply(
+    frame: Frame,
+    local: string,
+    reset = false,
+    development?: import("../../shared/developer.ts").TestState,
+  ) {
     const state = frame.players[local]?.combat;
     if (!state) return;
     const vitals = maximum(state.levels);
@@ -146,7 +156,7 @@ export function combatView(scene: T.Scene, container: HTMLElement, settings: Pre
     if (element("empty").hidden !== hasAmmo) element("empty").hidden = hasAmmo;
     loot.apply(frame, local, reset);
     alerts.apply(frame, local, reset);
-    horde.apply(frame, reset);
+    horde.apply(frame, reset, development);
     for (const shot of frame.shots ?? []) {
       const range =
         weapons[shot.weapon ?? frame.players[shot.shooter]?.combat.weapon ?? "pistol"].range;
@@ -250,5 +260,16 @@ export function combatView(scene: T.Scene, container: HTMLElement, settings: Pre
       numbers: effects.filter((fx) => !fx.text.hidden).length,
     };
   }
-  return { metrics, rendered: horde.rendered, apply, draw, clear, dispose };
+  return {
+    resources: horde.resources,
+    workload: horde.workload,
+    loaded: horde.loaded,
+    diagnostics: horde.diagnostics,
+    metrics,
+    rendered: horde.rendered,
+    apply,
+    draw,
+    clear,
+    dispose,
+  };
 }
