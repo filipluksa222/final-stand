@@ -1,6 +1,23 @@
-# Tasks 007D.1, 007D.2, 007D.2.1, 007D.3 and 007D.3.1 · Cumulative owner acceptance
+# Tasks 007D.1, 007D.2, 007D.2.1, 007D.3, 007D.3.1 and 007D.4.1 · Cumulative owner acceptance
 
 Use [project status](PROJECT_STATUS.md) for verified scope and [supply comparison](ECONOMY_007D1.md) for the model. The owner deferred physical checks. All hardware checklists remain pending. No deployment approval.
+
+## 007D.4.1 Windows GPU and LAN
+
+Hardware review is pending, no earlier than December 19, 2026. Test the reviewed feature commit in a separate clean checkout before accepting it. Back up saves first. Use Node 24, `npm ci`, `npm run build` and `npm start`. Keep personal data and saves outside review evidence. Compare with [software measurements and previews](ENEMY_RENDERING_007D41.md).
+
+Compare **0.9.4.1 main at `a7f2240`** with the feature commit on the same PCs, browser, resolution, settings, wave, route and camera direction. Build each checkout separately and run one server at a time. Use the [two-device setup](QA.md#two-device-windows-lan). Record the commit and any difference in active or visible counts alongside the result.
+
+- [ ] Record Windows, CPU, GPU, driver, browser, native resolution and refresh rate. Enable Settings → Performance display. Log FPS, mean frame time, visible hitches and ping. Use Task Manager or a GPU overlay for CPU and GPU utilization and dedicated GPU memory where available.
+- [ ] Start with a cold browser cache. Check the first wave, textures and first attack for stalls. Restart after defeat, return to menu and re-enter with a warm cache. Watch for repeated transfers, missing enemies or lingering bodies.
+- [ ] Before using admin commands, continue compatible solo and team saves. Verify inventory, progression, wave and absence of replayed hits or deaths. Disconnect and rejoin a guest, pause and resume, spectate and check host departure. Repeat across two physical devices on private LAN.
+- [ ] Try Low, Medium and High in daylight and darkness. Toggle the flashlight with F. Check each gait and foot contact at stops, turns and doorways. Turn away and back mid-attack and mid-fall. Check for popping, frozen poses and missing models at screen edges and in the distance.
+- [ ] Check attack anticipation, impact and recovery. Approach and retreat near Brute 1.55 m (1.54 vs 1.56) and Runner 1.10 m (1.09 vs 1.11). Compare apparent hand contact with actual health loss. Treat manual distances as approximate. The [automated Brute check](../tests/enemy-rendering.test.ts) controls separation exactly.
+- [ ] Shoot bodies and heads. Check readable Hit reactions, rapid fire, grenades and Stunned under shock. Check critical feedback, last-target outline through walls, loot and chains. Watch simultaneous deaths and the Toxic abdomen contract before collapse. Check the hazard timing, pause during a fall and confirm no fall loops. Compare both clients during attacks, stun and death.
+- [ ] In a disposable local run, use `http://localhost:3000/` as solo player or host, then Escape → Admin Area → Set wave. Try wave 10 for Boss warnings, slam and Ordinary coexistence. Applying a command excludes that run from saves and records. Keep the guest on the LAN address. Never proxy local admin.
+- [ ] For stress, use Normal wave 15 on each build. It schedules more than either cap. Use the existing Toggle God Mode for each player if needed and let spawns accumulate without shooting. Check 80 active in Singleplayer and 120 active in two-player CO-OP. Look across the crowd and turn slowly. On the game canvas, `snapshot.confirmed.enemies.length` counts active enemies and `snapshot.renderedEnemies` counts submitted bodies, including falls. Record actual peaks even if the caps or full visibility cannot be reached.
+- [ ] Sustain busy waves and repeat scene exit, restart, preset changes and reconnect. Record frame pacing, worst stalls, CPU and GPU load, persistent memory growth, context loss and LAN instability on both machines. Record duration and reproduction steps for each regression.
+- [ ] Stop the built server and use `npm run dev` locally. Visit `/tests/enemies.html` for all eight variants. Inspect each Elite's crimson eyes at night with and without the beam. Review all seven clips. Elites are fixture-only. Return to the built server for gameplay.
 
 ## Windows update
 
