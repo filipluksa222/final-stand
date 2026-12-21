@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { io } from "socket.io-client";
+import { balance } from "../src/server/waves.ts";
 import type { CombatState } from "../src/shared/combat.ts";
 import { config } from "../src/shared/config.ts";
 import type { EnemySample } from "../src/shared/enemies.ts";
@@ -252,13 +253,20 @@ test.describe("Live combat", () => {
     await expect(play).toBeEnabled();
   });
 });
-test("Croatian and camera preferences persist across reload", async ({ page }) => {
+
+// Keep the normal Easy wave size but put the first Walker in view for texture uploads.
+const preferencesTest = test.extend({
+  rules: { ...balance, locations: encounter.locations, safeDistance: encounter.safeDistance },
+});
+preferencesTest("Croatian and camera preferences persist across reload", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Settings" }).click();
   await page.locator("#volume-master").fill("0");
   await page.locator("#volume-music").fill("23");
   await page.locator("#mute").check();
   await page.locator("#performanceToggle").check();
+  await expect(page.locator("#fpsLimit")).toHaveValue("unlimited");
+  await page.locator("#fpsLimit").selectOption("60");
   await page.locator("#speed").fill("1.8");
   await page.locator("#shakeLevel").fill("0");
   await page.locator("#field").fill("78");
@@ -277,6 +285,8 @@ test("Croatian and camera preferences persist across reload", async ({ page }) =
   await expect(page.locator("#factor")).toHaveText("1.8×");
   await expect(page.locator("#degrees")).toHaveText("78°");
   await expect(page.locator("#quality")).toHaveValue("medium");
+  await expect(page.locator("#fpsLimit")).toHaveValue("60");
+  await expect(page.locator("#fpsLabel")).toHaveText("Ograničenje FPS-a");
   await expect(page.locator("#quality option:checked")).toHaveText("Srednja");
   await page.locator("#back").click();
   await page.getByRole("button", { name: "Singleplayer" }).click();
@@ -300,14 +310,35 @@ test("Croatian and camera preferences persist across reload", async ({ page }) =
   await page.locator("#openSettings").click();
   await expect(page.locator("#shakeLevel")).toHaveValue("0");
   await expect(page.locator("#locale")).toBeHidden();
-  await page.locator("#quality").selectOption("high");
-  await expect(surface).toHaveJSProperty("width", 720);
-  expect(await surface.evaluate((el) => Reflect.get(el, "metrics").textures)).toBeGreaterThan(0);
-  await page.locator("#quality").selectOption("low");
-  await expect(surface).toHaveJSProperty("width", 518);
-  expect(await surface.evaluate((el) => Reflect.get(el, "metrics").textures)).toBe(0);
+  await page.locator("#fpsLimit").selectOption("30");
+  expect(await surface.evaluate((el) => Reflect.get(el, "metrics").fpsLimit)).toBe(30);
+  const canvas = await surface.elementHandle();
+  const medium = await surface.evaluate((el) => Reflect.get(el, "metrics").textures);
+  const textures = async (preset: "low" | "high") => {
+    await page.locator("#quality").selectOption(preset);
+    await expect(surface).toHaveJSProperty("width", preset === "high" ? 720 : 518);
+    expect((await snapshot(page)).renderedEnemies).toBeGreaterThan(0);
+    const metrics = await surface.evaluate((el) => Reflect.get(el, "metrics"));
+    expect(metrics.enemies.loaded).toContain("walker");
+    expect(metrics.enemies.failed).toEqual([]);
+    return metrics.textures as number;
+  };
+  // Uploaded maps, palettes and Three's PBR lookup survive landscape replacement.
+  const low = await textures("low");
+  expect(low).toBeGreaterThan(0);
+  const environmentTextures = 3; // Shadow color and depth attachments, plus the lamp halo.
+  expect(medium).toBe(low + environmentTextures);
+  for (let cycle = 0; cycle < 2; cycle++) {
+    expect(await textures("high")).toBe(low + environmentTextures);
+    expect(await textures("low")).toBe(low);
+  }
   await page.locator("#back").click();
   await exit(page);
+  expect(await canvas?.evaluate((el) => Reflect.get(el, "metrics"))).toMatchObject({
+    disposed: true,
+    geometries: 0,
+    textures: 0,
+  });
   await expect(page.locator("html")).toHaveAttribute("lang", "hr");
   await expect(page.locator("#menu")).toContainText("Postavke");
 });
@@ -366,6 +397,14 @@ test.describe("Cooperative combat", () => {
         both.map((client) => expect(client.locator("#count")).toHaveText(/^[321]$/)),
       );
       await Promise.all(both.map(running));
+      for (const client of both) {
+        const models = await client
+          .locator("#game canvas")
+          .evaluate((el) => Reflect.get(el, "metrics").enemies);
+        expect(models.loaded).toEqual(["walker", "runner", "brute", "toxic"]);
+        expect(models.failed).toEqual([]);
+        expect(models.actors[0]?.[1]).toBe("walker");
+      }
       await expect(page.locator(".marker")).toHaveText("Ivan");
       await expect(page.locator("#ping")).toHaveText(/^\d+ ms$/);
       const original = await snapshot(guest);
@@ -1376,5 +1415,76 @@ test.describe("Loot label placement", () => {
     await expect(visible).toHaveCount(0);
     await exit(page);
     await expect(page.locator("#lootLabels > div,#powers > div")).toHaveCount(0);
+  });
+});
+
+test.describe("Kill chain layout", () => {
+  test.use({ rules: { ...encounter, spawnDelay: 1500 }, deviceScaleFactor: 0.5 });
+  test("chain and timer clear the crosshair, wave and boss HUD", async ({ page, server }) => {
+    await page.goto("/");
+    await page.locator("#menu button").first().click();
+    await page.locator("#newGame").click();
+    await running(page);
+    const sim = server.simulation();
+    const snapshot = sim.snapshot.bind(sim);
+    sim.snapshot = (id) => {
+      const frame = snapshot(id);
+      for (const player of Object.values(frame.players)) {
+        player.chain = { count: 15, total: 70, paid: 2, remaining: 105, window: 120 };
+        player.combat.effects = { damageBoost: 105 };
+      }
+      return frame;
+    };
+    await expect(page.locator("#chainBonus")).toContainText("FINAL STAND x15");
+    for (const [width, height] of [
+      [1280, 720],
+      [1366, 768],
+      [1920, 1080],
+      [2560, 1440],
+      [3440, 1440],
+      [1024, 576],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      const layout = await page.evaluate(() => {
+        const get = (id: string) => document.getElementById(id) as HTMLElement;
+        const chain = get("chainBonus");
+        const r = chain.getBoundingClientRect();
+        // Exercise simultaneous announcements even when the server normally separates them.
+        const boss = get("bossBar"),
+          transition = get("transition");
+        boss.hidden = transition.hidden = false;
+        get("bossTitle").textContent = "Boss · Slam 1.2s";
+        get("next").textContent = "Wave 11";
+        const overlaps = [
+          "bossBar",
+          "transition",
+          "progress",
+          "powers",
+          "drag",
+          "crosshair",
+        ].filter((id) => {
+          const rect = get(id).getBoundingClientRect();
+          return (
+            rect.left < r.right && rect.right > r.left && rect.top < r.bottom && rect.bottom > r.top
+          );
+        });
+        boss.hidden = transition.hidden = true;
+        return {
+          x: r.x + r.width / 2,
+          y: r.y + r.height / 2,
+          bottom: r.bottom,
+          overlaps,
+          bar: getComputedStyle(chain, "::after").height,
+        };
+      });
+      expect(layout.x).toBeCloseTo(width / 2, 0);
+      expect(layout.y).toBeCloseTo(height * 0.23, 0);
+      expect(layout.bottom).toBeLessThan(height * 0.32);
+      expect(layout.overlaps, `${width} × ${height}`).toEqual([]);
+      expect(layout.bar).toBe("2px");
+      if (process.env.CHAIN_EVIDENCE && width === 2560)
+        await page.screenshot({ path: process.env.CHAIN_EVIDENCE, quality: 86 });
+    }
+    await exit(page);
   });
 });

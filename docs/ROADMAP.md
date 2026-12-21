@@ -1,5 +1,7 @@
 # Roadmap
 
+[Task 007D.4.1.1](DEV_TOOLS_007D411.md) adds permanent local testing and benchmark tools for review alongside enemy rendering. Full hardware runs and owner approval remain pending. This leaves v0.9.5 gameplay scope open.
+
 | Milestone                                               | Status                          | Focus                                                                                 |
 | ------------------------------------------------------- | ------------------------------- | ------------------------------------------------------------------------------------- |
 | v0.1.0 — Project Foundation                             | Merged into main                | Localized menu, cabin study, server handshake, tests and CI configuration             |
@@ -23,7 +25,9 @@
 | v0.9.3.1 — WARLORD announcer                            | Implemented, owner test pending | [Task 007D.2.1](PROJECT_STATUS.md)                                                    |
 | v0.9.4 — Loot, Power-ups & Kill Chains                  | Implemented, owner test pending | [Task 007D.3](PROJECT_STATUS.md) · [Economy and performance](PROBES_007D3.md)         |
 | v0.9.4.1 — HUD & Loot Performance                       | Implemented, owner test pending | [Task 007D.3.1](PROJECT_STATUS.md) · [HUD measurements](HUD_007D31.md)                |
-| v0.9.5 — Enemy Evolution                                | Planned                         | —                                                                                     |
+| v0.9.4.2 — Movement, Frame Pacing & Visual Polish       | In review, owner test pending   | [Task 007D.4.1.2](MOVEMENT_007D412.md) · Foot placement, FPS limit and combat HUD     |
+| v0.9.4.3 — Player Locomotion                            | In review, owner test pending   | [Task 007D.4.1.3](MOVEMENT_007D413.md) · Movement Lab and gait review                 |
+| v0.9.5 — Enemy Evolution                                | Gameplay pending                | [007D.4.1](ENEMY_RENDERING_007D41.md) · Elite gameplay pending                        |
 | v0.9.6 — Boss Evolution                                 | Planned                         | —                                                                                     |
 | v0.9.7 — Dynamic Wave Experience                        | Planned                         | —                                                                                     |
 | v0.9.8 — Roguelite Progression                          | Planned                         | —                                                                                     |

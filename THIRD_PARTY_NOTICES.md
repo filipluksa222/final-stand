@@ -58,3 +58,7 @@ Retain [the shipped notice](public/audio/NOTICE.txt) with the game. All audio fi
 | eradication.ogg         | 20359 | Active   |
 | targetSecured.ogg       | 20198 | Reserved |
 | over.ogg                | 21353 | Active   |
+
+## FINAL STAND enemy models
+
+The eight GLBs in `public/enemies` come from this project's approved prototype collection. See the [frozen inventory](docs/ENEMY_RENDERING_007D41.md) for source paths and hashes. No external artwork or additional third-party license is introduced.

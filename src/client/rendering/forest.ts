@@ -1,4 +1,5 @@
 import * as T from "three";
+import { type FpsLimit, FramePacer } from "../game/pacing.ts";
 import { batch } from "./batch.ts";
 import { type Graphics, quality, resolution } from "./quality.ts";
 
@@ -14,7 +15,12 @@ function texture(width: number, height: number, paint: (ctx: CanvasRenderingCont
   return map;
 }
 
-export function forest(container: HTMLElement, unavailable: () => void, mode: Graphics) {
+export function forest(
+  container: HTMLElement,
+  unavailable: () => void,
+  settings: { graphics: Graphics; fpsLimit: FpsLimit },
+) {
+  const mode = settings.graphics;
   const renderer = new T.WebGLRenderer({ antialias: mode !== "low" });
   const scene = new T.Scene();
   const camera = new T.PerspectiveCamera(48, 1, 0.1, 100);
@@ -280,7 +286,9 @@ export function forest(container: HTMLElement, unavailable: () => void, mode: Gr
     canvas.addEventListener("webglcontextlost", lost);
     window.addEventListener("resize", resize);
     if (quality[mode].halos && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const pacer = new FramePacer();
       renderer.setAnimationLoop((time) => {
+        if (!pacer.update(time, settings.fpsLimit)) return;
         motes.position.y = 0.35 * Math.sin(time * 0.0007);
         motes.position.x = 0.5 * Math.sin(time * 0.0004);
         renderer.render(scene, camera);

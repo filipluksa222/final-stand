@@ -1,4 +1,36 @@
-# FINAL STAND 0.9.4.1 · Task 007D.3.1
+# FINAL STAND 0.9.4.3 · Review status
+
+## Task 007D.4.1.3 · Player locomotion and Movement Lab
+
+PR #30 continues on `fix/movement-frame-pacing-polish` from `8a3d4f3`, targeting PR #29 (`feat/developer-tools-benchmark`, `1afa314`) above #28 (`e6bcd6d`). The owner reproduced the hesitation on 0.9.4.2. [Projection results, limitations and recording instructions](MOVEMENT_007D413.md) cover the revised gait and the local host tools. Confirmation is pending, especially W+A and backing up. Protocol 13, profile 1, solo 3, team 2, game limits and approved assets remain unchanged. Preserve all earlier pending checks. Enemy Evolution gameplay remains pending.
+
+## Task 007D.4.1.2 · Movement, frame pacing and visual polish
+
+`fix/movement-frame-pacing-polish` targets the open Developer Tools PR #29 at `1afa314`, stacked on PR #28 at `e6bcd6d`. [Replay results and limitations](MOVEMENT_007D412.md) document simultaneous boot reversals, planted drift and the revised foot path. The update also adds a persistent FPS limit, moves kill chains and extends the damage vignette. Protocol 13, profile v1, solo v3, team v2 and the enemy budgets are unchanged.
+
+Owner testing on the **base** recorded 50 passes, four reported issues and 42 skips. The new build still needs Windows, physical GPU and LAN review. The previous hardware and gameplay checklists remain open.
+
+### Local verification for 0.9.4.2
+
+Linux, Node 24.22.3 and Chromium 156 with SwiftShader. Command wall times were 0.92 s for format, 2.38 s for typecheck, 0.59 s for lint, 18.14 s for 450 passing Vitest tests in 27 files, 1.15 s for build and 358.23 s for all 32 passing Playwright scenarios. The existing 596.89 kB chunk warning remains. No remote CI monitoring.
+
+The chain and timer cleared the tested HUD elements at 1280×720, 1366×768, 1920×1080, 2560×1440, 3440×1440 and 1024×576 CSS pixels at device scale 0.5. The live quality test retained the loaded Walker through repeated preset changes and released textures and geometry on exit. Benchmark export and cancellation ran with a 30 FPS limit. These software tests do not establish physical display or GPU performance.
+
+## Task 007D.4.1.1 · Developer Tools
+
+`feat/developer-tools-benchmark` stacks on `feat/enemy-rendering-animation` at `e6bcd6d` (PR #28). [Owner guide, software evidence and report files](DEV_TOOLS_007D411.md) cover local-only disposable scenarios up to 240 enemies, diagnostics and automatic benchmarks. Ordinary caps remain 80/120. Physical Windows GPU and LAN review remain pending. No new dependencies, version bump, Elite gameplay or deployment.
+
+## Task 007D.4.1 · Enemy rendering in review
+
+Branch `feat/enemy-rendering-animation` from `a7f2240`. The [integration report](ENEMY_RENDERING_007D41.md) covers eight frozen assets, animated Ordinary presentation, a development-only Elite studio, bounded corpses and the unchanged procedural Boss. [Owner checks](HANDOVER.md#007d41-windows-gpu-and-lan) remain pending. No new dependencies, protocol or save changes, version bump, Elite gameplay, merge or deployment.
+
+Remote checkpoints cover GLBs and caching (`259e0f1`), instanced palettes and stencil (`1a6f085`), gameplay (`a3a3067`), authoritative transitions (`0be8878`) and regression and visual evidence (`4ce6d17`). See [review captures](ENEMY_RENDERING_007D41.md#review-captures).
+
+### Local verification for Task 007D.4.1
+
+Linux, Node 24.22.3 and Chromium 156 SwiftShader. Typecheck passed in 1.44 s and lint in 0.51 s. Vitest passed 399 tests in 23 files in 14.63 s. The production build passed in 1.22 s with the existing chunk warning at 596.89 kB. Chromium passed all 29 scenarios in 4m27s, including the original 25. The compiled server delivered all eight exact binaries. [Controlled measurements](ENEMY_RENDERING_007D41.md#measurements) show a substantial increase in software rendering time at 80 and 120 submissions. No physical GPU, native Windows or LAN acceptance yet. CI was not monitored.
+
+## Previous release 0.9.4.1 · Task 007D.3.1
 
 Based on main `5ecfae6` via `fix/hud-loot-performance`. The [HUD measurements](HUD_007D31.md) show that full-world cover traces dominated moving label work. Checking placement first and narrowing the candidate solids reduced Low moving HUD time from 1.371 to 0.204 ms. Overall callback work averaged 6.14 ms. SwiftShader results varied and the earlier 8.63 ms stationary sample did not reproduce consistently.
 

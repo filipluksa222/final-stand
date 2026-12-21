@@ -1,5 +1,28 @@
 # FINAL STAND 0.9.4.1 · Verification
 
+## 007D.4.1.1 Developer Tools
+
+With Node 24 and the committed lockfile, run `npm ci` on a fresh checkout, then `npm run typecheck`, `npm run lint`, `npm run test`, `npm run build` and `npm run test:e2e`. Use `npm run test:e2e -- tests/developer.spec.ts` after building for a focused browser check. Set `CHROMIUM_PATH` when using a system Chromium. For the [review recipe](DEV_TOOLS_007D411.md#software-rendered-review), point `DEV_EVIDENCE` at a new absolute scratch directory outside the client. This switches to DPR 1 and three measured seconds per stage, enables screenshots and retains downloads. Optional `DEV_MOVIE` points to a separate directory for up to 600 manual screencast frames.
+
+- Exercise malformed requests, wrong roles, stale rounds, hosting restrictions, interrupted plans and pending solo and pair writes. Compare legitimate save and record data after testing.
+- Check normal 80/120 caps, safe sites, Boss and 240 limits, single-species and mixed batches, contacts, 12 corpses and disposal. In Chromium, submitted plus culled must equal active. A spectator command must leave the session clean.
+- Verify plan ordering and deadlines independently of browser speed. Check percentile and low formulas, stalls, unavailable metrics, CSV formula protection and JSON sample counts. Run a shortened real-time Custom test across Low, Medium and High, download both formats, copy text, stop a second test and check graphics, arena cleanup and save exclusion.
+- Reserve full-duration and physical comparisons for the [owner checklist](HANDOVER.md). Keep native Windows storage coverage in CI.
+
+## 007D.4.1 enemy rendering
+
+Run the standard suite in AGENTS.md with Node 24 and the committed lockfile. Use `CHROMIUM_PATH` for a system Chromium. Production browser tests require the build.
+
+- `npm run test -- tests/enemy-rendering.test.ts tests/visuals.test.ts` checks GLB hashes against the [inventory](ENEMY_RENDERING_007D41.md), texture identity, emission, disposal, stale ticks, one-shots, gait, Brute contact, same-tick pause and the 12-body cap.
+- `npm run test:e2e -- tests/enemy.spec.ts` checks all eight compiled assets, a blocked Walker request, loaded keys, attack, pause, preset changes and the isolated studio. The full game suite adds two-browser model selection, disconnect, saves, observer, shooting, defeat and restart.
+- To reproduce the PR #28 checks, leave `CHROMIUM_PATH` unset and install the pinned shell with `npx playwright install --only-shell chromium`. Run `npm run test:e2e -- tests/game.spec.ts -g "Croatian and camera"`. [The original failure and allocation trace](ENEMY_RENDERING_007D41.md#paused-preset-regression) explain why a loaded but unseen Walker can leave Low at zero. The test now keeps a Walker in view and checks the paused Medium → Low → High → Low → High → Low sequence. Verify the three environment textures are added and removed each cycle, the Walker still renders, and the renderer reaches zero on exit.
+- For local visual review, run `npm run dev` and open `/tests/enemies.html` on that local server. Choose any one of the eight models, either group or the full lineup. Compare actions, Replay, Pause, Night, Flashlight and presets. This page is outside the production entry graph and has no gameplay authority. Preset selection reloads this test page for a clean renderer.
+- Compare `node tests/visual-benchmark.ts --outline` with `node tests/visual-benchmark.ts --outline --fallback`. Each checks the precise draw and triangle increase for its model, constant geometry count and cleanup.
+- Run `node tests/enemy-benchmark.ts` with main commit `a7f2240` available locally. It loads the baseline renderer in memory using git show. Compare paired runs without concurrent CPU load. See the [method and results](ENEMY_RENDERING_007D41.md#measurements).
+- `node tests/enemy-probe.ts --movie` records in `test-results/enemies`. Omit the flag for stills and measurements. `node tests/enemy-capture.ts` uses the compiled client and the isolated server clock pattern from the visual benchmark. It writes to `test-results/gameplay`. Review captures before another Playwright run clears that directory. In either output directory, encode the numbered frames with `ffmpeg -framerate 10 -i %03d.jpg -c:v libx264 -pix_fmt yuv420p -crf 19 -movflags +faststart review.mp4`. The studio reel uses CRF 18.
+
+Local verification of the preset correction on Chrome Headless Shell 160.0.8195.19 passed the targeted preferences scenario, all four enemy scenarios and the complete 29-scenario run. Vitest passed 399/399. The new remote run and physical Windows GPU and LAN checks remain unverified.
+
 ## 007D.3.1 targeted checks
 
 Run `npm run test -- tests/loot-hud.test.ts` and, after building, `npm run test:e2e -- --grep "near drops|confirmed loot"`. Check the 720 × 480 reticle gap, nearby item priority, resize and doorway transitions. The [HUD probe](HUD_007D31.md) compares placement across full frame sequences.
