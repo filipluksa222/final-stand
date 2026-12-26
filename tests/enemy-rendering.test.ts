@@ -12,6 +12,7 @@ import {
 } from "../src/client/rendering/enemyAssets.ts";
 import { sampleRow } from "../src/client/rendering/enemyCrowd.ts";
 import { EnemyMotion } from "../src/client/rendering/enemyMotion.ts";
+import { infectedArt } from "../src/client/rendering/infectedArt.ts";
 import { walkers } from "../src/client/rendering/walkers.ts";
 import { preferences } from "../src/client/ui/settings.ts";
 import { Simulation } from "../src/server/simulation.ts";
@@ -300,4 +301,38 @@ test("development fallback holds 240 bodies and 12 simultaneous corpses with lim
   expect(batches.filter((m) => m.count === 504 && m.instanceMatrix.count === 504)).toHaveLength(2);
   h.dispose();
   expect(scene.children).toHaveLength(0);
+});
+
+test("comic bodies are built from joint pivots without source meshes", () => {
+  const names = [
+    "Hips",
+    "Spine",
+    "Chest",
+    "Neck",
+    "Head",
+    ...[".L", ".R"].flatMap((side) =>
+      ["UpperArm", "Forearm", "Hand", "Thigh", "Shin", "Foot"].map((n) => n + side),
+    ),
+  ];
+  const bones = names.map((name, i) => {
+    const bone = new T.Bone();
+    bone.name = name;
+    bone.position.y = i / 10;
+    bone.updateMatrixWorld();
+    return bone;
+  });
+  const rig = new T.Skeleton(bones);
+  const silhouettes = new Set<number>();
+  for (const key of [...ordinary, ...elites]) {
+    const { geometry: g, material } = infectedArt(key, rig);
+    const count = g.getAttribute("position").count;
+    silhouettes.add(count);
+    expect(g.getAttribute("skinIndex").count).toBe(count);
+    expect(g.getAttribute("color").count).toBe(count);
+    expect(g.getAttribute("position").array.every(Number.isFinite)).toBe(true);
+    expect(new Set(g.getAttribute("skinIndex").array)).toContain(names.indexOf("Head"));
+    g.dispose();
+    material.dispose();
+  }
+  expect(silhouettes.size).toBe(8);
 });

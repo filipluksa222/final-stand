@@ -1,5 +1,6 @@
 import * as T from "three";
 import { config } from "../../shared/config.ts";
+import { comicEnabled } from "./comic.ts";
 import { type Graphics, quality } from "./quality.ts";
 
 const ease = (t: number) => t * t * (3 - 2 * t);
@@ -20,6 +21,7 @@ export function daylight(ticks: number) {
 }
 
 export function sky(scene: T.Scene, mode: Graphics) {
+  const pixel = comicEnabled();
   const fog = new T.FogExp2(0, 0.03);
   scene.fog = fog;
   const sun = new T.DirectionalLight();
@@ -78,14 +80,14 @@ export function sky(scene: T.Scene, mode: Graphics) {
     function mix(out: T.Color, night: number, noon: number, dusk: number) {
       out.setHex(night).lerp(color.setHex(noon), day).lerp(color.setHex(dusk), twilight);
     }
-    mix(fog.color, 0x111f31, 0xb6d5d6, 0xf79869);
+    mix(fog.color, pixel ? 0x295862 : 0x111f31, 0xb6d5d6, 0xf79869);
     fog.density = 0.043 - 0.016 * day;
     mix(uniforms.zenith.value, 0x030916, 0x418ec1, 0x483964);
     mix(uniforms.disk.value, 0x809bbd, 0xfff9d1, 0xffbd66);
     mix(sun.color, 0x85bcff, 0xffe6b2, 0xff8a4d);
-    mix(fill.color, 0x8db6eb, 0xd2eeff, 0xffc7ba);
+    mix(fill.color, pixel ? 0xb3dedb : 0x8db6eb, 0xd2eeff, 0xffc7ba);
     mix(fill.groundColor, 0x6a728b, 0xb8a789, 0x987285);
-    fill.intensity = 0.16 + day * 1.51;
+    fill.intensity = pixel ? 1.24 + day * 0.43 : 0.16 + day * 1.51;
     sun.intensity = 0.29 + day * 2.14;
     if (blackout) {
       fill.intensity = sun.intensity = 0;

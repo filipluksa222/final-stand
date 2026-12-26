@@ -1,8 +1,11 @@
 import * as T from "three";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { activeCaps } from "../../shared/enemies.ts";
+import { comicEnabled } from "./comic.ts";
 import { type Action, EnemyAssets, type Part, type Variant } from "./enemyAssets.ts";
+import { infectedArt } from "./infectedArt.ts";
 import { silhouette } from "./outline.ts";
+import { printSurface } from "./sculpt.ts";
 
 export const corpseLimit = 12;
 // Release Three's old WebGL binding before replacing a fixed-size attribute.
@@ -90,7 +93,14 @@ const skin = `
   }
 `;
 
-function batch(scene: T.Scene, asset: GLTF, parts: Part[], limit: number, capacity: number) {
+function batch(
+  key: Variant,
+  scene: T.Scene,
+  asset: GLTF,
+  parts: Part[],
+  limit: number,
+  capacity: number,
+) {
   const first = parts[0];
   if (!first) throw Error("Missing enemy geometry");
   asset.scene.updateMatrixWorld(true);
@@ -99,9 +109,16 @@ function batch(scene: T.Scene, asset: GLTF, parts: Part[], limit: number, capaci
   let poses = new T.InstancedBufferAttribute(new Float32Array(2 * capacity), 2).setUsage(
     T.DynamicDrawUsage,
   );
-  const groups = parts.map(({ geometry, material }) => {
+  const appearance = comicEnabled() ? [infectedArt(key, first.skeleton)] : parts;
+  if (appearance !== parts)
+    for (const part of parts) {
+      part.geometry.dispose();
+      part.material.dispose();
+    }
+  const groups = appearance.map(({ geometry, material }) => {
     geometry.setAttribute("poseFlash", poses);
     material.onBeforeCompile = (shader) => {
+      if (appearance !== parts) printSurface(shader);
       shader.uniforms.poseTable = { value: palette };
       shader.vertexShader =
         skin +
@@ -235,7 +252,8 @@ export function crowd(scene: T.Scene, renderer: T.WebGLRenderer, keys: readonly 
     keys.map((key) =>
       assets.load(key, (asset, parts) => {
         if (!supported) throw Error("Insufficient WebGL resources");
-        return batch(scene, asset, parts, maxTextureSize, capacity);
+
+        return batch(key, scene, asset, parts, maxTextureSize, capacity);
       }),
     ),
   );

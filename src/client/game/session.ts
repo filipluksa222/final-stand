@@ -13,6 +13,7 @@ import { gpuTimer, hardware } from "../developer/hardware.ts";
 import type { MovementObserver } from "../developer/movement.ts";
 import { landscape } from "../rendering/arena.ts";
 import { combatView } from "../rendering/combat.ts";
+import { comicEnabled, comicView } from "../rendering/comic.ts";
 import { flashlight } from "../rendering/flashlight.ts";
 import { participants } from "../rendering/participants.ts";
 import { quality, resolution } from "../rendering/quality.ts";
@@ -101,6 +102,11 @@ export function startGame(
   }
   const scene = new T.Scene();
   const camera = new T.PerspectiveCamera(settings.fov, 1, 0.04, 100);
+  const comic = comicEnabled() ? comicView(renderer, camera) : null;
+  function drawScene() {
+    if (comic) comic.draw(scene);
+    else renderer.render(scene, camera);
+  }
   const follow = followCamera(camera);
   let world = landscape(scene, settings.graphics);
   let skyTime: number | undefined;
@@ -136,7 +142,7 @@ export function startGame(
       const elapsed = Math.max(0, now - start);
       if (pacer.update(now, settings.fpsLimit) || elapsed >= 1750) {
         animate(elapsed / 1000);
-        renderer.render(scene, camera);
+        drawScene();
       }
       if (elapsed < 1750) deathFrame = requestAnimationFrame(renderFall);
       else {
@@ -376,7 +382,7 @@ export function startGame(
     actors.draw(camera, paused);
     combat.draw(camera, elapsed);
     if (!inspection.live || paused) {
-      renderer.render(scene, camera);
+      drawScene();
       return;
     }
     actorMs = performance.now() - actorsStart;
@@ -384,7 +390,7 @@ export function startGame(
     timer.begin();
     const submit = performance.now();
     try {
-      renderer.render(scene, camera);
+      drawScene();
     } finally {
       timer.end();
     }
@@ -606,6 +612,7 @@ export function startGame(
     world.dispose();
     combat.dispose();
     actors.dispose();
+    comic?.dispose();
     disposal.sceneReleased = { ...renderer.info.memory };
     renderer.dispose();
     disposal.after = { ...renderer.info.memory };
