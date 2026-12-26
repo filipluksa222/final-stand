@@ -6,10 +6,10 @@ import { between, ink, ivory, type Point, rust, Sculpt, shift } from "./sculpt.t
 export function infectedArt(key: Variant, skeleton: T.Skeleton) {
   const m = new Sculpt();
   const elite = key.startsWith("elite-"),
-    diver = key.endsWith("brute"),
-    bloom = key.endsWith("toxic"),
+    brute = key.endsWith("brute"),
+    toxic = key.endsWith("toxic"),
     swift = key.endsWith("runner"),
-    veil = key.endsWith("walker");
+    walker = key.endsWith("walker");
   function joint(name: string): Point {
     const j = skeleton.bones.findIndex((b) => b.name === name || b.name === name.replace(".", "")),
       inv = skeleton.boneInverses[j];
@@ -21,366 +21,201 @@ export function infectedArt(key: Variant, skeleton: T.Skeleton) {
     neck = joint("Neck"),
     chest = joint("Chest"),
     hip = joint("Hips");
-  const flesh = swift ? 0xc57964 : bloom ? 0xe1c38f : 0x9ca6a3;
-  const cloth = veil
+  const flesh = brute ? 0xc89b89 : toxic ? 0xabb17a : swift ? 0xc19d8e : 0xb8a794;
+  const shirt = walker
     ? elite
-      ? 0x67204a
-      : 0x392d45
-    : diver
-      ? elite
-        ? 0x6a2a27
-        : 0x20515a
-      : bloom
-        ? 0x466359
-        : 0x372234;
-  const metal = elite ? 0xe5bd73 : 0xb8703b,
-    glow = elite ? 0xff492b : 0xffe291;
-  const w = diver ? 0.375 : bloom ? 0.231 : swift ? 0.128 : 0.171;
-  m.oval(cloth, hip, w, 0.15, w * 0.78);
-  if (veil || bloom)
-    m.form(
-      cloth,
-      hip,
-      [
-        [-0.56, w * 1.52, 0.194, 0, -0.045],
-        [-0.17, w * 1.19, 0.155],
-        [0.099, w, 0.14],
-      ],
-      18,
-      0.29,
-    );
+      ? 0x365450
+      : 0xaf2924
+    : swift
+      ? 0x685346
+      : toxic
+        ? 0x677045
+        : flesh;
+  const pants = brute ? 0x282633 : 0x393844;
+  const w = brute ? 0.348 : swift ? 0.134 : toxic ? 0.225 : 0.185;
+  const gore = 0x822026;
+  m.oval(pants, hip, w, 0.15, w * 0.77);
   joint("Spine");
-  m.stroke(swift ? flesh : cloth, shift(hip, 0, -0.045), chest, w * 0.86, w * 0.91, 12);
-  if (diver) m.stroke(ink, hip, shift(hip, 0, 0.094), 0.36, 0.346, 14);
+  m.stroke(shirt, hip, chest, w * 0.94, w * 0.99, 11);
   joint("Chest");
   const top = neck[1] - chest[1];
   m.form(
-    swift ? flesh : cloth,
+    shirt,
     chest,
     [
-      [-0.145, w * 0.81, w * 0.72],
-      [-0.021, w, w * 0.81],
-      [top * 0.6, w * 1.22, w * 0.91],
-      [top, w * 0.82, w * 0.67],
+      [-0.18, w * 1.02, w * 0.79],
+      [0, w, w * 0.8],
+      [top * 0.67, w * 1.23, w * 0.88],
+      [top, w * 0.68, w * 0.61],
     ],
     14,
+    0.081,
   );
-  m.stroke(flesh, chest, skull, diver ? 0.18 : 0.088, 0.079);
-  for (const side of [-1, 1]) {
-    const to = (x: number, y: number, z: number) => shift(chest, side * x, y, z);
-    if (swift) {
-      for (let i = 0; i < 5; i++) {
-        const y = 0.097 - i * 0.052;
-        m.stroke(
-          i % 2 ? rust : ivory,
-          to(0.014, y, 0.126),
-          to(0.138, y + 0.046, 0.047),
-          0.017,
-          0.006,
-        );
-        m.stroke(ink, to(0.015, y - 0.022, 0.112), to(0.126, y + 0.018, 0.066), 0.012, 0.003);
-      }
-      if (elite)
-        for (let i = 0; i < 3; i++)
-          m.stroke(
-            ivory,
-            to(0.09, 0.15 - i * 0.052, -0.057),
-            to(0.255 + i * 0.034, 0.45 - i * 0.14, -0.348),
-            0.041,
-            0.001,
-          );
-    } else if (diver) {
-      m.stroke(metal, to(0.205, -0.29, 0.226), to(0.231, 0.235, 0.215), 0.047);
-      m.stroke(ink, to(0.193, -0.38, -0.315), to(0.193, 0.341, -0.315), 0.141, 0.135, 10);
-      m.stroke(metal, to(0.193, 0.236, -0.315), to(0.193, 0.287, -0.315), 0.149);
-      m.stroke(metal, to(0.127, 0.167, 0.356), to(0.298, 0.185, 0.294), 0.041);
-    } else if (veil) {
-      m.form(
-        elite ? 0x9e2635 : 0x6f5651,
-        chest,
-        [
-          [-0.094, 0.336, 0.23],
-          [0.118, 0.302, 0.179],
-          [0.233, 0.135, 0.128],
-        ],
-        16,
-        0.133,
-      );
-      m.stroke(metal, to(0.179, 0.177, 0.084), to(0, 0.026, 0.222), 0.011);
-      if (elite)
-        for (let i = 0; i < 4; i++)
-          m.stroke(
-            0x302339,
-            to(0.15, 0.128, -0.078),
-            to(0.38 + i * 0.048, 0.455 - i * 0.102, -0.235),
-            0.056,
-            0.002,
-          );
-    } else {
-      for (let i = 0; i < (elite ? 6 : 3); i++) {
-        const o = to(0.132 + 0.094 * (i % 2), 0.08 + i * 0.064, -0.127 - 0.12 * Math.sin(i));
-        m.stroke(0xccb58b, chest, o, 0.071, 0.036);
-        m.form(
-          i % 2 ? 0xb92f28 : 0xd97727,
-          o,
-          [
-            [-0.033, 0.073, 0.065],
-            [0, 0.167, 0.139],
-            [0.053, 0.121, 0.092],
-            [0.107, 0.023, 0.024],
-          ],
-          10,
-        );
-        m.stroke(ivory, shift(o, 0, 0.01, 0), shift(o, 0, 0.025, 0), 0.15, 0.146, 10);
-      }
-    }
-  }
-  if (veil) {
-    for (let j = 0; j < 5; j++)
-      m.stroke(
-        metal,
-        shift(chest, 0, 0.026 - j * 0.037, 0.211 - j * 0.021),
-        shift(chest, 0, 0.01 - j * 0.037, 0.202 - j * 0.021),
-        0.015,
-      );
-  }
-  if (bloom) {
-    for (let j = -2; j <= 2; j++) {
-      const o = shift(chest, j * 0.067, 0.015 + 0.054 * (j % 2), 0.145 - 0.009 * j * j);
-      m.oval(j % 2 ? 0xb33c1b : 0xe69725, o, 0.068, 0.084, 0.069);
-      m.oval(ivory, shift(o, 0, 0.021, 0.063), 0.022, 0.026, 0.008);
-    }
-  }
-  if (diver) {
-    const port = shift(chest, 0, 0.03, 0.316);
-    m.stroke(ink, port, shift(port, 0, 0, 0.057), 0.132, 0.128, 14);
-    m.stroke(metal, shift(port, 0, 0, 0.058), shift(port, 0, 0, 0.069), 0.104, 0.094, 12);
-    for (let j = -1; j <= 1; j++)
+  m.stroke(flesh, chest, skull, brute ? 0.183 : 0.083, 0.077);
+  if (walker || swift) {
+    m.form(0xb8a487, chest, [
+      [-0.201, 0.087, 0.021, 0, w * 0.8],
+      [0.04, 0.074, 0.024, 0, w * 0.83],
+      [0.175, 0.105, 0.032, 0, w * 0.72],
+    ]);
+    for (const s of [-1, 1]) {
       m.stroke(
         ink,
-        shift(port, -0.063, j * 0.042, 0.074),
-        shift(port, 0.063, j * 0.042, 0.074),
+        shift(chest, 0.093 * s, 0.146, w * 0.811),
+        shift(chest, 0.061 * s, -0.183, w * 0.81),
         0.012,
+        0.003,
       );
-  }
-  joint("Head");
-  const p = (x: number, y: number, z: number) => shift(skull, x, y, z);
-  if (diver) {
-    m.oval(metal, skull, 0.236, 0.241, 0.228, 14);
-    m.stroke(ink, p(0, 0, 0.134), p(0, 0, 0.247), 0.193, 0.165, 14);
-    m.stroke(0x311e1e, p(0, 0, 0.248), p(0, 0, 0.254), 0.144, 0.146, 14);
-    for (let i = -2; i <= 2; i++) {
-      m.stroke(metal, p(i * 0.059, -0.127, 0.261), p(i * 0.059, 0.127, 0.261), 0.011);
-      m.stroke(glow, p(i * 0.053, -0.028, 0.255), p(i * 0.053, 0.052, 0.255), 0.015);
-    }
-    m.stroke(metal, p(-0.167, 0, 0.27), p(0.167, 0, 0.27), 0.009);
-    if (elite)
-      for (const s of [-1, 1]) {
-        m.stroke(metal, p(s * 0.161, 0.106, 0), p(s * 0.321, 0.193, -0.018), 0.059, 0.047);
-        m.stroke(ink, p(s * 0.321, 0.193, -0.018), p(s * 0.321, 0.385, -0.032), 0.048, 0.008);
-      }
-  } else {
-    m.form(flesh, skull, [
-      [-0.092, 0.056, 0.064, 0, 0.056],
-      [-0.026, 0.108, 0.107, 0, 0.023],
-      [0.042, 0.118, 0.123],
-      [0.133, 0.092, 0.097],
-      [0.155, 0.044, 0.058],
-    ]);
-    if (veil) {
-      m.form(
-        cloth,
-        skull,
-        [
-          [-0.21, 0.185, 0.122, 0, -0.083],
-          [0.011, 0.168, 0.143, 0, -0.054],
-          [0.156, 0.136, 0.146],
-          [0.241, 0.046, 0.069, 0, -0.054],
-        ],
-        12,
-        0.058,
-      );
-      m.oval(ink, p(0, 0.018, 0.104), 0.11, 0.146, 0.053);
-      if (elite)
-        for (let i = 0; i < 14; i++) {
-          const a = i * 0.449;
-          m.stroke(
-            metal,
-            p(0.279 * Math.sin(a), 0.279 * Math.cos(a), -0.108),
-            p(0.279 * Math.sin(a + 0.45), 0.279 * Math.cos(a + 0.45), -0.108),
-            0.016,
-          );
-        }
-    } else if (bloom) {
-      for (let i = 0; i < (elite ? 3 : 1); i++) {
-        const o = p([-0.04, 0.104, -0.115][i] ?? 0, 0.079 + i * 0.067, -0.067 * i);
-        if (i > 0) {
-          m.stroke(0xce9b64, skull, o, 0.067, 0.041);
-          m.form(
-            i === 1 ? 0xe47e23 : 0x912136,
-            o,
-            [
-              [-0.024, 0.043, 0.039],
-              [0.013, 0.152, 0.113],
-              [0.089, 0.069, 0.056, -0.045],
-              [0.101, 0.031, 0.023, -0.067],
-            ],
-            11,
-          );
-          continue;
-        }
-        m.form(
-          ivory,
-          o,
-          [
-            [-0.039, 0.094, 0.1],
-            [0, 0.26, 0.226],
-            [0.02, 0.261, 0.23],
-          ],
-          14,
-        );
-        m.form(
-          elite ? 0x9c1941 : 0xdd4a20,
-          o,
-          [
-            [0.014, 0.272, 0.235],
-            [0.071, 0.201, 0.19],
-            [0.148, 0.098, 0.09],
-            [0.171, 0.024, 0.021],
-          ],
-          14,
-        );
-        for (let j = 0; j < 7; j++)
-          m.oval(
-            ivory,
-            shift(o, 0.199 * Math.sin(j), 0.073, 0.176 * Math.cos(j)),
-            0.025,
-            0.013,
-            0.024,
-            6,
-          );
-      }
-    } else {
-      for (let i = -3; i <= 3; i++)
-        m.stroke(
-          ink,
-          p(i * 0.028, 0.094, -0.01),
-          p(i * 0.037, 0.002 + i * 0.023, -0.291),
-          0.041,
-          0.002,
-        );
-    }
-    const depth = veil ? 0.162 : 0.128;
-    for (const s of [-1, 1]) {
-      m.stroke(ink, p(s * 0.009, 0.019, depth), p(s * 0.096, 0.052, depth - 0.019), 0.032, 0.024);
       m.stroke(
-        glow,
-        p(s * 0.021, 0.021, depth + 0.029),
-        p(s * 0.083, 0.042, depth + 0.01),
-        0.011,
-        0.005,
+        shirt,
+        shift(chest, 0.133 * s, 0.17, 0.093),
+        shift(chest, 0.062 * s, 0.038, 0.157),
+        0.052,
+        0.014,
       );
-      if (veil)
-        m.stroke(ivory, p(s * 0.102, 0.036, 0.129), p(s * 0.018, -0.179, 0.194), 0.028, 0.013);
-      if (swift)
-        m.stroke(rust, p(s * 0.076, -0.015, 0.103), p(s * 0.041, -0.174, 0.132), 0.034, 0.021);
     }
-    m.oval(ink, p(0, -0.073, depth), 0.065, swift ? 0.12 : 0.061, 0.028);
-    for (let i = -2; i <= 2; i++)
+  }
+  if (brute) {
+    for (const s of [-1, 1])
+      m.oval(flesh, shift(chest, s * 0.174, 0.106, 0.174), 0.216, 0.123, 0.155);
+    m.stroke(pants, shift(chest, 0.223, 0.219, 0.225), shift(chest, -0.25, -0.243, 0.17), 0.062);
+  }
+  if (toxic) {
+    m.oval(flesh, shift(chest, 0, -0.153, 0.103), 0.249, 0.243, 0.21);
+    for (let i = 0; i < 9; i++) {
+      const o = shift(chest, 0.17 * Math.cos(i * 2), -0.154 + 0.163 * Math.sin(i * 2), 0.229);
+      m.oval(i % 2 ? 0xa9b541 : 0xe6b839, o, 0.058, 0.068, 0.05, 7);
+    }
+  }
+  if (swift)
+    for (const side of [-1, 1]) {
+      const o = shift(chest, side * 0.116, 0.138, 0.048);
+      m.stroke(0x30222b, o, shift(o, side * 0.088, -0.18, 0.041), 0.045, 0.004);
+    }
+  if (elite) {
+    for (let i = 0; i < (brute ? 6 : toxic ? 5 : swift ? 4 : 3); i++) {
+      const x = (i % 2 ? 1 : -1) * (0.081 + i * 0.041);
       m.stroke(
         ivory,
-        p(i * 0.021, -0.027, depth + 0.026),
-        p(i * 0.021, -0.058 - 0.013 * (i % 2), depth + 0.034),
-        0.011,
-        0.001,
-        4,
+        shift(chest, x, 0.065, -0.059),
+        shift(chest, x * 1.76, 0.46 - i * 0.048, -0.259),
+        0.055,
+        0.003,
       );
+    }
+  }
+  joint("Head");
+  const scale = brute ? 1.39 : 1;
+  const p = (x: number, y: number, z: number) => shift(skull, x * scale, y * scale, z * scale);
+  m.oval(flesh, p(0, 0.039, 0), 0.122 * scale, 0.145 * scale, 0.133 * scale, 12);
+  m.oval(flesh, p(0, -0.058, 0.039), 0.092 * scale, 0.107 * scale, 0.105 * scale);
+  m.oval(ink, p(0, -0.077, 0.14), 0.071 * scale, 0.084 * scale, 0.036 * scale);
+  m.oval(gore, p(0, -0.106, 0.158), 0.048 * scale, 0.034 * scale, 0.022 * scale);
+  for (const s of [-1, 1]) {
+    m.stroke(
+      ink,
+      p(s * 0.012, 0.029, 0.134),
+      p(s * 0.099, 0.057, 0.091),
+      0.031 * scale,
+      0.035 * scale,
+    );
+    m.oval(
+      elite ? 0xff4728 : 0xffeba4,
+      p(s * 0.054, 0.038, 0.153),
+      0.021 * scale,
+      0.016 * scale,
+      0.012,
+    );
+    m.stroke(flesh, p(s * 0.087, 0.006, 0.097), p(s * 0.052, -0.014, 0.141), 0.027, 0.007);
+    m.stroke(gore, p(s * 0.064, -0.048, 0.135), p(s * 0.059, -0.141, 0.112), 0.012, 0.003);
+    m.stroke(ink, p(s * 0.012, 0.01, 0.143), p(s * 0.018, -0.015, 0.15), 0.009);
+  }
+  for (let i = -2; i <= 2; i++) {
+    m.stroke(
+      ivory,
+      p(i * 0.021, -0.024, 0.165),
+      p(i * 0.021, -0.061 + 0.009 * (i % 2), 0.176),
+      0.013 * scale,
+      0.006,
+      4,
+    );
+    m.stroke(ivory, p(i * 0.021, -0.136, 0.16), p(i * 0.021, -0.113, 0.174), 0.012, 0.004, 4);
+  }
+  if (!brute) {
+    const hair = toxic ? 0x554539 : 0x241d24;
+    m.oval(hair, p(0, 0.123, -0.029), 0.139, 0.083, 0.15);
+    for (let i = -4; i <= 4; i++) {
+      m.stroke(
+        hair,
+        p(0.028 * i, 0.143, 0.047),
+        p(0.031 * i + 0.024, 0.07 + 0.016 * (i % 3), 0.145),
+        0.032,
+        0.002,
+      );
+      m.stroke(
+        hair,
+        p(0.026 * i, 0.131, -0.073),
+        p(0.04 * i, swift ? -0.29 : -0.113, -0.131),
+        0.046,
+        0.003,
+      );
+    }
+    if (elite && walker) {
+      m.oval(0x444f45, p(0, 0.164, 0), 0.159, 0.107, 0.166);
+      m.oval(ink, p(0, 0.139, 0.129), 0.143, 0.023, 0.127);
+    }
   }
   for (const s of [-1, 1]) {
     const suffix = s === 1 ? ".L" : ".R";
     const hand = joint(`Hand${suffix}`),
       elbow = joint(`Forearm${suffix}`),
       arm = joint(`UpperArm${suffix}`);
-    const radius = diver ? 0.155 : swift ? 0.059 : 0.084;
-    m.stroke(cloth, arm, elbow, radius * 1.24, radius * 0.81, 9);
-    m.oval(diver ? metal : cloth, arm, radius * 1.32, radius * 1.28, radius * 1.25);
-    if (veil) m.stroke(cloth, arm, between(arm, elbow, 0.88), 0.104, 0.124);
-    if (!swift)
-      m.stroke(
-        ink,
-        between(arm, elbow, 0.68),
-        between(arm, elbow, 0.77),
-        radius * 1.12,
-        radius * 1.09,
-      );
-    joint(`Forearm${suffix}`);
-    m.oval(diver ? metal : flesh, elbow, radius, radius, radius);
-    m.stroke(diver ? cloth : flesh, elbow, hand, radius * 1.04, radius * 0.58, 9);
-    if (diver || elite)
-      m.stroke(
-        metal,
-        between(elbow, hand, 0.62),
-        between(elbow, hand, 0.82),
-        radius * 1.18,
-        radius * 1.09,
-      );
-    joint(`Hand${suffix}`);
-    m.oval(
-      diver ? ink : flesh,
-      shift(hand, 0, -0.037),
-      radius * 1.03,
-      radius * 1.56,
-      radius * 0.82,
-    );
-    for (let i = -1; i <= 2; i++) {
-      const o = shift(hand, (i - 0.5) * radius * 0.48, -radius, 0);
-      m.stroke(
-        diver ? metal : flesh,
-        o,
-        shift(o, 0.013 * i, -0.102, 0.044),
-        radius * 0.27,
-        radius * 0.19,
-      );
-      m.stroke(
-        diver ? ink : ivory,
-        shift(o, 0.013 * i, -0.102, 0.044),
-        shift(o, 0.021 * i, swift ? -0.278 : -0.151, swift ? 0.188 : 0.084),
-        radius * 0.22,
-        0.001,
-      );
-    }
-    if (diver && s === 1) {
-      m.stroke(metal, shift(hand, 0, -0.19, -0.18), shift(hand, 0, 0.19, 0.28), 0.078);
-      m.stroke(ink, shift(hand, -0.31, -0.19, -0.18), shift(hand, 0.31, -0.19, -0.18), 0.086);
-      for (const dir of [-1, 1])
-        m.stroke(
-          metal,
-          shift(hand, dir * 0.285, -0.19, -0.18),
-          shift(hand, dir * 0.363, 0.02, -0.102),
-          0.093,
-          0.004,
+    const mutant = brute && s === 1;
+    const r = brute ? (mutant ? 0.213 : 0.134) : swift ? 0.052 : 0.084;
+    m.oval(shirt, arm, r * 1.34, r * 1.34, r * 1.26);
+    m.stroke(shirt, arm, elbow, r * 1.16, r * 0.79, 10);
+    if (mutant || elite) {
+      for (let i = 0; i < 6; i++)
+        m.oval(
+          i % 2 ? gore : rust,
+          shift(between(arm, elbow, i * 0.14), r * 0.56, 0, r * 0.73),
+          r * 0.39,
+          r * 0.42,
+          r * 0.37,
+          7,
         );
+    }
+    joint(`Forearm${suffix}`);
+    m.oval(flesh, elbow, r, r, r);
+    m.stroke(flesh, elbow, hand, r, r * 0.62, 10);
+    m.oval(flesh, between(elbow, hand, 0.39), r * 1.07, r * 1.42, r);
+    if (!brute) m.stroke(shirt, elbow, between(elbow, hand, 0.22), r * 1.19, r * 1.23);
+    joint(`Hand${suffix}`);
+    m.oval(flesh, shift(hand, 0, -0.043), r, r * 1.18, r * 0.82);
+    for (let i = -1; i <= 2; i++) {
+      const o = shift(hand, (i - 0.5) * r * 0.43, -r, 0);
+      m.stroke(flesh, o, shift(o, 0.013 * i, -0.102, 0.044), r * 0.24, r * 0.18);
+      m.stroke(
+        gore,
+        shift(o, 0.013 * i, -0.102, 0.044),
+        shift(o, 0.021 * i, swift ? -0.218 : -0.151, 0.084),
+        r * 0.18,
+        0.002,
+      );
     }
     const foot = joint(`Foot${suffix}`),
       knee = joint(`Shin${suffix}`),
       leg = joint(`Thigh${suffix}`);
-    const r = diver ? 0.146 : swift ? 0.071 : 0.09;
-    m.stroke(cloth, leg, knee, r * 1.19, r * 0.84, 9);
+    const width = brute ? 0.149 : swift ? 0.069 : 0.095;
+    m.stroke(pants, leg, knee, width * 1.17, width * 0.83, 9);
     joint(`Shin${suffix}`);
-    m.oval(diver ? metal : ink, knee, r, r * 1.1, r);
-    m.stroke(swift ? flesh : ink, knee, foot, r * 0.983, r * 0.65, 9);
-    m.stroke(
-      diver ? metal : cloth,
-      between(knee, foot, 0.64),
-      between(knee, foot, 0.73),
-      r * 0.96,
-      r * 0.92,
-    );
+    m.oval(s === -1 ? flesh : pants, knee, width, width, width);
+    m.stroke(pants, knee, foot, width, width * 0.64, 9);
     joint(`Foot${suffix}`);
     m.form(ink, foot, [
-      [-foot[1] + 0.01, r * 1.02, r + 0.065, 0, 0.06],
-      [-0.022, r * 1.05, r + 0.077, 0, 0.067],
-      [0.067, r * 0.73, r * 0.78],
+      [-foot[1] + 0.01, width, width + 0.065, 0, 0.06],
+      [-0.022, width * 1.05, width + 0.077, 0, 0.067],
+      [0.067, width * 0.73, width * 0.78],
     ]);
   }
   const geometry = m.geometry(true);

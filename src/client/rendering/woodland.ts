@@ -1,6 +1,7 @@
 import * as T from "three";
 import { arena, cabin, world } from "../../shared/world.ts";
 import { batch } from "./batch.ts";
+import { comicEnabled } from "./comic.ts";
 import { type Graphics, quality } from "./quality.ts";
 
 function randomSource(seed: number) {
@@ -37,6 +38,31 @@ function floor() {
   }
   plane.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
   const mesh = new T.Mesh(plane, new T.MeshLambertMaterial({ vertexColors: true }));
+  if (comicEnabled())
+    mesh.material.onBeforeCompile = (shader) => {
+      shader.vertexShader =
+        "varying vec2 soil;\n" +
+        shader.vertexShader.replace(
+          "#include <uv_vertex>",
+          "#include <uv_vertex>\n soil=position.xz;",
+        );
+      shader.fragmentShader =
+        "varying vec2 soil;\n" +
+        shader.fragmentShader.replace(
+          "#include <color_fragment>",
+          `
+      #include <color_fragment>
+      vec2 tile=floor(soil*18.);
+      float grit=fract(52.982*fract(dot(tile,vec2(.06711,.005837))));
+      float clump=fract(52.982*fract(dot(floor(tile*.24),vec2(.06711,.005837))));
+      float path=1.-smoothstep(1.,2.,abs(soil.x-.46*sin(soil.y*.43)));
+      float broken=sin(tile.x*.13+tile.y*.07)+cos(tile.y*.24)+clump*.73;
+      float wet=path*smoothstep(.72,1.18,broken+.34*grit);
+      vec3 puddle=mix(vec3(.026,.068,.084),vec3(.17,.28,.31),step(.74,grit));
+      diffuseColor.rgb=mix(diffuseColor.rgb*vec3(.59,.68,.78)*(.35+grit*.89+clump*.6),puddle,wet);
+    `,
+        );
+    };
   mesh.receiveShadow = true;
   return mesh;
 }

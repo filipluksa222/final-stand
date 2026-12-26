@@ -2,6 +2,7 @@ import * as T from "three";
 import { economy } from "../../shared/economy.ts";
 import { cabin, world } from "../../shared/world.ts";
 import { batch } from "./batch.ts";
+import { comicEnabled } from "./comic.ts";
 import { type Graphics, quality } from "./quality.ts";
 import { sky } from "./sky.ts";
 import { woodland } from "./woodland.ts";
@@ -146,6 +147,13 @@ export function landscape(scene: T.Scene, mode: Graphics) {
       shape(cube, 0x4d3222, edge * (door / 2 + 0.11), 1.2, side * d, 0.204, 2.4, 0.36);
       shape(cube, 0x69412a, edge * 3.9, 4.26, side * (d + 0.6), 8.17, 0.28, 0.12, 0, -edge * 0.285);
       const x = edge * 4.65;
+      if (comicEnabled()) {
+        const paneZ = side * (d + 0.183);
+        for (const offset of [-0.23, 0.23])
+          shape(cube, 0x382527, x + offset, 1.63, paneZ, 0.062, 1.4, 0.046);
+        shape(cube, 0x382527, x, 1.64, paneZ, 1.4, 0.065, 0.046);
+        shape(cube, 0x342421, x, 2.38, paneZ, 1.83, 0.16, 0.22);
+      }
       glow(x, 1.63, side * (d + 0.14), 1.35);
       glow(x, 1.63, side * (d - 0.14), 1.35);
       shape(cube, 0x442721, x, 0.89, side * (d + 0.2), 1.9, 0.14, 0.29);

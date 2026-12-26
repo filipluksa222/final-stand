@@ -2,7 +2,7 @@ import * as T from "three";
 import { expect, test, vi } from "vitest";
 import { landscape } from "../src/client/rendering/arena.ts";
 import { character } from "../src/client/rendering/character.ts";
-import { comicEnabled } from "../src/client/rendering/comic.ts";
+import { comicEnabled, pixelScale } from "../src/client/rendering/comic.ts";
 import { feedback } from "../src/client/rendering/feedback.ts";
 import { groundEffects, pieceLimit } from "../src/client/rendering/groundEffects.ts";
 import { preset, quality, resolution } from "../src/client/rendering/quality.ts";
@@ -270,4 +270,7 @@ test("red edges follow confirmed loss and never replay on restore or duplicate f
 test("comic gameplay defaults on and allows classic comparison", () => {
   expect(comicEnabled("")).toBe(true);
   expect(comicEnabled("?style=classic")).toBe(false);
+});
+test("pixel scale stays integral and retains small viewports", () => {
+  expect([240, 720, 1080, 1440].map(pixelScale)).toEqual([1, 2, 3, 4]);
 });

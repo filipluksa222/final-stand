@@ -119,19 +119,25 @@ export function printSurface(shader: { vertexShader: string; fragmentShader: str
         "#include <color_fragment>",
         `
  #include <color_fragment>
- vec2 plate=vec2(paper.x+.61*paper.z,paper.y-.35*paper.z);
- float grain=fract(52.982*fract(dot(floor(plate*260.),vec2(.06711,.005837))));
- float patchTone=sin(plate.x*25.+sin(plate.y*58.))*sin(plate.y*32.+plate.x*15.);
- float scratches=fract(plate.y*78.+plate.x*49.+.18*patchTone);
- float fine=1.-smoothstep(.004,.012,length(fwidth(plate)));
- float dryInk=step(.73,patchTone+.32*grain)*.62+step(.86,scratches)*step(.4,grain)*.32;
- diffuseColor.rgb*=1.-fine*dryInk;
+ // Sample a fixed grid on each model so cloth stays put during movement.
+ vec3 cell=floor(paper*64.);
+ float fleck=fract(52.982*fract(dot(cell,vec3(.06711,.005837,.0327))));
+ float closeUp=1.-smoothstep(.012,.036,length(fwidth(paper)));
+ vec3 dye=diffuseColor.rgb;
+ if(dye.r>.24 && dye.g<.06 && dye.b<.06){
+   vec2 weave=mod(cell.xy+vec2(cell.z,0.),6.);
+   float plaid=step(2.,weave.x)+step(2.,weave.y);
+   dye*=mix(.67,.16+.42*plaid,closeUp);
+ }
+ float wear=step(.87,fleck)*.49-step(fleck,.16)*.18;
+ diffuseColor.rgb=dye*(1.-closeUp*wear);
  `,
       )
       .replace(
         "#include <opaque_fragment>",
         `
  float facingInk=abs(dot(normal,normalize(vViewPosition)));
+ outgoingLight+=diffuseColor.rgb*.21;
  outgoingLight*=.22+.78*smoothstep(.12,.34,facingInk);
  #include <opaque_fragment>`,
       );
