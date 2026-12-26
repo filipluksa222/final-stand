@@ -5,6 +5,7 @@ import { comicEnabled } from "./comic.ts";
 import { type Action, EnemyAssets, type Part, type Variant } from "./enemyAssets.ts";
 import { infectedArt } from "./infectedArt.ts";
 import { silhouette } from "./outline.ts";
+import { printSurface } from "./sculpt.ts";
 
 export const corpseLimit = 12;
 // Release Three's old WebGL binding before replacing a fixed-size attribute.
@@ -108,12 +109,16 @@ function batch(
   let poses = new T.InstancedBufferAttribute(new Float32Array(2 * capacity), 2).setUsage(
     T.DynamicDrawUsage,
   );
-  const groups = parts.map(({ geometry, material }) => {
+  const appearance = comicEnabled() ? [infectedArt(key, first.skeleton)] : parts;
+  if (appearance !== parts)
+    for (const part of parts) {
+      part.geometry.dispose();
+      part.material.dispose();
+    }
+  const groups = appearance.map(({ geometry, material }) => {
     geometry.setAttribute("poseFlash", poses);
-    const cloth = comicEnabled() && /cotton|canvas|jersey/.test(material.name);
-    const pattern = material.name.includes("jersey") ? 1 : key.endsWith("walker") ? 0 : 2;
-    material.customProgramCacheKey = () => (cloth ? `crowd-cloth-${pattern}` : "crowd");
     material.onBeforeCompile = (shader) => {
+      if (appearance !== parts) printSurface(shader);
       shader.uniforms.poseTable = { value: palette };
       shader.vertexShader =
         skin +
@@ -143,37 +148,6 @@ function batch(
         totalEmissiveRadiance+=vec3(.65,.09,.06)*flash;
       `,
         );
-      if (cloth) {
-        shader.vertexShader =
-          "varying vec3 cloth;\n" +
-          shader.vertexShader.replace("void main() {", "void main() { cloth=position;");
-        shader.fragmentShader =
-          "varying vec3 cloth;\n" +
-          shader.fragmentShader.replace(
-            "#include <map_fragment>",
-            `
-          #include <map_fragment>
-          vec2 uvInk=cloth.xy+vec2(cloth.z*.65,0.);
-          vec2 lines=abs(fract(uvInk*9.)-.5);
-          float seam=min(lines.x,lines.y);
-          float plaid=.48+.25*step(.14,lines.x)+.27*step(.14,lines.y);
-          plaid*=smoothstep(.01,.055,seam);
-          float fade=1.-smoothstep(.15,.55,length(fwidth(uvInk*9.)));
-          vec3 dye=vec3(.045,.076,.103);
-          #if ${pattern} == 0
-            if(cloth.y>.93 && cloth.y<1.6) dye=vec3(.62,.042,.026);
-            else plaid=.88;
-          #elif ${pattern} == 1
-            dye=vec3(.045,.29,.34);
-            plaid=mix(.85,1.8,step(.425,lines.y));
-          #else
-            dye=vec3(.23,.135,.068);
-            plaid=.84;
-          #endif
-          diffuseColor.rgb=mix(diffuseColor.rgb,dye*(.5+diffuseColor.g)*mix(.76,plaid,fade),.89);
-        `,
-          );
-      }
     };
     const mesh = new T.InstancedMesh(geometry, material, capacity);
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
@@ -278,7 +252,7 @@ export function crowd(scene: T.Scene, renderer: T.WebGLRenderer, keys: readonly 
     keys.map((key) =>
       assets.load(key, (asset, parts) => {
         if (!supported) throw Error("Insufficient WebGL resources");
-        if (comicEnabled()) infectedArt(key, parts);
+
         return batch(key, scene, asset, parts, maxTextureSize, capacity);
       }),
     ),

@@ -303,25 +303,36 @@ test("development fallback holds 240 bodies and 12 simultaneous corpses with lim
   expect(scene.children).toHaveLength(0);
 });
 
-test("comic details follow the head joint in the existing enamel batch", () => {
-  const bones = [new T.Bone(), new T.Bone()] as const;
-  bones[1].name = "Head";
-  const parts = ["Blighted skin", "Enamel"].map((name) => {
-    const g = new T.BoxGeometry();
-    const n = g.getAttribute("position").count;
-    g.setAttribute("skinIndex", new T.Uint16BufferAttribute(new Uint16Array(n * 4), 4));
-    g.setAttribute("skinWeight", new T.Float32BufferAttribute(new Float32Array(n * 4), 4));
-    const mesh = new T.SkinnedMesh(g, new T.MeshStandardMaterial({ name }));
-    mesh.bind(new T.Skeleton([...bones]));
-    return mesh;
+test("comic bodies are built from joint pivots without source meshes", () => {
+  const names = [
+    "Hips",
+    "Spine",
+    "Chest",
+    "Neck",
+    "Head",
+    ...[".L", ".R"].flatMap((side) =>
+      ["UpperArm", "Forearm", "Hand", "Thigh", "Shin", "Foot"].map((n) => n + side),
+    ),
+  ];
+  const bones = names.map((name, i) => {
+    const bone = new T.Bone();
+    bone.name = name;
+    bone.position.y = i / 10;
+    bone.updateMatrixWorld();
+    return bone;
   });
-  const detail = parts[1];
-  if (!detail) throw Error("Missing enamel");
-  const count = detail.geometry.getAttribute("position").count;
-  infectedArt("elite-runner", parts);
-  const g = detail.geometry;
-  expect(g.getAttribute("position").count).toBeGreaterThan(count);
-  expect(g.getAttribute("skinIndex").getX(count)).toBe(1);
-  expect(g.getAttribute("skinWeight").getX(count)).toBe(1);
-  expect(g.getAttribute("color").count).toBe(g.getAttribute("position").count);
+  const rig = new T.Skeleton(bones);
+  const silhouettes = new Set<number>();
+  for (const key of [...ordinary, ...elites]) {
+    const { geometry: g, material } = infectedArt(key, rig);
+    const count = g.getAttribute("position").count;
+    silhouettes.add(count);
+    expect(g.getAttribute("skinIndex").count).toBe(count);
+    expect(g.getAttribute("color").count).toBe(count);
+    expect(g.getAttribute("position").array.every(Number.isFinite)).toBe(true);
+    expect(new Set(g.getAttribute("skinIndex").array)).toContain(names.indexOf("Head"));
+    g.dispose();
+    material.dispose();
+  }
+  expect(silhouettes.size).toBe(8);
 });
