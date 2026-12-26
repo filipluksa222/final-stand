@@ -4,9 +4,9 @@ import { config } from "../../shared/config.ts";
 import { bonus } from "../../shared/equipment.ts";
 import { movement, type PlayerState } from "../../shared/movement.ts";
 import type { Shot } from "../../shared/protocol.ts";
-
 import { ShotFacing } from "../game/sync.ts";
 import { batch } from "./batch.ts";
+import { comicEnabled } from "./comic.ts";
 
 // Signed radians from mid-stance. Cancel travel exactly while planted.
 // Integrate a quartic velocity from 1 to 0, matching the acceleration of
@@ -34,7 +34,7 @@ export function character(scene: T.Scene, accent = 0) {
   const cube = new T.BoxGeometry();
   const cap = new T.SphereGeometry(0.5, 9, 6);
   const groups = new Map<T.Group, ReturnType<typeof batch>>();
-  const jacket = accent % 2 ? 0x16778b : 0xb44624,
+  const jacket = accent % 2 ? 0x16778b : comicEnabled() ? 0xe59a20 : 0xb44624,
     trim = accent % 2 ? 0x7affed : 0xf5af48,
     leather = 0x513328,
     pants = 0x31434b,
@@ -80,7 +80,17 @@ export function character(scene: T.Scene, accent = 0) {
   part(chest, 0x788460, 0, 0.51, 0.35, 0.38, 0.14, 0.075);
   part(chest, trim, 0, 0.28, 0.403, 0.1, 0.04, 0.01);
   // Quilted hood, rolled canvas, webbing and rescue patch.
-  part(chest, 0x79301f, 0, 0.605, 0.095, 0.55, 0.26, 0.41, cap);
+  part(
+    chest,
+    comicEnabled() && !(accent % 2) ? 0xb06912 : 0x79301f,
+    0,
+    0.605,
+    0.095,
+    0.55,
+    0.26,
+    0.41,
+    cap,
+  );
   part(chest, jacket, 0, 0.64, 0.095, 0.51, 0.22, 0.39, cap);
   part(chest, 0x84834e, 0, 0.59, 0.3, 0.47, 0.14, 0.16);
   part(chest, trim, 0, 0.28, 0.406, 0.04, 0.1, 0.012);
