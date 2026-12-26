@@ -2,6 +2,7 @@ import * as T from "three";
 import { expect, test, vi } from "vitest";
 import { landscape } from "../src/client/rendering/arena.ts";
 import { character } from "../src/client/rendering/character.ts";
+import { comicEnabled } from "../src/client/rendering/comic.ts";
 import { feedback } from "../src/client/rendering/feedback.ts";
 import { groundEffects, pieceLimit } from "../src/client/rendering/groundEffects.ts";
 import { preset, quality, resolution } from "../src/client/rendering/quality.ts";
@@ -264,4 +265,9 @@ test("red edges follow confirmed loss and never replay on restore or duplicate f
     clock.mockRestore();
     vi.unstubAllGlobals();
   }
+});
+
+test("comic gameplay defaults on and allows classic comparison", () => {
+  expect(comicEnabled("")).toBe(true);
+  expect(comicEnabled("?style=classic")).toBe(false);
 });

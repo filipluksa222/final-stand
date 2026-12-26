@@ -4,9 +4,10 @@ import { config } from "../../shared/config.ts";
 import { bonus } from "../../shared/equipment.ts";
 import { movement, type PlayerState } from "../../shared/movement.ts";
 import type { Shot } from "../../shared/protocol.ts";
-
 import { ShotFacing } from "../game/sync.ts";
 import { batch } from "./batch.ts";
+import { comicEnabled } from "./comic.ts";
+import { ranger } from "./ranger.ts";
 
 // Signed radians from mid-stance. Cancel travel exactly while planted.
 // Integrate a quartic velocity from 1 to 0, matching the acceleration of
@@ -29,6 +30,7 @@ function footReach(angle: number, rate: number, plant: number, turn: number) {
 }
 
 export function character(scene: T.Scene, accent = 0) {
+  const comic = comicEnabled();
   const root = new T.Group();
   scene.add(root);
   const cube = new T.BoxGeometry();
@@ -63,31 +65,35 @@ export function character(scene: T.Scene, accent = 0) {
   }
   const hips = joint(root, 0, 0.84, 0);
   const chest = joint(hips, 0, 0, 0);
-  part(hips, pants, 0, 0.015, 0, 0.41, 0.19, 0.28);
-  part(chest, jacket, 0, 0.34, 0, 0.47, 0.55, 0.32);
-  part(chest, leather, 0, 0.105, 0, 0.49, 0.08, 0.34);
-  part(chest, 0x542a24, 0, 0.61, 0, 0.41, 0.13, 0.38, cap);
+  if (!comic) {
+    part(hips, pants, 0, 0.015, 0, 0.41, 0.19, 0.28);
+    part(chest, jacket, 0, 0.34, 0, 0.47, 0.55, 0.32);
+    part(chest, leather, 0, 0.105, 0, 0.49, 0.08, 0.34);
+    part(chest, 0x542a24, 0, 0.61, 0, 0.41, 0.13, 0.38, cap);
+  }
   const head = joint(chest, 0, 0.65, 0);
-  part(head, 0xb87b51, 0, 0.12, -0.01, 0.29, 0.31, 0.3);
-  part(head, 0x382820, 0, 0.16, 0.08, 0.31, 0.2, 0.18);
-  part(head, 0x382820, 0, 0.025, -0.065, 0.3, 0.11, 0.235);
-  part(head, 0x21353a, 0, 0.265, 0, 0.38, 0.35, 0.405, cap);
-  part(head, 0x172b32, 0, 0.225, 0, 0.345, 0.09, 0.36);
-  part(head, trim, 0.087, 0.22, 0.183, 0.06, 0.046, 0.01);
-  part(chest, 0x22302f, 0, 0.355, 0.226, 0.39, 0.49, 0.22);
-  part(chest, 0x53624b, 0, 0.37, 0.255, 0.36, 0.445, 0.22);
-  part(chest, 0x384437, 0, 0.27, 0.36, 0.31, 0.18, 0.08);
-  part(chest, 0x788460, 0, 0.51, 0.35, 0.38, 0.14, 0.075);
-  part(chest, trim, 0, 0.28, 0.403, 0.1, 0.04, 0.01);
-  // Quilted hood, rolled canvas, webbing and rescue patch.
-  part(chest, 0x79301f, 0, 0.605, 0.095, 0.55, 0.26, 0.41, cap);
-  part(chest, jacket, 0, 0.64, 0.095, 0.51, 0.22, 0.39, cap);
-  part(chest, 0x84834e, 0, 0.59, 0.3, 0.47, 0.14, 0.16);
-  part(chest, trim, 0, 0.28, 0.406, 0.04, 0.1, 0.012);
-  part(chest, leather, -0.23, 0.25, 0.26, 0.08, 0.19, 0.15);
-  part(chest, 0x859d9c, -0.23, 0.37, 0.26, 0.074, 0.055, 0.08);
-  part(head, 0x192329, 0, 0.125, -0.16, 0.32, 0.116, 0.05);
-  part(head, 0x1d343c, 0, 0.24, -0.128, 0.34, 0.04, 0.31);
+  if (!comic) {
+    part(head, 0xb87b51, 0, 0.12, -0.01, 0.29, 0.31, 0.3);
+    part(head, 0x382820, 0, 0.16, 0.08, 0.31, 0.2, 0.18);
+    part(head, 0x382820, 0, 0.025, -0.065, 0.3, 0.11, 0.235);
+    part(head, 0x21353a, 0, 0.265, 0, 0.38, 0.35, 0.405, cap);
+    part(head, 0x172b32, 0, 0.225, 0, 0.345, 0.09, 0.36);
+    part(head, trim, 0.087, 0.22, 0.183, 0.06, 0.046, 0.01);
+    part(chest, 0x22302f, 0, 0.355, 0.226, 0.39, 0.49, 0.22);
+    part(chest, 0x53624b, 0, 0.37, 0.255, 0.36, 0.445, 0.22);
+    part(chest, 0x384437, 0, 0.27, 0.36, 0.31, 0.18, 0.08);
+    part(chest, 0x788460, 0, 0.51, 0.35, 0.38, 0.14, 0.075);
+    part(chest, trim, 0, 0.28, 0.403, 0.1, 0.04, 0.01);
+    // Quilted hood, rolled canvas, webbing and rescue patch.
+    part(chest, 0x79301f, 0, 0.605, 0.095, 0.55, 0.26, 0.41, cap);
+    part(chest, jacket, 0, 0.64, 0.095, 0.51, 0.22, 0.39, cap);
+    part(chest, 0x84834e, 0, 0.59, 0.3, 0.47, 0.14, 0.16);
+    part(chest, trim, 0, 0.28, 0.406, 0.04, 0.1, 0.012);
+    part(chest, leather, -0.23, 0.25, 0.26, 0.08, 0.19, 0.15);
+    part(chest, 0x859d9c, -0.23, 0.37, 0.26, 0.074, 0.055, 0.08);
+    part(head, 0x192329, 0, 0.125, -0.16, 0.32, 0.116, 0.05);
+    part(head, 0x1d343c, 0, 0.24, -0.128, 0.34, 0.04, 0.31);
+  }
   const grip = new T.Group();
   const pistol = joint(grip, 0, 0, 0);
   const models = new Map<CombatState["weapon"], T.Group>([["pistol", pistol]]);
@@ -124,21 +130,27 @@ export function character(scene: T.Scene, accent = 0) {
   }
 
   const limbs = [-1, 1].map((side) => {
-    part(head, 0x242529, side * 0.16, 0.15, 0, 0.065, 0.155, 0.135, cap);
-    part(head, 0x83a59c, side * 0.073, 0.13, -0.19, 0.12, 0.065, 0.02);
-    part(chest, boot, side * 0.123, 0.575, 0.318, 0.04, 0.19, 0.17);
-    part(chest, 0xb6ab87, side * 0.11, 0.39, 0.408, 0.054, 0.045, 0.02);
-    part(head, boot, side * 0.067, 0.14, -0.165, 0.04, 0.025, 0.015);
-    part(chest, leather, side * 0.16, 0.4, 0, 0.055, 0.46, 0.354);
-    part(chest, leather, side * 0.11, 0.415, 0.39, 0.04, 0.265, 0.02);
+    if (!comic) {
+      part(head, 0x242529, side * 0.16, 0.15, 0, 0.065, 0.155, 0.135, cap);
+      part(head, 0x83a59c, side * 0.073, 0.13, -0.19, 0.12, 0.065, 0.02);
+      part(chest, boot, side * 0.123, 0.575, 0.318, 0.04, 0.19, 0.17);
+      part(chest, 0xb6ab87, side * 0.11, 0.39, 0.408, 0.054, 0.045, 0.02);
+      part(head, boot, side * 0.067, 0.14, -0.165, 0.04, 0.025, 0.015);
+      part(chest, leather, side * 0.16, 0.4, 0, 0.055, 0.46, 0.354);
+      part(chest, leather, side * 0.11, 0.415, 0.39, 0.04, 0.265, 0.02);
+    }
     const arm = joint(chest, side * 0.315, 0.525, 0);
-    part(arm, jacket, 0, 0.016, 0, 0.236, 0.225, 0.231, cap);
-    part(arm, jacket, 0, -0.105, 0, 0.166, 0.335, 0.2);
-    part(arm, trim, 0, -0.085, 0, 0.17, 0.046, 0.205);
+    if (!comic) {
+      part(arm, jacket, 0, 0.016, 0, 0.236, 0.225, 0.231, cap);
+      part(arm, jacket, 0, -0.105, 0, 0.166, 0.335, 0.2);
+      part(arm, trim, 0, -0.085, 0, 0.17, 0.046, 0.205);
+    }
     const elbow = joint(arm, 0, -0.255, 0);
-    part(elbow, accent % 2 ? 0x13586d : 0x8c3622, 0, -0.118, 0, 0.15, 0.27, 0.175);
-    part(elbow, leather, 0, -0.206, 0, 0.18, 0.062, 0.19);
-    part(elbow, boot, 0, -0.296, 0, 0.14, 0.13, 0.16);
+    if (!comic) {
+      part(elbow, accent % 2 ? 0x13586d : 0x8c3622, 0, -0.118, 0, 0.15, 0.27, 0.175);
+      part(elbow, leather, 0, -0.206, 0, 0.18, 0.062, 0.19);
+      part(elbow, boot, 0, -0.296, 0, 0.14, 0.13, 0.16);
+    }
     if (side === 1) {
       elbow.add(grip);
       grip.position.set(0, -0.305, -0.045);
@@ -151,14 +163,20 @@ export function character(scene: T.Scene, accent = 0) {
       part(pistol, boot, 0, 0.035, -0.155, 0.027, 0.075, 0.022);
     }
     const thigh = joint(hips, side * 0.119, 0, 0);
-    part(thigh, pants, 0, -0.195, 0, 0.184, 0.415, 0.24);
-    part(thigh, 0x25353b, side * 0.088, -0.2, 0, 0.08, 0.16, 0.18);
+    if (!comic) {
+      part(thigh, pants, 0, -0.195, 0, 0.184, 0.415, 0.24);
+      part(thigh, 0x25353b, side * 0.088, -0.2, 0, 0.08, 0.16, 0.18);
+    }
     const knee = joint(thigh, 0, -0.39, 0);
-    part(knee, 0x2a373f, 0, -0.158, 0, 0.167, 0.37, 0.197);
+    if (!comic) {
+      part(knee, 0x2a373f, 0, -0.158, 0, 0.167, 0.37, 0.197);
+    }
     const ankle = joint(knee, 0, -0.34, 0);
     ankle.name = "ankle";
-    part(ankle, boot, 0, 0, -0.035, 0.19, 0.2, 0.28);
-    part(knee, leather, 0, -0.25, 0, 0.2, 0.05, 0.23);
+    if (!comic) {
+      part(ankle, boot, 0, 0, -0.035, 0.19, 0.2, 0.28);
+      part(knee, leather, 0, -0.25, 0, 0.2, 0.05, 0.23);
+    }
     return { side, arm, elbow, thigh, knee, ankle, x: 0, z: 0, lift: 0, pitch: 0 };
   });
   // One draw per articulated part, including only the equipped model.
@@ -169,6 +187,7 @@ export function character(scene: T.Scene, accent = 0) {
     parent.add(mesh);
     return mesh;
   });
+  if (comic) meshes.push(...ranger(hips, chest, head, limbs, accent));
   groups.clear();
   const shadow = new T.Mesh(
     new T.CircleGeometry(0.42, 14),
