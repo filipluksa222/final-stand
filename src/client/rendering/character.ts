@@ -1,4 +1,5 @@
 import * as T from "three";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { type CombatState, effective, switchTicks, weapons } from "../../shared/combat.ts";
 import { config } from "../../shared/config.ts";
 import { bonus } from "../../shared/equipment.ts";
@@ -34,7 +35,10 @@ export function character(scene: T.Scene, accent = 0) {
   const cube = new T.BoxGeometry();
   const cap = new T.SphereGeometry(0.5, 9, 6);
   const groups = new Map<T.Group, ReturnType<typeof batch>>();
-  const jacket = accent % 2 ? 0x16778b : comicEnabled() ? 0xe59a20 : 0xb44624,
+  const comic = comicEnabled();
+  const rounded = new RoundedBoxGeometry(1, 1, 1, 1, 0.29);
+  const lock = new T.ConeGeometry(0.5, 1, 6);
+  const jacket = accent % 2 ? 0x16778b : comic ? 0xe59a20 : 0xb44624,
     trim = accent % 2 ? 0x7affed : 0xf5af48,
     leather = 0x513328,
     pants = 0x31434b,
@@ -59,7 +63,18 @@ export function character(scene: T.Scene, accent = 0) {
   ) {
     const parts = groups.get(parent) ?? batch();
     groups.set(parent, parts);
-    parts.shape(geometry, color, x, y, z, w, h, d, 0, tilt);
+    parts.shape(
+      comic && geometry === cube && Math.min(w, h, d) > 0.09 ? rounded : geometry,
+      color,
+      x,
+      y,
+      z,
+      w,
+      h,
+      d,
+      0,
+      tilt,
+    );
   }
   const hips = joint(root, 0, 0.84, 0);
   const chest = joint(hips, 0, 0, 0);
@@ -68,36 +83,70 @@ export function character(scene: T.Scene, accent = 0) {
   part(chest, leather, 0, 0.105, 0, 0.49, 0.08, 0.34);
   part(chest, 0x542a24, 0, 0.61, 0, 0.41, 0.13, 0.38, cap);
   const head = joint(chest, 0, 0.65, 0);
-  part(head, 0xb87b51, 0, 0.12, -0.01, 0.29, 0.31, 0.3);
-  part(head, 0x382820, 0, 0.16, 0.08, 0.31, 0.2, 0.18);
-  part(head, 0x382820, 0, 0.025, -0.065, 0.3, 0.11, 0.235);
-  part(head, 0x21353a, 0, 0.265, 0, 0.38, 0.35, 0.405, cap);
-  part(head, 0x172b32, 0, 0.225, 0, 0.345, 0.09, 0.36);
-  part(head, trim, 0.087, 0.22, 0.183, 0.06, 0.046, 0.01);
+  if (comic) {
+    const hair = 0x1b171e,
+      skin = 0xc4855d;
+    part(head, skin, 0, 0.135, 0, 0.291, 0.334, 0.298, cap);
+    part(head, skin, 0, 0.069, -0.051, 0.235, 0.198, 0.213, rounded);
+    part(head, hair, 0, 0.012, -0.056, 0.226, 0.103, 0.207, rounded);
+    part(head, skin, 0, 0.103, -0.156, 0.04, 0.072, 0.054, rounded);
+    part(head, 0x793933, 0, 0.058, -0.159, 0.088, 0.009, 0.014, cube, -0.06);
+    part(head, hair, 0, 0.237, 0.018, 0.333, 0.209, 0.338, cap);
+    part(head, hair, 0, 0.145, 0.085, 0.303, 0.215, 0.185, cap);
+    for (let i = -4; i <= 4; i++) {
+      const x = i * 0.032;
+      part(
+        head,
+        i % 2 ? hair : 0x332935,
+        x,
+        0.267 - 0.003 * i * i,
+        0.047,
+        0.091,
+        0.18 + 0.025 * (i % 3),
+        0.2,
+        lock,
+        -0.75,
+      );
+      part(head, hair, x, 0.213 - 0.002 * i * i, -0.102, 0.065, 0.143, 0.095, lock, 2.62);
+      part(head, hair, x, 0.123, 0.139 - 0.004 * i * i, 0.066, 0.132, 0.076, lock, 3.54);
+    }
+    for (const side of [-1, 1]) {
+      part(head, skin, 0.139 * side, 0.107, 0, 0.049, 0.09, 0.056, cap);
+      part(head, hair, 0.062 * side, 0.148, -0.143, 0.101, 0.028, 0.026, cube, 0.23 * side);
+      part(head, 0xf9dcc2, 0.061 * side, 0.122, -0.148, 0.062, 0.016, 0.015);
+      part(head, hair, 0.052 * side, 0.122, -0.158, 0.018, 0.02, 0.008);
+      part(head, hair, 0.117 * side, 0.059, -0.06, 0.023, 0.106, 0.106, cap);
+      part(chest, jacket, 0.205 * side, 0.559, -0.038, 0.171, 0.218, 0.32, cap, -side * 0.27);
+    }
+    part(head, 0x973b2a, 0.093, 0.092, -0.144, 0.009, 0.068, 0.011, cube, -0.4);
+    part(chest, boot, 0, 0.335, -0.163, 0.022, 0.47, 0.018);
+    part(chest, 0x8e1e1f, 0, 0.266, 0.407, 0.132, 0.125, 0.014);
+    part(chest, 0xffe6b1, 0, 0.267, 0.417, 0.086, 0.024, 0.011);
+    part(chest, 0xffe6b1, 0, 0.267, 0.417, 0.024, 0.085, 0.011);
+    for (let i = 0; i < 6; i++)
+      part(chest, 0xb7a078, -0.075 + 0.03 * i, 0.478, 0.391, 0.016, 0.005, 0.006);
+  } else {
+    part(head, 0xb87b51, 0, 0.12, -0.01, 0.29, 0.31, 0.3);
+    part(head, 0x382820, 0, 0.16, 0.08, 0.31, 0.2, 0.18);
+    part(head, 0x382820, 0, 0.025, -0.065, 0.3, 0.11, 0.235);
+    part(head, 0x21353a, 0, 0.265, 0, 0.38, 0.35, 0.405, cap);
+    part(head, 0x172b32, 0, 0.225, 0, 0.345, 0.09, 0.36);
+    part(head, trim, 0.087, 0.22, 0.183, 0.06, 0.046, 0.01);
+  }
   part(chest, 0x22302f, 0, 0.355, 0.226, 0.39, 0.49, 0.22);
   part(chest, 0x53624b, 0, 0.37, 0.255, 0.36, 0.445, 0.22);
   part(chest, 0x384437, 0, 0.27, 0.36, 0.31, 0.18, 0.08);
   part(chest, 0x788460, 0, 0.51, 0.35, 0.38, 0.14, 0.075);
   part(chest, trim, 0, 0.28, 0.403, 0.1, 0.04, 0.01);
   // Quilted hood, rolled canvas, webbing and rescue patch.
-  part(
-    chest,
-    comicEnabled() && !(accent % 2) ? 0xb06912 : 0x79301f,
-    0,
-    0.605,
-    0.095,
-    0.55,
-    0.26,
-    0.41,
-    cap,
-  );
+  part(chest, comic && !(accent % 2) ? 0xb06912 : 0x79301f, 0, 0.605, 0.095, 0.55, 0.26, 0.41, cap);
   part(chest, jacket, 0, 0.64, 0.095, 0.51, 0.22, 0.39, cap);
   part(chest, 0x84834e, 0, 0.59, 0.3, 0.47, 0.14, 0.16);
   part(chest, trim, 0, 0.28, 0.406, 0.04, 0.1, 0.012);
   part(chest, leather, -0.23, 0.25, 0.26, 0.08, 0.19, 0.15);
   part(chest, 0x859d9c, -0.23, 0.37, 0.26, 0.074, 0.055, 0.08);
-  part(head, 0x192329, 0, 0.125, -0.16, 0.32, 0.116, 0.05);
-  part(head, 0x1d343c, 0, 0.24, -0.128, 0.34, 0.04, 0.31);
+  if (!comic) part(head, 0x192329, 0, 0.125, -0.16, 0.32, 0.116, 0.05);
+  if (!comic) part(head, 0x1d343c, 0, 0.24, -0.128, 0.34, 0.04, 0.31);
   const grip = new T.Group();
   const pistol = joint(grip, 0, 0, 0);
   const models = new Map<CombatState["weapon"], T.Group>([["pistol", pistol]]);
@@ -134,19 +183,47 @@ export function character(scene: T.Scene, accent = 0) {
   }
 
   const limbs = [-1, 1].map((side) => {
-    part(head, 0x242529, side * 0.16, 0.15, 0, 0.065, 0.155, 0.135, cap);
-    part(head, 0x83a59c, side * 0.073, 0.13, -0.19, 0.12, 0.065, 0.02);
+    if (!comic) part(head, 0x242529, side * 0.16, 0.15, 0, 0.065, 0.155, 0.135, cap);
+    if (!comic) part(head, 0x83a59c, side * 0.073, 0.13, -0.19, 0.12, 0.065, 0.02);
     part(chest, boot, side * 0.123, 0.575, 0.318, 0.04, 0.19, 0.17);
     part(chest, 0xb6ab87, side * 0.11, 0.39, 0.408, 0.054, 0.045, 0.02);
-    part(head, boot, side * 0.067, 0.14, -0.165, 0.04, 0.025, 0.015);
+    if (!comic) part(head, boot, side * 0.067, 0.14, -0.165, 0.04, 0.025, 0.015);
     part(chest, leather, side * 0.16, 0.4, 0, 0.055, 0.46, 0.354);
     part(chest, leather, side * 0.11, 0.415, 0.39, 0.04, 0.265, 0.02);
     const arm = joint(chest, side * 0.315, 0.525, 0);
     part(arm, jacket, 0, 0.016, 0, 0.236, 0.225, 0.231, cap);
     part(arm, jacket, 0, -0.105, 0, 0.166, 0.335, 0.2);
     part(arm, trim, 0, -0.085, 0, 0.17, 0.046, 0.205);
+    if (comic) {
+      part(arm, boot, side * 0.084, -0.09, 0, 0.018, 0.105, 0.115, rounded);
+      for (let i = 0; i < 3; i++)
+        part(arm, trim, side * 0.095, -0.065 - i * 0.023, 0, 0.009, 0.011, 0.073);
+      for (let i = 0; i < 4; i++)
+        part(
+          arm,
+          i % 2 ? 0x611924 : 0x98272c,
+          0.044 * side,
+          0.045 - 0.019 * i,
+          0.095,
+          0.017 + i * 0.009,
+          0.046,
+          0.023,
+          cap,
+          0.51,
+        );
+      part(arm, jacket, 0, -0.214, 0, 0.2, 0.107, 0.232, cap, 0.15 * side);
+    }
     const elbow = joint(arm, 0, -0.255, 0);
-    part(elbow, accent % 2 ? 0x13586d : 0x8c3622, 0, -0.118, 0, 0.15, 0.27, 0.175);
+    part(
+      elbow,
+      accent % 2 ? 0x13586d : comic ? 0xb66e16 : 0x8c3622,
+      0,
+      -0.118,
+      0,
+      0.15,
+      0.27,
+      0.175,
+    );
     part(elbow, leather, 0, -0.206, 0, 0.18, 0.062, 0.19);
     part(elbow, boot, 0, -0.296, 0, 0.14, 0.13, 0.16);
     if (side === 1) {
@@ -165,6 +242,10 @@ export function character(scene: T.Scene, accent = 0) {
     part(thigh, 0x25353b, side * 0.088, -0.2, 0, 0.08, 0.16, 0.18);
     const knee = joint(thigh, 0, -0.39, 0);
     part(knee, 0x2a373f, 0, -0.158, 0, 0.167, 0.37, 0.197);
+    if (comic) {
+      part(knee, boot, 0, -0.061, -0.092, 0.147, 0.165, 0.075, rounded);
+      part(thigh, 0x53624b, side * 0.111, -0.164, 0, 0.065, 0.07, 0.19, rounded);
+    }
     const ankle = joint(knee, 0, -0.34, 0);
     ankle.name = "ankle";
     part(ankle, boot, 0, 0, -0.035, 0.19, 0.2, 0.28);
@@ -180,6 +261,8 @@ export function character(scene: T.Scene, accent = 0) {
     return mesh;
   });
   groups.clear();
+  rounded.dispose();
+  lock.dispose();
   const shadow = new T.Mesh(
     new T.CircleGeometry(0.42, 14),
     new T.MeshBasicMaterial({

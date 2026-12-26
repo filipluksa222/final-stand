@@ -1,7 +1,9 @@
 import * as T from "three";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { activeCaps } from "../../shared/enemies.ts";
+import { comicEnabled } from "./comic.ts";
 import { type Action, EnemyAssets, type Part, type Variant } from "./enemyAssets.ts";
+import { infectedArt } from "./infectedArt.ts";
 import { silhouette } from "./outline.ts";
 
 export const corpseLimit = 12;
@@ -90,7 +92,14 @@ const skin = `
   }
 `;
 
-function batch(scene: T.Scene, asset: GLTF, parts: Part[], limit: number, capacity: number) {
+function batch(
+  key: Variant,
+  scene: T.Scene,
+  asset: GLTF,
+  parts: Part[],
+  limit: number,
+  capacity: number,
+) {
   const first = parts[0];
   if (!first) throw Error("Missing enemy geometry");
   asset.scene.updateMatrixWorld(true);
@@ -101,6 +110,9 @@ function batch(scene: T.Scene, asset: GLTF, parts: Part[], limit: number, capaci
   );
   const groups = parts.map(({ geometry, material }) => {
     geometry.setAttribute("poseFlash", poses);
+    const cloth = comicEnabled() && /cotton|canvas|jersey/.test(material.name);
+    const pattern = material.name.includes("jersey") ? 1 : key.endsWith("walker") ? 0 : 2;
+    material.customProgramCacheKey = () => (cloth ? `crowd-cloth-${pattern}` : "crowd");
     material.onBeforeCompile = (shader) => {
       shader.uniforms.poseTable = { value: palette };
       shader.vertexShader =
@@ -131,6 +143,37 @@ function batch(scene: T.Scene, asset: GLTF, parts: Part[], limit: number, capaci
         totalEmissiveRadiance+=vec3(.65,.09,.06)*flash;
       `,
         );
+      if (cloth) {
+        shader.vertexShader =
+          "varying vec3 cloth;\n" +
+          shader.vertexShader.replace("void main() {", "void main() { cloth=position;");
+        shader.fragmentShader =
+          "varying vec3 cloth;\n" +
+          shader.fragmentShader.replace(
+            "#include <map_fragment>",
+            `
+          #include <map_fragment>
+          vec2 uvInk=cloth.xy+vec2(cloth.z*.65,0.);
+          vec2 lines=abs(fract(uvInk*9.)-.5);
+          float seam=min(lines.x,lines.y);
+          float plaid=.48+.25*step(.14,lines.x)+.27*step(.14,lines.y);
+          plaid*=smoothstep(.01,.055,seam);
+          float fade=1.-smoothstep(.15,.55,length(fwidth(uvInk*9.)));
+          vec3 dye=vec3(.045,.076,.103);
+          #if ${pattern} == 0
+            if(cloth.y>.93 && cloth.y<1.6) dye=vec3(.62,.042,.026);
+            else plaid=.88;
+          #elif ${pattern} == 1
+            dye=vec3(.045,.29,.34);
+            plaid=mix(.85,1.8,step(.425,lines.y));
+          #else
+            dye=vec3(.23,.135,.068);
+            plaid=.84;
+          #endif
+          diffuseColor.rgb=mix(diffuseColor.rgb,dye*(.5+diffuseColor.g)*mix(.76,plaid,fade),.89);
+        `,
+          );
+      }
     };
     const mesh = new T.InstancedMesh(geometry, material, capacity);
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
@@ -235,7 +278,8 @@ export function crowd(scene: T.Scene, renderer: T.WebGLRenderer, keys: readonly 
     keys.map((key) =>
       assets.load(key, (asset, parts) => {
         if (!supported) throw Error("Insufficient WebGL resources");
-        return batch(scene, asset, parts, maxTextureSize, capacity);
+        if (comicEnabled()) infectedArt(key, parts);
+        return batch(key, scene, asset, parts, maxTextureSize, capacity);
       }),
     ),
   );

@@ -12,6 +12,7 @@ import {
 } from "../src/client/rendering/enemyAssets.ts";
 import { sampleRow } from "../src/client/rendering/enemyCrowd.ts";
 import { EnemyMotion } from "../src/client/rendering/enemyMotion.ts";
+import { infectedArt } from "../src/client/rendering/infectedArt.ts";
 import { walkers } from "../src/client/rendering/walkers.ts";
 import { preferences } from "../src/client/ui/settings.ts";
 import { Simulation } from "../src/server/simulation.ts";
@@ -300,4 +301,27 @@ test("development fallback holds 240 bodies and 12 simultaneous corpses with lim
   expect(batches.filter((m) => m.count === 504 && m.instanceMatrix.count === 504)).toHaveLength(2);
   h.dispose();
   expect(scene.children).toHaveLength(0);
+});
+
+test("comic details follow the head joint in the existing enamel batch", () => {
+  const bones = [new T.Bone(), new T.Bone()] as const;
+  bones[1].name = "Head";
+  const parts = ["Blighted skin", "Enamel"].map((name) => {
+    const g = new T.BoxGeometry();
+    const n = g.getAttribute("position").count;
+    g.setAttribute("skinIndex", new T.Uint16BufferAttribute(new Uint16Array(n * 4), 4));
+    g.setAttribute("skinWeight", new T.Float32BufferAttribute(new Float32Array(n * 4), 4));
+    const mesh = new T.SkinnedMesh(g, new T.MeshStandardMaterial({ name }));
+    mesh.bind(new T.Skeleton([...bones]));
+    return mesh;
+  });
+  const detail = parts[1];
+  if (!detail) throw Error("Missing enamel");
+  const count = detail.geometry.getAttribute("position").count;
+  infectedArt("elite-runner", parts);
+  const g = detail.geometry;
+  expect(g.getAttribute("position").count).toBeGreaterThan(count);
+  expect(g.getAttribute("skinIndex").getX(count)).toBe(1);
+  expect(g.getAttribute("skinWeight").getX(count)).toBe(1);
+  expect(g.getAttribute("color").count).toBe(g.getAttribute("position").count);
 });
